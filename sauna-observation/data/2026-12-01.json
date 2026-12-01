@@ -1,0 +1,671 @@
+{
+ "date": "2026-12-01",
+ "source": "https://sauna-ikitai.com/search",
+ "conditions": {
+  "swimwear": "水着着用",
+  "private": "プライベートサウナ",
+  "aufguss": "アウフグース",
+  "tattoo": "タトゥーOK"
+ },
+ "national_total": 16727,
+ "prefectures": {
+  "hokkaido": {
+   "name": "北海道",
+   "population": 5224614,
+   "facilities": 980,
+   "conditions": {
+    "swimwear": 100,
+    "private": 39,
+    "aufguss": 87,
+    "tattoo": 211
+   },
+   "sakatsu": 599910,
+   "ikitai": 279648,
+   "listed": 980
+  },
+  "aomori": {
+   "name": "青森県",
+   "population": 1237984,
+   "facilities": 206,
+   "conditions": {
+    "swimwear": 14,
+    "private": 4,
+    "aufguss": 8,
+    "tattoo": 70
+   },
+   "sakatsu": 58335,
+   "ikitai": 20140,
+   "listed": 206
+  },
+  "iwate": {
+   "name": "岩手県",
+   "population": 1210534,
+   "facilities": 160,
+   "conditions": {
+    "swimwear": 12,
+    "private": 4,
+    "aufguss": 15,
+    "tattoo": 27
+   },
+   "sakatsu": 68845,
+   "ikitai": 28470,
+   "listed": 160
+  },
+  "miyagi": {
+   "name": "宮城県",
+   "population": 2301996,
+   "facilities": 203,
+   "conditions": {
+    "swimwear": 29,
+    "private": 13,
+    "aufguss": 20,
+    "tattoo": 52
+   },
+   "sakatsu": 180488,
+   "ikitai": 50648,
+   "listed": 203
+  },
+  "akita": {
+   "name": "秋田県",
+   "population": 959502,
+   "facilities": 166,
+   "conditions": {
+    "swimwear": 24,
+    "private": 8,
+    "aufguss": 8,
+    "tattoo": 34
+   },
+   "sakatsu": 52880,
+   "ikitai": 16693,
+   "listed": 166
+  },
+  "yamagata": {
+   "name": "山形県",
+   "population": 1068027,
+   "facilities": 133,
+   "conditions": {
+    "swimwear": 19,
+    "private": 8,
+    "aufguss": 11,
+    "tattoo": 38
+   },
+   "sakatsu": 59236,
+   "ikitai": 25546,
+   "listed": 133
+  },
+  "fukushima": {
+   "name": "福島県",
+   "population": 1833152,
+   "facilities": 244,
+   "conditions": {
+    "swimwear": 38,
+    "private": 10,
+    "aufguss": 22,
+    "tattoo": 45
+   },
+   "sakatsu": 61431,
+   "ikitai": 33345,
+   "listed": 244
+  },
+  "ibaraki": {
+   "name": "茨城県",
+   "population": 2867009,
+   "facilities": 265,
+   "conditions": {
+    "swimwear": 56,
+    "private": 20,
+    "aufguss": 34,
+    "tattoo": 57
+   },
+   "sakatsu": 103333,
+   "ikitai": 60820,
+   "listed": 265
+  },
+  "tochigi": {
+   "name": "栃木県",
+   "population": 1933146,
+   "facilities": 318,
+   "conditions": {
+    "swimwear": 47,
+    "private": 21,
+    "aufguss": 30,
+    "tattoo": 59
+   },
+   "sakatsu": 95063,
+   "ikitai": 45165,
+   "listed": 318
+  },
+  "gunma": {
+   "name": "群馬県",
+   "population": 1939110,
+   "facilities": 301,
+   "conditions": {
+    "swimwear": 51,
+    "private": 14,
+    "aufguss": 41,
+    "tattoo": 61
+   },
+   "sakatsu": 77733,
+   "ikitai": 52175,
+   "listed": 301
+  },
+  "saitama": {
+   "name": "埼玉県",
+   "population": 7344765,
+   "facilities": 377,
+   "conditions": {
+    "swimwear": 45,
+    "private": 17,
+    "aufguss": 55,
+    "tattoo": 97
+   },
+   "sakatsu": 605350,
+   "ikitai": 222133,
+   "listed": 377
+  },
+  "chiba": {
+   "name": "千葉県",
+   "population": 6284480,
+   "facilities": 655,
+   "conditions": {
+    "swimwear": 157,
+    "private": 31,
+    "aufguss": 104,
+    "tattoo": 222
+   },
+   "sakatsu": 474998,
+   "ikitai": 217676,
+   "listed": 655
+  },
+  "tokyo": {
+   "name": "東京都",
+   "population": 14047594,
+   "facilities": 970,
+   "conditions": {
+    "swimwear": 93,
+    "private": 82,
+    "aufguss": 114,
+    "tattoo": 432
+   },
+   "sakatsu": 2531458,
+   "ikitai": 1619767,
+   "listed": 970
+  },
+  "kanagawa": {
+   "name": "神奈川県",
+   "population": 9237337,
+   "facilities": 624,
+   "conditions": {
+    "swimwear": 74,
+    "private": 33,
+    "aufguss": 74,
+    "tattoo": 206
+   },
+   "sakatsu": 809123,
+   "ikitai": 379667,
+   "listed": 624
+  },
+  "niigata": {
+   "name": "新潟県",
+   "population": 2201272,
+   "facilities": 277,
+   "conditions": {
+    "swimwear": 41,
+    "private": 5,
+    "aufguss": 23,
+    "tattoo": 60
+   },
+   "sakatsu": 95722,
+   "ikitai": 47981,
+   "listed": 277
+  },
+  "toyama": {
+   "name": "富山県",
+   "population": 1034814,
+   "facilities": 158,
+   "conditions": {
+    "swimwear": 16,
+    "private": 6,
+    "aufguss": 21,
+    "tattoo": 33
+   },
+   "sakatsu": 110510,
+   "ikitai": 51843,
+   "listed": 158
+  },
+  "ishikawa": {
+   "name": "石川県",
+   "population": 1132526,
+   "facilities": 220,
+   "conditions": {
+    "swimwear": 18,
+    "private": 3,
+    "aufguss": 22,
+    "tattoo": 45
+   },
+   "sakatsu": 91484,
+   "ikitai": 31766,
+   "listed": 220
+  },
+  "fukui": {
+   "name": "福井県",
+   "population": 766863,
+   "facilities": 118,
+   "conditions": {
+    "swimwear": 13,
+    "private": 5,
+    "aufguss": 10,
+    "tattoo": 21
+   },
+   "sakatsu": 25022,
+   "ikitai": 9164,
+   "listed": 118
+  },
+  "yamanashi": {
+   "name": "山梨県",
+   "population": 809974,
+   "facilities": 403,
+   "conditions": {
+    "swimwear": 104,
+    "private": 20,
+    "aufguss": 45,
+    "tattoo": 111
+   },
+   "sakatsu": 92542,
+   "ikitai": 72282,
+   "listed": 403
+  },
+  "nagano": {
+   "name": "長野県",
+   "population": 2048011,
+   "facilities": 593,
+   "conditions": {
+    "swimwear": 127,
+    "private": 28,
+    "aufguss": 72,
+    "tattoo": 163
+   },
+   "sakatsu": 130250,
+   "ikitai": 118684,
+   "listed": 593
+  },
+  "gifu": {
+   "name": "岐阜県",
+   "population": 1978742,
+   "facilities": 289,
+   "conditions": {
+    "swimwear": 63,
+    "private": 15,
+    "aufguss": 30,
+    "tattoo": 61
+   },
+   "sakatsu": 166794,
+   "ikitai": 71939,
+   "listed": 289
+  },
+  "shizuoka": {
+   "name": "静岡県",
+   "population": 3633202,
+   "facilities": 667,
+   "conditions": {
+    "swimwear": 118,
+    "private": 26,
+    "aufguss": 70,
+    "tattoo": 159
+   },
+   "sakatsu": 282456,
+   "ikitai": 145433,
+   "listed": 667
+  },
+  "aichi": {
+   "name": "愛知県",
+   "population": 7542415,
+   "facilities": 468,
+   "conditions": {
+    "swimwear": 28,
+    "private": 17,
+    "aufguss": 52,
+    "tattoo": 120
+   },
+   "sakatsu": 497265,
+   "ikitai": 222900,
+   "listed": 468
+  },
+  "mie": {
+   "name": "三重県",
+   "population": 1770254,
+   "facilities": 215,
+   "conditions": {
+    "swimwear": 40,
+    "private": 10,
+    "aufguss": 24,
+    "tattoo": 45
+   },
+   "sakatsu": 65918,
+   "ikitai": 29994,
+   "listed": 215
+  },
+  "shiga": {
+   "name": "滋賀県",
+   "population": 1413610,
+   "facilities": 191,
+   "conditions": {
+    "swimwear": 46,
+    "private": 12,
+    "aufguss": 22,
+    "tattoo": 48
+   },
+   "sakatsu": 51900,
+   "ikitai": 31145,
+   "listed": 191
+  },
+  "kyoto": {
+   "name": "京都府",
+   "population": 2578087,
+   "facilities": 347,
+   "conditions": {
+    "swimwear": 45,
+    "private": 14,
+    "aufguss": 33,
+    "tattoo": 133
+   },
+   "sakatsu": 146200,
+   "ikitai": 112937,
+   "listed": 347
+  },
+  "osaka": {
+   "name": "大阪府",
+   "population": 8837685,
+   "facilities": 657,
+   "conditions": {
+    "swimwear": 60,
+    "private": 40,
+    "aufguss": 65,
+    "tattoo": 239
+   },
+   "sakatsu": 483614,
+   "ikitai": 262219,
+   "listed": 657
+  },
+  "hyogo": {
+   "name": "兵庫県",
+   "population": 5465002,
+   "facilities": 511,
+   "conditions": {
+    "swimwear": 88,
+    "private": 27,
+    "aufguss": 44,
+    "tattoo": 125
+   },
+   "sakatsu": 183235,
+   "ikitai": 99108,
+   "listed": 511
+  },
+  "nara": {
+   "name": "奈良県",
+   "population": 1324473,
+   "facilities": 97,
+   "conditions": {
+    "swimwear": 13,
+    "private": 2,
+    "aufguss": 8,
+    "tattoo": 21
+   },
+   "sakatsu": 31097,
+   "ikitai": 18598,
+   "listed": 97
+  },
+  "wakayama": {
+   "name": "和歌山県",
+   "population": 922584,
+   "facilities": 132,
+   "conditions": {
+    "swimwear": 36,
+    "private": 8,
+    "aufguss": 21,
+    "tattoo": 37
+   },
+   "sakatsu": 23634,
+   "ikitai": 15045,
+   "listed": 132
+  },
+  "tottori": {
+   "name": "鳥取県",
+   "population": 553407,
+   "facilities": 72,
+   "conditions": {
+    "swimwear": 11,
+    "private": 1,
+    "aufguss": 8,
+    "tattoo": 12
+   },
+   "sakatsu": 17144,
+   "ikitai": 8822,
+   "listed": 72
+  },
+  "shimane": {
+   "name": "島根県",
+   "population": 671126,
+   "facilities": 107,
+   "conditions": {
+    "swimwear": 19,
+    "private": 4,
+    "aufguss": 10,
+    "tattoo": 13
+   },
+   "sakatsu": 13593,
+   "ikitai": 11676,
+   "listed": 107
+  },
+  "okayama": {
+   "name": "岡山県",
+   "population": 1888432,
+   "facilities": 148,
+   "conditions": {
+    "swimwear": 23,
+    "private": 9,
+    "aufguss": 13,
+    "tattoo": 24
+   },
+   "sakatsu": 29482,
+   "ikitai": 18088,
+   "listed": 148
+  },
+  "hiroshima": {
+   "name": "広島県",
+   "population": 2799702,
+   "facilities": 226,
+   "conditions": {
+    "swimwear": 32,
+    "private": 10,
+    "aufguss": 29,
+    "tattoo": 44
+   },
+   "sakatsu": 81289,
+   "ikitai": 36888,
+   "listed": 226
+  },
+  "yamaguchi": {
+   "name": "山口県",
+   "population": 1342059,
+   "facilities": 172,
+   "conditions": {
+    "swimwear": 16,
+    "private": 7,
+    "aufguss": 8,
+    "tattoo": 27
+   },
+   "sakatsu": 20787,
+   "ikitai": 12398,
+   "listed": 172
+  },
+  "tokushima": {
+   "name": "徳島県",
+   "population": 719559,
+   "facilities": 94,
+   "conditions": {
+    "swimwear": 8,
+    "private": 4,
+    "aufguss": 8,
+    "tattoo": 16
+   },
+   "sakatsu": 14093,
+   "ikitai": 8609,
+   "listed": 94
+  },
+  "kagawa": {
+   "name": "香川県",
+   "population": 950244,
+   "facilities": 140,
+   "conditions": {
+    "swimwear": 20,
+    "private": 2,
+    "aufguss": 14,
+    "tattoo": 26
+   },
+   "sakatsu": 38616,
+   "ikitai": 22851,
+   "listed": 140
+  },
+  "ehime": {
+   "name": "愛媛県",
+   "population": 1334841,
+   "facilities": 153,
+   "conditions": {
+    "swimwear": 13,
+    "private": 3,
+    "aufguss": 12,
+    "tattoo": 22
+   },
+   "sakatsu": 42037,
+   "ikitai": 18208,
+   "listed": 153
+  },
+  "kochi": {
+   "name": "高知県",
+   "population": 691527,
+   "facilities": 93,
+   "conditions": {
+    "swimwear": 14,
+    "private": 2,
+    "aufguss": 8,
+    "tattoo": 23
+   },
+   "sakatsu": 17847,
+   "ikitai": 11869,
+   "listed": 93
+  },
+  "fukuoka": {
+   "name": "福岡県",
+   "population": 5135214,
+   "facilities": 324,
+   "conditions": {
+    "swimwear": 45,
+    "private": 29,
+    "aufguss": 43,
+    "tattoo": 74
+   },
+   "sakatsu": 234510,
+   "ikitai": 112761,
+   "listed": 324
+  },
+  "saga": {
+   "name": "佐賀県",
+   "population": 811442,
+   "facilities": 107,
+   "conditions": {
+    "swimwear": 15,
+    "private": 8,
+    "aufguss": 8,
+    "tattoo": 25
+   },
+   "sakatsu": 47881,
+   "ikitai": 51789,
+   "listed": 107
+  },
+  "nagasaki": {
+   "name": "長崎県",
+   "population": 1312317,
+   "facilities": 145,
+   "conditions": {
+    "swimwear": 22,
+    "private": 6,
+    "aufguss": 10,
+    "tattoo": 29
+   },
+   "sakatsu": 27860,
+   "ikitai": 20180,
+   "listed": 145
+  },
+  "kumamoto": {
+   "name": "熊本県",
+   "population": 1738301,
+   "facilities": 260,
+   "conditions": {
+    "swimwear": 28,
+    "private": 25,
+    "aufguss": 23,
+    "tattoo": 45
+   },
+   "sakatsu": 84260,
+   "ikitai": 55102,
+   "listed": 260
+  },
+  "oita": {
+   "name": "大分県",
+   "population": 1123852,
+   "facilities": 204,
+   "conditions": {
+    "swimwear": 29,
+    "private": 9,
+    "aufguss": 17,
+    "tattoo": 37
+   },
+   "sakatsu": 38465,
+   "ikitai": 37447,
+   "listed": 204
+  },
+  "miyazaki": {
+   "name": "宮崎県",
+   "population": 1069576,
+   "facilities": 124,
+   "conditions": {
+    "swimwear": 22,
+    "private": 8,
+    "aufguss": 6,
+    "tattoo": 17
+   },
+   "sakatsu": 36249,
+   "ikitai": 13855,
+   "listed": 124
+  },
+  "kagoshima": {
+   "name": "鹿児島県",
+   "population": 1588256,
+   "facilities": 296,
+   "conditions": {
+    "swimwear": 30,
+    "private": 15,
+    "aufguss": 17,
+    "tattoo": 32
+   },
+   "sakatsu": 49617,
+   "ikitai": 25071,
+   "listed": 296
+  },
+  "okinawa": {
+   "name": "沖縄県",
+   "population": 1467480,
+   "facilities": 252,
+   "conditions": {
+    "swimwear": 100,
+    "private": 17,
+    "aufguss": 41,
+    "tattoo": 95
+   },
+   "sakatsu": 36673,
+   "ikitai": 32798,
+   "listed": 252
+  }
+ }
+}

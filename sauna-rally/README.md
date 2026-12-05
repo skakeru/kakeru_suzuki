@@ -111,7 +111,9 @@ LINEのIDトークンの検証でうまくいかないときは、6を Auto-disc
 - **応募する人**：キャンペーン画面の「景品の応募」で「応募する」。LINEかGoogleでのログインと、プロフィール（マイページ → プロフィール編集、`#my/profile`）のお名前・電話・郵便番号・都道府県・住所が必要。応募した時点のプロフィールを `prize_entries` に写して残す。抽選前なら取り消せる。結果（当選・落選・発送済み）はキャンペーン画面に出る
 - **サーバー**：`apply_prize()` がログイン・期間・スタンプ数・プロフィールを確かめて登録（同じ特典は1人1回）。`prize_entries` は本人と運営（`admins`）だけが読める（RLS）
 - **運営ページ** `admin.html`（https://skakeru.github.io/kakeru_suzuki/sauna-rally/admin.html ）：応募の一覧、状態ごとの件数、抽選（未抽選の応募から指定数を無作為に当選、残りは落選。やり直し可）、発送済み・取り消し・メモ、CSVダウンロード（Excelで開けるBOM付きUTF-8）
-- **運営の登録**：同じブラウザでアプリにLINE/Googleでログインしてから `admin.html` を開くと、未登録ならユーザーIDと登録用のSQLが出る。Supabase の SQL Editor で `insert into public.admins (user_id, note) values ('<ユーザーID>', '<名前>');`
+- **運営メンバー**：運営ページの「運営メンバー」に会社のメンバーの**Googleアカウントのメール**を追加すると、その人がGoogleでログインして運営ページを使える。権限は「管理者」（メンバーの追加・削除もできる）と「メンバー」（応募の確認・抽選・CSV）。外すとすぐ使えなくなる。メールは確認済みのもの（Googleログイン）だけ照合する
+- **最初の管理者**：SQL Editor で `insert into public.admin_members (email, role) values ('<Googleのメール>', 'owner');`。メールのないLINEアカウントは `insert into public.admins (user_id) values ('<ユーザーID>');`（運営ページを開くとIDが出る）
+- Googleログインが「テスト中」の間は、Google Cloud のOAuth同意画面の「テストユーザー」に追加した人だけがログインできる。メンバーを増やすときはテストユーザーにも追加するか、同意画面を公開する
 - 本番DBへの反映：`supabase/migrations/2026-12-05-prize-entries.sql` を SQL Editor で1回実行（プロフィールの `2026-12-05-profiles.sql` の後）
 
 ## 次の候補・未確定

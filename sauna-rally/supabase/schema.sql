@@ -47,9 +47,11 @@ create table if not exists public.campaigns (
   ends_at        timestamptz not null,
   require_qr     boolean not null default true,
   require_gps    boolean not null default true,   -- false：QRだけで押せる（位置情報を見ない）
+  radius_m       integer not null default 1000,   -- require_gps のときの判定半径。不正防止（出回ったQRを遠くから使わせない）だけなので広め
   facilities_all boolean not null default false
 );
 alter table public.campaigns add column if not exists require_gps boolean not null default true;
+alter table public.campaigns add column if not exists radius_m integer not null default 1000;
 create table if not exists public.campaign_facilities (
   campaign_id text references public.campaigns(id),
   facility_id text references public.facilities(id),
@@ -118,6 +120,11 @@ declare
   c_grace         constant double precision := 50;
   c_daily_limit   constant integer := 10;
   c_max_speed_kmh constant double precision := 250;
+  c_camp_max_acc  constant double precision := 1000; -- キャンペーン：館内・地下の粗い位置でも押せるように
+  c_camp_grace    constant double precision := 500;
+  v_radius double precision;
+  v_maxacc double precision := c_max_accuracy;
+  v_grace  double precision := c_grace;
   v_uid   uuid := auth.uid();
   v_f     facilities%rowtype;
   v_c     campaigns%rowtype;
@@ -133,7 +140,13 @@ begin
   end if;
 
   select * into v_f from facilities where id = p_facility and active;
-  if not found then
+  v_radius := v_f.radius_m;
+  if p_campaign is not null then
+    select * into v_c from campaigns where id = p_campaign;
+    if found then v_radius := v_c.radius_m; v_maxacc := c_camp_max_acc; v_grace := c_camp_grace; end if;
+  end if;
+
+  if v_f.id is null then
     v_res := 'unknown_facility';
   elsif p_campaign is null and exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility) then
     v_res := 'already';
@@ -157,11 +170,11 @@ begin
     else
       v_res := 'ok';
     end if;
-  elsif p_accuracy is null or p_accuracy > c_max_accuracy then
+  elsif p_accuracy is null or p_accuracy > v_maxacc then
     v_res := 'low_accuracy';
   else
     v_d := distance_m(p_lat, p_lng, v_f.lat, v_f.lng);
-    if v_d - least(p_accuracy, c_grace) > v_f.radius_m then
+    if v_d - least(p_accuracy, v_grace) > v_radius then
       v_res := 'too_far';
     elsif (select count(*) from stamps where user_id = v_uid and stamp_date = v_today) >= c_daily_limit then
       v_res := 'daily_limit';

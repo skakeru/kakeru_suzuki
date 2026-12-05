@@ -451,6 +451,22 @@ function stampSVG(f, opt={}){
   const got=!!opt.date;
   if(opt.mini && !got) return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(f.name)}（未取得）"><circle cx="100" cy="100" r="88" fill="#fff" stroke="#C3CCD9" stroke-width="7" stroke-dasharray="14 12"/></svg>`;
   const ink=got?REGION[f.region].ink:"#C3CCD9";
+  if(f.stamp){
+    // サウコレ！紹介投稿のカバーにある「吹き出し＋施設ロゴ」をそのままスタンプに
+    const rot=got?((hash(f.id)%15)-7):0, uid="a"+f.id+(opt.k||"");
+    return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(f.name)}のスタンプ${got?"":"（未取得）"}" style="--rot:${rot}deg">
+  <g transform="rotate(${rot} 100 100)">
+    <circle cx="100" cy="100" r="94" fill="#fff"/>
+    <g ${got?'filter="url(#ink)"':""} fill="${ink}" stroke="${ink}" font-family="Noto Sans JP, sans-serif">
+      <circle cx="100" cy="100" r="92" fill="none" stroke-width="${got?6:3}" ${got?"":'stroke-dasharray="6 6"'}/>
+      <circle cx="100" cy="100" r="82" fill="none" stroke-width="1.4"/>
+      <path id="${uid}" d="M 30 100 A 70 70 0 0 1 170 100" fill="none" stroke="none"/>
+      <text font-size="11" font-weight="700" letter-spacing="3" stroke="none"><textPath href="#${uid}" startOffset="50%" text-anchor="middle">${esc(opt.label||BASE_LABEL)}</textPath></text>
+      <text x="100" y="164" text-anchor="middle" font-size="12" font-weight="700" stroke="none" letter-spacing="1">${got?fmtDate(opt.date):"NOT YET"}</text>
+    </g>
+    <image href="${esc(f.stamp)}" x="28" y="58" width="144" height="82" preserveAspectRatio="xMidYMid meet" ${got?"":'opacity=".35" style="filter:grayscale(1)"'}/>
+  </g></svg>`;
+  }
   const lines=splitName(f.short), maxLen=Math.max(...lines.map(l=>[...l].length));
   const fs=lines.length===1?(maxLen<=4?28:maxLen<=5?23:maxLen<=6?20:17):(maxLen<=7?18:maxLen<=9?15:12.5);
   const rot=got?((hash(f.id)%15)-7):0, uid="a"+f.id+(opt.k||""), y0=lines.length===1?120:112;

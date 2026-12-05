@@ -1012,7 +1012,7 @@ function renderCamp(){
     const s=list[i], g=goals.has(i+1)?" goal":"";
     cells+= s&&S.F[s.fid] ? `<button class="cell got${g}" data-open="${s.fid}" aria-label="${i+1}個目 ${esc(S.F[s.fid].short)}">${stampSVG(S.F[s.fid],{date:s.t,k:"c"+i,label:c.stampLabel})}</button>` : `<span class="cell${g}">${i+1}</span>`;
   }
-  const next=c.tiers.find(t=>t.n>n), max=c.tiers[c.tiers.length-1].n;
+  const next=c.tiers.find(t=>t.n>n), max=c.tiers.length?c.tiers[c.tiers.length-1].n:(c.cardSlots||1);
   const perk=c.tiers.filter(t=>t.kind==="handout"&&n>=t.n&&!S.perks[c.id+":"+t.n])[0];
   const banner=ph==="before"?`<div class="banner">${fmtJP(c.start)}スタート。いまは対象施設を地図と一覧で見られます。${S.demo?"（デモ中は押せます）":""}</div>`:ph==="after"?`<div class="banner warn">このキャンペーンは終了しました。ご参加ありがとうございました。</div>`:"";
   const fl=campFacilities(c);
@@ -1229,6 +1229,8 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   try{ const r=await fetch("qr-keys.json"); if(r.ok) S.qrKeys=await r.json(); }catch(e){}
   if(!("geolocation" in navigator)) S.demo=true;
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
+  // キャンペーンの正本はサーバー（スタンプラリー設定ページで編集）。読めなければ campaigns.json のまま
+  if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("campaign_list"); if(!error&&Array.isArray(data)&&data.length) S.campaigns=data.map(c=>({cardSlots:30,tiers:[],...c,tiers:c.tiers||[]})); else if(error) console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } }
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   const q=readQRParam();
   if(q){ go("home"); handleQR(q); }

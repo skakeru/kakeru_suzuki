@@ -79,6 +79,12 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 - ログアウトすると新しい匿名ユーザーになる（同じLINE/Googleでログインし直せば戻る）
 - 押印（`stamp_checkin`）は匿名でもできる。ログイン必須にはしていない
 
+### いまの設定（2026-12-05）
+
+- Supabase：プロジェクト `sauna-rally`（東京、HIDANE's Org・無料プラン）。`config.js` に URL と publishable key（公開してよい鍵）
+- Google：Google Cloud プロジェクト `sauna-collection-rally` の OAuth クライアント（ウェブ）。同意画面は「テスト中」で、テストユーザーだけがログインできる。一般公開にはプライバシーポリシーのページが要る
+- LINE：LINE Developers のLINEログインチャネル（設定中）
+
 ### 設定手順（Supabase・LINE・Google）
 
 1. Supabase：SQL Editorで `schema.sql` を流し直す（`merge_tokens`・`begin_merge`・`finish_merge` が増える）

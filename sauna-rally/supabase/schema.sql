@@ -92,6 +92,10 @@ create policy "facilities readable" on public.facilities for select using (true)
 drop policy if exists "own stamps readable" on public.stamps;
 create policy "own stamps readable" on public.stamps for select using (auth.uid() = user_id);
 -- stamps / checkin_attempts への insert は stamp_checkin() 経由のみ（ポリシーを作らない）
+-- 「新しいテーブルに自動でAPIの権限を付けない」設定のプロジェクトでも動くように、読む権限をはっきり付ける
+grant usage on schema public to anon, authenticated;
+grant select on public.facilities, public.campaigns, public.campaign_facilities to anon, authenticated;
+grant select on public.stamps to authenticated;
 
 create or replace function public.distance_m(lat1 double precision, lng1 double precision, lat2 double precision, lng2 double precision)
 returns double precision language sql immutable strict as $$  -- strict：どれかが null なら null（least() が null を無視するため）

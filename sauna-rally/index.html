@@ -555,6 +555,7 @@ const SERVER = { on:false, client:null, user:null,
   async afterRedirect(){
     const p=getPending(), q=new URLSearchParams(location.search), h=new URLSearchParams(location.hash.replace(/^#/,"").includes("=")?location.hash.slice(1):"");
     const err=q.get("error_code")||h.get("error_code")||q.get("error")||h.get("error");
+    const errDesc=q.get("error_description")||h.get("error_description")||"";
     const cleaned=["code","error","error_code","error_description","state"].some(k=>q.has(k));
     if(cleaned){ ["code","error","error_code","error_description","state"].forEach(k=>q.delete(k)); }
     // セッションの交換（?code=）は createClient が済ませる。getSession で終わるのを待つ
@@ -563,13 +564,15 @@ const SERVER = { on:false, client:null, user:null,
     if(!p) return;
     if(Date.now()-p.t>60*60*1000){ setPending(null); return; }
     if(err){
-      if(p.step==="link"&&/already|exists|linked/i.test(err+(q.get("error_description")||h.get("error_description")||""))){
-        // このLINE/Googleはもう別のアカウントで使われている → そちらでログインし、スタンプを移す
+      if(p.step==="link"&&!/access_denied|cancel/i.test(err)){
+        // つなげられなかった（このLINE/Googleがもう別のアカウントで使われている、メールアドレスがない等）
+        // → ふつうにログインし、匿名で押したスタンプを引き継ぐ
+        console.warn("linkIdentity failed",err,errDesc);
         setPending({...p,step:"signin",t:Date.now()});
         const {error}=await this.client.auth.signInWithOAuth({provider:this.providerId(p.provider),options:{redirectTo:p.to||this.redirectTo()}});
         if(!error) return "redirecting";
       }
-      setPending(null); NOTICE=/access_denied|cancel/i.test(err)?"ログインをやめました":"ログインできませんでした。もう一度お試しください。"; return;
+      setPending(null); console.warn("login failed",err,errDesc); NOTICE=/access_denied|cancel/i.test(err)?"ログインをやめました":"ログインできませんでした。もう一度お試しください。"+(errDesc?`（${errDesc.slice(0,80)}）`:""); return;
     }
     if(session&&!session.user.is_anonymous){
       if(p.token){

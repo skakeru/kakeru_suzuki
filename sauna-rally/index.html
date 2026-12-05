@@ -252,7 +252,13 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 /* qr */
 .qrbox{display:flex;gap:12px;align-items:center}
 .qrbox svg{width:34px;height:34px;flex:none;color:var(--navy)}
-.camp-item{appearance:none;width:100%;text-align:left;border:0;background:var(--card);border-radius:var(--r-card);box-shadow:0 1px 2px rgba(13,43,107,.06),0 6px 18px rgba(13,43,107,.06);padding:16px 18px;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.camp-item{appearance:none;width:100%;text-align:left;border:0;background:var(--card);border-radius:var(--r-card);box-shadow:0 1px 2px rgba(13,43,107,.06),0 6px 18px rgba(13,43,107,.06);padding:0;cursor:pointer;display:block;overflow:hidden;font:inherit;color:inherit}
+.camp-item .ci-kv{display:block;position:relative;aspect-ratio:2/1;background:var(--navy);overflow:hidden}
+.camp-item .ci-kv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.camp-item .ci-kv .deco{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.camp-item .ci-kv .kk{position:absolute;left:16px;bottom:12px;right:16px;font-size:12px;font-weight:800;letter-spacing:.06em;opacity:.95}
+.camp-item.ended .ci-kv{filter:saturate(.55)}
+.camp-item .ci-body{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:14px 18px 16px}
 .camp-item .cn{font-weight:900;color:var(--navy);font-size:16px;line-height:1.35}
 .camp-item .cm{font-size:12px;color:var(--muted)}
 .camp-item .cp{grid-row:1/3;grid-column:2;text-align:right;font-weight:900;color:var(--navy);font-size:20px}
@@ -896,12 +902,19 @@ function kvStart(){
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   kvTimer=setInterval(()=>{ if(!document.body.contains(kv)) return clearInterval(kvTimer); const n=(cur()+1)%cards.length; kv.scrollTo({left:cards[n].offsetLeft-(kv.clientWidth-cards[n].offsetWidth)/2,behavior:"smooth"}); },5000);
 }
+// 一覧カード上部のキービジュアル。画像が無い・読めないときは、設定の背景色と見出しで代わりの帯を出す
+function campThumbHTML(c){
+  const b=c.banner||{}, acc=b.accent||"#fff";
+  const fb=`<svg class="deco" viewBox="0 0 200 100" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="${esc(acc)}" stroke-width="2.2" stroke-linecap="round" opacity=".55"><path d="M150 70c-6-8 6-12 0-20s6-12 0-20"/><path d="M165 74c-6-8 6-12 0-20s6-12 0-20"/><path d="M180 70c-6-8 6-12 0-20s6-12 0-20"/></g><circle cx="186" cy="12" r="30" fill="${esc(acc)}" opacity=".12"/></svg><span class="kk">${esc(b.kicker||c.organizer||"サウコレ！")}</span>`;
+  const img=b.image?`<img src="${esc(b.image)}" alt="" loading="lazy" onerror="this.remove()">`:"";
+  return `<span class="ci-kv" style="background:${esc(b.bg||"var(--navy)")};color:${esc(b.ink||"#fff")}" aria-hidden="true">${fb}${img}</span>`;
+}
 function campItemHTML(c){
   const now=Date.now(), ph=phase(c,now), n=campStamps(c.id).length, next=c.tiers.find(t=>t.n>n);
   const tag=ph==="open"?`<span class="tag on">開催中</span>`:ph==="before"?`<span class="tag">${fmtMD(c.start)}スタート</span>`:`<span class="tag">終了</span>`;
-  return `<button class="camp-item" data-camp="${c.id}"><span class="cn">${tag}${esc(c.name)}</span>
+  return `<button class="camp-item ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span class="ci-body"><span class="cn">${tag}${esc(c.name)}</span>
     <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}・対象${campFacilities(c).length}施設${next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span>
-    <span class="cp">${n}<small>個</small></span></button>`;
+    <span class="cp">${n}<small>個</small></span></span></button>`;
 }
 function qrHTML(){
   const now=Date.now(); if(!S.qr) return "";

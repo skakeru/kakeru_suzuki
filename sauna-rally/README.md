@@ -140,7 +140,7 @@ https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（または
 
 キャンペーンの正本は Supabase（`campaigns`・`campaign_facilities`・`campaign_tiers`、画面用の項目は `campaigns.config`）。アプリと `qr.html` は `campaign_list()` で読む。`campaigns.json` はサーバーにつながらないとき（お試し版）の予備で、設定ページの変更は反映されない。QRの鍵は保存時に、鍵のない対象施設へ自動で作る。`qr.html` は設定ページと同じブラウザで運営としてログインしていれば、サーバーの設定と鍵で印刷する。本番DBへの反映は `supabase/migrations/2026-12-05-campaign-settings.sql`。
 
-施設の正本も Supabase（`facilities`。`stamp`・`published` 列を追加）。アプリ・`qr.html`・設定ページは `facility_list()` で読む（`facilities.json` と同じ形。非公開の施設は運営にだけ返す）。`facilities.json` はサーバーにつながらないときの予備で、設定ページで足した施設は入らない。本番DBへの反映は `supabase/migrations/2026-12-05-facility-settings.sql`（当時の facilities.json 435施設をDBにそろえる。設定ページで直した施設は上書きしない）。
+施設の正本も Supabase（`facilities`。`stamp`・`published` 列を追加）。アプリ・`qr.html`・設定ページは `facility_list()` で読む（`facilities.json` と同じ形。非公開の施設は運営にだけ返す）。`facilities.json` はサーバーにつながらないときの予備で、設定ページで足した施設は入らない。本番DBへの反映は `supabase/migrations/2026-12-05-facility-settings.sql`（435施設のスタンプ画像のパスもDBに入れる）。
 
 ## 次の候補・未確定
 

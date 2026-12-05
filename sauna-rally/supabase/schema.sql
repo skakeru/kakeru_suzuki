@@ -1,6 +1,7 @@
 -- サウナスタンプラリー：サーバー側の押印判定（Supabase / PostgreSQL）
 -- 端末から送られた位置をサーバーで判定し、合格したときだけスタンプを記録する。
--- ルールは index.html の judge() と同じ。値を変えるときは両方そろえる。
+-- ルールは index.html の CAMPAIGN・RULES・judge() と同じ。値を変えるときは両方そろえる。
+-- 押し方は「施設のQR＋位置の確認」。QRの鍵は facility_keys にだけ置き、端末からは読めない。
 
 create table if not exists public.facilities (
   id        text primary key,
@@ -19,11 +20,17 @@ create table if not exists public.stamps (
   facility_id text not null references public.facilities(id),
   stamped_at  timestamptz not null default now(),
   stamp_date  date not null default (now() at time zone 'Asia/Tokyo')::date,
-  lat         double precision not null,
-  lng         double precision not null,
-  accuracy_m  double precision not null,
-  distance_m  double precision not null,
-  unique (user_id, facility_id, stamp_date)
+  lat         double precision,
+  lng         double precision,
+  accuracy_m  double precision,
+  distance_m  double precision,
+  unique (user_id, facility_id)          -- 1施設1スタンプ
+);
+
+-- 施設ごとのQRの鍵（qr-keys.json と同じ値を入れる）。select ポリシーを作らないので端末からは読めない
+create table if not exists public.facility_keys (
+  facility_id text primary key references public.facilities(id),
+  qr_key      text not null
 );
 
 -- 不合格も含めた試行ログ（不正の傾向を後から見るため）
@@ -42,6 +49,7 @@ create table if not exists public.checkin_attempts (
 alter table public.facilities       enable row level security;
 alter table public.stamps           enable row level security;
 alter table public.checkin_attempts enable row level security;
+alter table public.facility_keys    enable row level security;
 
 drop policy if exists "facilities readable" on public.facilities;
 create policy "facilities readable" on public.facilities for select using (true);
@@ -57,7 +65,8 @@ returns double precision language sql immutable as $$
   )))
 $$;
 
-create or replace function public.stamp_checkin(p_facility text, p_lat double precision, p_lng double precision, p_accuracy double precision)
+drop function if exists public.stamp_checkin(text, double precision, double precision, double precision);
+create or replace function public.stamp_checkin(p_facility text, p_key text, p_lat double precision, p_lng double precision, p_accuracy double precision)
 returns jsonb
 language plpgsql
 security definer
@@ -68,6 +77,8 @@ declare
   c_grace         constant double precision := 50;
   c_daily_limit   constant integer := 10;
   c_max_speed_kmh constant double precision := 250;
+  c_start         constant timestamptz := '2027-01-25 00:00:00+09';
+  c_end           constant timestamptz := '2027-04-30 23:59:59+09';
   v_uid   uuid := auth.uid();
   v_f     facilities%rowtype;
   v_d     double precision;
@@ -84,14 +95,20 @@ begin
   select * into v_f from facilities where id = p_facility and active;
   if not found then
     v_res := 'unknown_facility';
+  elsif now() < c_start or now() > c_end then
+    v_res := 'out_of_period';
+  elsif exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility) then
+    v_res := 'already';
+  elsif coalesce(p_key, '') = '' then
+    v_res := 'need_qr';
+  elsif not exists (select 1 from facility_keys where facility_id = p_facility and qr_key = p_key) then
+    v_res := 'bad_qr';
   elsif p_accuracy is null or p_accuracy > c_max_accuracy then
     v_res := 'low_accuracy';
   else
     v_d := distance_m(p_lat, p_lng, v_f.lat, v_f.lng);
     if v_d - least(p_accuracy, c_grace) > v_f.radius_m then
       v_res := 'too_far';
-    elsif exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility and stamp_date = v_today) then
-      v_res := 'already_today';
     elsif (select count(*) from stamps where user_id = v_uid and stamp_date = v_today) >= c_daily_limit then
       v_res := 'daily_limit';
     else
@@ -119,5 +136,5 @@ begin
 end;
 $$;
 
-revoke all on function public.stamp_checkin(text, double precision, double precision, double precision) from public;
-grant execute on function public.stamp_checkin(text, double precision, double precision, double precision) to authenticated;
+revoke all on function public.stamp_checkin(text, text, double precision, double precision, double precision) from public;
+grant execute on function public.stamp_checkin(text, text, double precision, double precision, double precision) to authenticated;

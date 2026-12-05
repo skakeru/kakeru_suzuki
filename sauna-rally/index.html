@@ -181,6 +181,10 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .sec-h{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:900;color:var(--navy);padding:0 2px;margin-bottom:8px}
 .camp-kv{margin:0 0 2px}
 .camp-kv .kv-card{width:100%;flex:none;cursor:default}
+.mystats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.mystats div{background:var(--sky-soft);border-radius:12px;padding:10px 4px}
+.mystats b{display:block;font-size:24px;font-weight:900;color:var(--navy);line-height:1.2}
+.mystats span{font-size:12px;color:var(--muted)}
 .banner{border-radius:12px;padding:10px 14px;font-size:13px;font-weight:700;background:var(--sky-soft);color:var(--navy)}
 .banner.warn{background:#FFF4DF;color:#8A5A08}
 /* stamp card（LINEショップカードのように、押した順に埋まる） */
@@ -262,7 +266,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
   <section id="view-book" class="stack" hidden></section>
     <section id="view-camp" class="stack" hidden></section>
   <section id="view-map" class="stack" hidden></section>
-  <section id="view-rules" class="stack" hidden></section>
+  <section id="view-my" class="stack" hidden></section>
 </main>
 
 <nav class="tabs" aria-label="メニュー">
@@ -271,7 +275,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
     <button class="tab" data-view="book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><circle cx="12" cy="10" r="3.2"/></svg>スタンプ帳</button>
     <button class="tab" data-view="camp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/></svg>キャンペーン</button>
     <button class="tab" data-view="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>地図</button>
-    <button class="tab" data-view="rules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>あそびかた</button>
+    <button class="tab" data-view="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>マイページ</button>
   </div>
 </nav>
 
@@ -839,15 +843,25 @@ function renderMap(){
     `<input class="search" id="q" type="search" placeholder="施設名・地方で探す" value="${esc(S.query)}" aria-label="施設を検索" style="margin-top:10px"><div class="rows" id="spotRows" style="margin-top:8px">${rows}</div>`}</div>`;
   if(S.mapMode==="map") drawMap("map", base, got, !c);
 }
-function renderRules(){
-  $("#view-rules").innerHTML=`
+/* マイページ：アカウント・自分の記録・あそびかた */
+function myStatsHTML(){
+  const got=gotSet(), prefs=new Set([...got].map(id=>S.F[id]&&S.F[id].pref).filter(Boolean));
+  const camps=S.campaigns.filter(c=>campStamps(c.id).length||phase(c,Date.now())!=="after");
+  return `<div class="card"><h2>わたしの記録</h2>
+    <div class="mystats"><div><b class="num">${got.size}</b><span>施設</span></div><div><b class="num">${prefs.size}</b><span>都道府県</span></div><div><b class="num">${S.stamps.length}</b><span>スタンプ</span></div></div>
+    ${camps.length?`<div class="rows" style="margin-top:10px">${camps.map(c=>`<button class="row" data-camp="${c.id}" style="grid-template-columns:1fr auto"><span style="min-width:0"><span class="nm">${esc(c.name)}</span><br><span class="meta">${fmtJP(c.start)}〜${fmtJP(c.end)}</span></span><span class="pill">${campStamps(c.id).length}個</span></button>`).join("")}</div>`:""}
+    <div style="margin-top:10px"><button class="btn btn-line btn-block" data-view="book">スタンプ帳を見る</button></div></div>`;
+}
+function renderMy(){
+  $("#view-my").innerHTML=`
+  <div class="card"><h2>アカウント</h2>${accountHTML()}</div>
+  ${myStatsHTML()}
   <div class="card"><h2>あそびかた</h2>
     <ul class="rule-list">
-      <li><span class="k">1</span><span>サウナに行ったら、このページで<b>現在地を取得</b>します。</span></li>
-      <li><span class="k">2</span><span>施設から<b>半径${RULES.radius}m以内</b>にいると「スタンプを押す」が使えます。施設ごとに1つ、スタンプ帳に集まります。</span></li>
+      <li><span class="k">1</span><span>サウナに着いたら、TOPや地図から施設を選んで<b>「スタンプを押す」</b>を押します。その場で現在地を確かめます。</span></li>
+      <li><span class="k">2</span><span>施設から<b>半径${RULES.radius}m以内</b>なら押せます。施設ごとに1つ、スタンプ帳に集まります。</span></li>
       <li><span class="k">3</span><span><b>キャンペーン</b>の対象施設では、施設のQRコードを読み取って押すと、キャンペーンのスタンプになり、特典の対象になります。</span></li>
     </ul></div>
-  <div class="card"><h2>アカウント</h2>${accountHTML()}</div>
   <div class="card"><h2>デモと記録</h2>
     <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" id="demoToggle">${S.demo?"デモをやめる":"デモで試す"}</button>${SERVER.on?"":`<button class="btn btn-line" id="resetAsk">記録をリセット</button>`}</div>
@@ -897,14 +911,14 @@ function openFacility(fid, opt={}){
 function closeLayer(){ $("#layer").innerHTML=""; }
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2800); }
 
-const VIEWS=["home","book","camp","map","rules"];
+const VIEWS=["home","book","camp","map","my"];
 function render(){
   $("#demoChip").hidden=!S.demo;
   if(S.view==="home") renderHome();
   if(S.view==="book") renderBook();
   if(S.view==="camp" && !$("#cmap")) renderCamp(); // 地図は表示中に描き直さない
   if(S.view==="map" && !$("#map")) renderMap();
-  if(S.view==="rules") renderRules();
+  if(S.view==="my") renderMy();
 }
 function go(view, campId){
   S.view=view; if(view==="camp") S.campId=campId||null;
@@ -917,6 +931,7 @@ function go(view, campId){
 function route(){
   const [v,id]=location.hash.slice(1).split("/");
   if(v==="spots") return go("map");          // 旧URL
+  if(v==="rules") return go("my");           // 旧URL（あそびかた）
   go(VIEWS.includes(v)?v:"home", id);
 }
 

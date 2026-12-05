@@ -1,0 +1,22 @@
+[
+  {
+    "id": "unjo-seimin-2027",
+    "name": "雲上整眠 サウナスタンプラリー",
+    "nameNote": "（仮称）",
+    "organizer": "ブレインスリープ",
+    "summary": "ブレインスリープ「雲上整眠」のマットレス・ピローを置いているサウナをめぐるキャンペーン。集めた数に応じて特典があります。",
+    "stampLabel": "UNJO SEIMIN",
+    "start": "2027-01-25T00:00:00+09:00",
+    "end": "2027-04-30T23:59:59+09:00",
+    "checkin": "qr+gps",
+    "cardSlots": 30,
+    "facilities": "all",
+    "tiers": [
+      {"n": 3,  "label": "オリジナルステッカー", "kind": "handout"},
+      {"n": 10, "label": "コラボTシャツ", "kind": "lottery"},
+      {"n": 20, "label": "サ枕", "kind": "lottery"},
+      {"n": 30, "label": "マットレス", "kind": "lottery"}
+    ],
+    "tiersNote": "特典の内容と個数は調整中です（例）。抽選の応募方法は開催中にお知らせします。"
+  }
+]

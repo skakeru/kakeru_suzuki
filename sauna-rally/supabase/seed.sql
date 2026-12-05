@@ -203,3 +203,8 @@ insert into public.facility_keys (facility_id,qr_key) values
 ('f098','-pCWNbCC'),
 ('f099','CLUcqc3_')
 on conflict (facility_id) do update set qr_key = excluded.qr_key;
+
+-- キャンペーン（campaigns.json と同じ）
+insert into public.campaigns (id,name,starts_at,ends_at,require_qr,facilities_all) values
+('unjo-seimin-2027','雲上整眠 サウナスタンプラリー','2027-01-25 00:00:00+09','2027-04-30 23:59:59+09',true,true)
+on conflict (id) do update set name=excluded.name, starts_at=excluded.starts_at, ends_at=excluded.ends_at, require_qr=excluded.require_qr, facilities_all=excluded.facilities_all;

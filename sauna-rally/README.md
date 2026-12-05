@@ -24,8 +24,8 @@ QR POPのURLは `?c=<キャンペーンID>&s=<施設ID>.<鍵>`、印刷用は `q
 JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタルスタンプを集めるWebアプリ。
 デザインはサウコレ！（sauna-collection.vercel.app）の紺×水色・Noto Sans JPに合わせている。
 
-- 公開URL（GitHub Pages）：https://skakeru.github.io/kakeru_suzuki/sauna-rally/
-- デモで試す：https://skakeru.github.io/kakeru_suzuki/sauna-rally/?demo=1 （施設を選ぶとその場所にいることにできる）
+- 公開URL：https://rally.hidane.ne.jp/ （旧URL https://skakeru.github.io/kakeru_suzuki/sauna-rally/ からは自動で転送）
+- デモで試す：https://rally.hidane.ne.jp/?demo=1 （施設を選ぶとその場所にいることにできる）
 
 ## エキタグとの違い
 
@@ -84,14 +84,14 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 ### いまの設定（2026-12-05）
 
 - Supabase：プロジェクト `sauna-rally`（東京、HIDANE's Org・無料プラン）。`config.js` に URL と publishable key（公開してよい鍵）
-- Google：Google Cloud プロジェクト `sauna-collection-rally` の OAuth クライアント（ウェブ）。同意画面は「本番環境」に公開済み（2026-12-05）。ブランディングにホームページ・プライバシーポリシー（`privacy.html`）・承認済みドメイン `skakeru.github.io` を登録。基本スコープ（openid・email・profile）だけなので審査は不要
+- Google：Google Cloud プロジェクト `sauna-collection-rally` の OAuth クライアント（ウェブ）。同意画面は「本番環境」に公開済み（2026-12-05）。ブランディングにホームページ・プライバシーポリシー（`privacy.html`）・承認済みドメイン `hidane.ne.jp` を登録（2026-12 に rally.hidane.ne.jp へ移行）。基本スコープ（openid・email・profile）だけなので審査は不要
 - LINE：LINE Developers のプロバイダー「サウナコレクション」（ID 2005319829、公式アカウントと同じ）の LINEログインチャネル「サウナコレクション」（チャネルID 2013011337）。Supabase には Custom OAuth2（手動設定）`custom:line` で登録（OIDC自動検出はLINEのIDトークンがHS256のため失敗する。Issuer `https://access.line.me`、scope `openid, profile`、メールなしユーザーを許可）。コールバックURLは `https://honchcusqpeeqljikcxd.supabase.co/auth/v1/callback`。チャネルは「公開済み」（2026-12-05）
 
 ### 設定手順（Supabase・LINE・Google）
 
 1. Supabase：SQL Editorで `schema.sql` を流し直す（`merge_tokens`・`begin_merge`・`finish_merge` が増える）
 2. Supabase → Authentication → Sign In / Providers：**Allow anonymous sign-ins** と **Allow manual linking** をオン
-3. Supabase → Authentication → URL Configuration：Site URL と Redirect URLs に `https://skakeru.github.io/kakeru_suzuki/sauna-rally/**` を追加
+3. Supabase → Authentication → URL Configuration：Site URL を `https://rally.hidane.ne.jp/`、Redirect URLs に `https://rally.hidane.ne.jp/**` を追加
 4. Google：Google Cloud Console → APIの認証情報 → OAuthクライアントID（ウェブアプリ）を作り、承認済みのリダイレクトURIに `https://<プロジェクト>.supabase.co/auth/v1/callback` を入れる。クライアントIDとシークレットを Supabase の Providers → Google に入れて有効化。OAuth同意画面は「本番環境」に公開する
 5. LINE：LINE Developers で「LINEログイン」チャネル（ウェブアプリ）を作り、OpenID Connect の「メールアドレス取得権限」を申請（任意）。チャネルを「公開済み」にする
 6. Supabase → Authentication → Providers → New Provider（Custom OAuth/OIDC）：識別子 `custom:line`、Auto-discovery（OIDC）、Issuer URL `https://access.line.me`、LINEのチャネルIDとチャネルシークレット、スコープ `openid profile`（メール権限があれば `email` も）。表示される Callback URL を LINE のチャネルの「コールバックURL」に入れる
@@ -111,11 +111,23 @@ LINEのIDトークンの検証でうまくいかないときは、6を Auto-disc
 
 - **応募する人**：キャンペーン画面の「景品の応募」で「応募する」。LINEかGoogleでのログインと、プロフィール（マイページ → プロフィール編集、`#my/profile`）のお名前・電話・郵便番号・都道府県・住所が必要。応募した時点のプロフィールを `prize_entries` に写して残す。抽選前なら取り消せる。結果（当選・落選・発送済み）はキャンペーン画面に出る
 - **サーバー**：`apply_prize()` がログイン・期間・スタンプ数・プロフィールを確かめて登録（同じ特典は1人1回）。`prize_entries` は本人と運営（`admins`）だけが読める（RLS）
-- **運営ページ** `admin.html`（https://skakeru.github.io/kakeru_suzuki/sauna-rally/admin.html ）：応募の一覧、状態ごとの件数、抽選（未抽選の応募から指定数を無作為に当選、残りは落選。やり直し可）、発送済み・取り消し・メモ、CSVダウンロード（Excelで開けるBOM付きUTF-8）
+- **運営ページ** `admin.html`（https://rally.hidane.ne.jp/admin.html ）：応募の一覧、状態ごとの件数、抽選（未抽選の応募から指定数を無作為に当選、残りは落選。やり直し可）、発送済み・取り消し・メモ、CSVダウンロード（Excelで開けるBOM付きUTF-8）
 - **運営メンバー**：運営ページの「運営メンバー」に会社のメンバーの**Googleアカウントのメール**を追加すると、その人がGoogleでログインして運営ページを使える。権限は「管理者」（メンバーの追加・削除もできる）と「メンバー」（応募の確認・抽選・CSV）。外すとすぐ使えなくなる。メールは確認済みのもの（Googleログイン）だけ照合する
 - **最初の管理者**：SQL Editor で `insert into public.admin_members (email, role) values ('<Googleのメール>', 'owner');`。メールのないLINEアカウントは `insert into public.admins (user_id) values ('<ユーザーID>');`（運営ページを開くとIDが出る）
 - Googleログインが「テスト中」の間は、Google Cloud のOAuth同意画面の「テストユーザー」に追加した人だけがログインできる。メンバーを増やすときはテストユーザーにも追加するか、同意画面を公開する
 - 本番DBへの反映：`supabase/migrations/2026-12-05-prize-entries.sql` を SQL Editor で1回実行（プロフィールの `2026-12-05-profiles.sql` の後）
+
+## 公開URL（rally.hidane.ne.jp）
+
+- 編集するのはこれまでどおりこのフォルダ（`skakeru/kakeru_suzuki` の `sauna-rally/`）。master にマージすると、GitHub Actions（`.github/workflows/deploy-sauna-rally.yml`）が中身を公開用リポジトリ `skakeru/sauna-rally` の main にコピーし、GitHub Pages が https://rally.hidane.ne.jp/ で配信する
+- 公開用リポジトリを分けた理由：`kakeru_suzuki` の GitHub Pages はホームページ（skakeru.github.io/kakeru_suzuki/）で、独自ドメインはリポジトリ単位でしか付けられないため。URLを `/sauna-rally/` なしの短い形にしてQRも細かくしない
+- `CNAME`（rally.hidane.ne.jp）と `.nojekyll` はこのフォルダに置き、公開用リポジトリにもそのままコピーされる
+- コピーに使う鍵：`skakeru/sauna-rally` → Settings → Deploy keys に書き込み可の公開鍵、`skakeru/kakeru_suzuki` → Settings → Secrets and variables → Actions に `SAUNA_RALLY_DEPLOY_KEY`（その秘密鍵）
+- `skakeru/sauna-rally` → Settings → Pages：Source は「Deploy from a branch」main / (root)、Custom domain は rally.hidane.ne.jp、Enforce HTTPS をオン
+- DNS（hidane.ne.jp はエックスサーバーのネームサーバー）：`rally` の CNAME を `skakeru.github.io` に向ける
+- 旧URL（skakeru.github.io/kakeru_suzuki/sauna-rally/…）を開くと、各ページ先頭のスクリプトが同じパス・クエリ（`?c=&s=` のQRも）のまま rally.hidane.ne.jp へ転送する
+- ブラウザの保存領域（匿名ユーザーのログイン状態・デモの記録）はドメインごとに別。旧URLで匿名のまま押したスタンプは新URLには引き継がれない（LINE/Googleでログインしていれば、新URLで同じアカウントにログインすれば戻る）
+- ログインの戻り先：Supabase の URL Configuration（Site URL・Redirect URLs）。Google・LINE のコールバックは Supabase の URL なので変更不要。Google の同意画面のホームページ・プライバシーポリシーURL・承認済みドメインは新URLに合わせる
 
 ## 次の候補・未確定
 

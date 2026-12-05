@@ -1,0 +1,43 @@
+# sauna-rally/ を公開用リポジトリ skakeru/sauna-rally（https://rally.hidane.ne.jp/）へコピーする。
+# このリポジトリの GitHub Pages はホームページ（skakeru.github.io/kakeru_suzuki/）なので、
+# 独自ドメインは公開用リポジトリ側に付けている。編集はこれまでどおり sauna-rally/ で行い、master にマージすると数十秒で反映される。
+# 必要な設定：skakeru/sauna-rally の Deploy keys に書き込み可の公開鍵、このリポジトリの Actions secrets に
+# SAUNA_RALLY_DEPLOY_KEY（その秘密鍵）。手順は sauna-rally/README.md の「公開URL（rally.hidane.ne.jp）」。
+name: Deploy sauna-rally to rally.hidane.ne.jp
+
+on:
+  push:
+    branches: [master]
+    paths: ["sauna-rally/**", ".github/workflows/deploy-sauna-rally.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-sauna-rally
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push sauna-rally/ to skakeru/sauna-rally
+        env:
+          DEPLOY_KEY: ${{ secrets.SAUNA_RALLY_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_KEY}" ]; then echo "::error::SAUNA_RALLY_DEPLOY_KEY が未設定です（sauna-rally/README.md を参照）"; exit 1; fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes"
+          git clone --depth 1 git@github.com:skakeru/sauna-rally.git out || { mkdir out && git -C out init -b main && git -C out remote add origin git@github.com:skakeru/sauna-rally.git; }
+          git -C out checkout -B main
+          find out -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a sauna-rally/. out/
+          cd out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
+          git commit -q -m "Deploy from skakeru/kakeru_suzuki@${GITHUB_SHA::7}" -m "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+          git push origin main

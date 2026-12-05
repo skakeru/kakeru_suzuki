@@ -25,21 +25,23 @@ body{margin:0;font-family:"Noto Sans JP",sans-serif;color:#13213F;background:#F0
   <input id="base" aria-label="アプリのURL" value="https://rally.hidane.ne.jp/">
   <select id="camp" aria-label="キャンペーン"></select>
   <button id="draw">作り直す</button><button onclick="print()">印刷</button>
-  <p>キャンペーンの対象施設ごとのQRコードです。読み取ると、その施設のキャンペーンのスタンプが押されます（位置情報を使うキャンペーンでは、スタンプ画面が開きます）。鍵（qr-keys.json）を変えたら印刷し直してください。</p>
+  <p>キャンペーンの対象施設ごとのQRコードです。読み取ると、その施設のキャンペーンのスタンプが押されます（位置情報を使うキャンペーンでは、スタンプ画面が開きます）。鍵を変えたら印刷し直してください。<span id="src"></span></p>
 </div>
 <div id="out"></div>
+<script src="config.js" onerror="void 0"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 "use strict";
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let FAC=[],KEYS={},CAMPS=[];
 function qrSVG(text){ const q=qrcode(0,"M"); q.addData(text); q.make(); return q.createSvgTag({cellSize:4,margin:0,scalable:true}); }
-function draw(){
+async function draw(){
   const base=document.getElementById("base").value.trim();
   const c=CAMPS.find(x=>x.id===document.getElementById("camp").value); if(!c) return;
-  const facs=c.facilities==="all"?FAC:FAC.filter(f=>c.facilities.includes(f.id));
+  const facs=(c.facilities==="all"?FAC:FAC.filter(f=>c.facilities.includes(f.id))).filter(f=>!f.pending);
+  const K=await keysFor(c.id);
   const pops=facs.map(f=>{
-    const url=base+"?c="+encodeURIComponent(c.id)+"&s="+encodeURIComponent(f.id)+"."+encodeURIComponent(KEYS[f.id]||"");
+    const url=base+"?c="+encodeURIComponent(c.id)+"&s="+encodeURIComponent(f.id)+"."+encodeURIComponent(K[f.id]||"");
     return `<div class="pop"><div class="ttl">サウコレ！× ${esc(c.name)}</div>${qrSVG(url)}<div class="nm">${esc(f.name)}</div><div class="hint">スマホのカメラで読み取ってスタンプを押そう（登録不要）</div></div>`;
   });
   let html=""; for(let i=0;i<pops.length;i+=6) html+=`<div class="sheet">${pops.slice(i,i+6).join("")}</div>`;
@@ -47,9 +49,26 @@ function draw(){
 }
 document.getElementById("draw").onclick=draw;
 document.getElementById("camp").onchange=draw;
-Promise.all([fetch("facilities.json").then(r=>r.json()),fetch("qr-keys.json").then(r=>r.json()),fetch("campaigns.json").then(r=>r.json())]).then(([f,k,c])=>{
-  FAC=f;KEYS=k;CAMPS=c;
-  const sel=document.getElementById("camp"); sel.innerHTML=c.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+// キャンペーンと鍵：設定ページと同じブラウザで運営としてログインしていればサーバーから（正本）。そうでなければ JSON（お試し版）
+async function loadServer(){
+  const c=window.SAUNA_RALLY_CONFIG; if(!c||!c.supabaseUrl) return null;
+  await new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+  const sb=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const {data:{session}}=await sb.auth.getSession(); if(!session||session.user.is_anonymous) return null;
+  const {data:isAdmin}=await sb.rpc("is_admin"); if(!isAdmin) return null;
+  const {data:camps}=await sb.rpc("campaign_list",{p_all:true});
+  return {sb,camps:camps||[]};
+}
+let SRV=null;
+async function keysFor(cid){ if(!SRV) return KEYS; const {data}=await SRV.sb.rpc("admin_qr_keys",{p_campaign:cid}); return data||{}; }
+(async()=>{
+  FAC=await fetch("facilities.json").then(r=>r.json());
+  try{ SRV=await loadServer(); }catch(e){ console.warn(e); }
+  if(SRV&&SRV.camps.length) CAMPS=SRV.camps;
+  else{ CAMPS=await fetch("campaigns.json").then(r=>r.json()); KEYS=await fetch("qr-keys.json").then(r=>r.ok?r.json():{}).catch(()=>({})); }
+  document.getElementById("src").textContent=SRV?"サーバーのキャンペーン設定と鍵を使っています。":"お試し版のデータ（campaigns.json・qr-keys.json）を使っています。最新の設定で印刷するときは、スタンプラリー設定ページでログインしてから開いてください。";
+  const sel=document.getElementById("camp"); sel.innerHTML=CAMPS.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
   const want=new URLSearchParams(location.search).get("c"); if(want) sel.value=want;
-  draw();});
+  draw();
+})();
 </script>

@@ -58,7 +58,7 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 - `campaigns.json` … キャンペーン（名称・期間・押し方・対象施設 "all" か施設IDの配列・特典の段階）。雲上整眠はブレインスリープ設置の99施設（f001〜f099）だけが対象
 - `qr-keys.json` … 施設ごとのQRの鍵（ブラウザ内モード用。本番はSupabaseの `facility_keys` だけに置き、公開しない）
 - `qr.html` … QR POPの印刷用ページ（A4に6枚）
-- `admin.html` … 運営用：景品の応募の一覧・抽選・CSV（運営として登録したアカウントだけ）
+- `admin.html` … スタンプラリー設定ページ（キャンペーンの編集・景品の応募・運営メンバー）
 - `supabase/schema.sql` … サーバー側の押印判定（テーブル・RLS・`stamp_checkin` 関数）
 - `supabase/seed.sql` … 施設データの投入
 - `config.example.js` … Supabaseを使うときの設定例
@@ -128,6 +128,16 @@ LINEのIDトークンの検証でうまくいかないときは、6を Auto-disc
 - 旧URL（skakeru.github.io/kakeru_suzuki/sauna-rally/…）を開くと、各ページ先頭のスクリプトが同じパス・クエリ（`?c=&s=` のQRも）のまま rally.hidane.ne.jp へ転送する
 - ブラウザの保存領域（匿名ユーザーのログイン状態・デモの記録）はドメインごとに別。旧URLで匿名のまま押したスタンプは新URLには引き継がれない（LINE/Googleでログインしていれば、新URLで同じアカウントにログインすれば戻る）
 - ログインの戻り先：Supabase の URL Configuration（Site URL・Redirect URLs）。Google・LINE のコールバックは Supabase の URL なので変更不要。Google の同意画面のホームページ・プライバシーポリシーURL・承認済みドメインは新URLに合わせる
+
+## スタンプラリー設定ページ（admin.html）
+
+https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（またはLINE）でログインして使う。タブは3つ。
+
+- **キャンペーン**：一覧と編集。名称・説明・主催・期間（日本時間）・公開／下書き・表示順・押し方（QR＋位置情報／QRだけ、範囲m）・カード枠数・対象施設（全施設／施設を選ぶ、BS設置施設を一括選択）・特典（必要な数・名前・受付で手渡し／全員に発送／抽選・当選数）・応募の受付と締め切り・バナー（画像をアップロードすると1200px幅のJPEGにして Supabase Storage `campaign-images` に置く）。保存するとアプリにすぐ出る。スタンプや応募があるキャンペーンは消せない（下書きにする）
+- **景品の応募**：一覧・抽選・発送済み・CSV
+- **運営メンバー**：Googleのメールで追加・削除（管理者のみ）
+
+キャンペーンの正本は Supabase（`campaigns`・`campaign_facilities`・`campaign_tiers`、画面用の項目は `campaigns.config`）。アプリと `qr.html` は `campaign_list()` で読む。`campaigns.json` はサーバーにつながらないとき（お試し版）の予備で、設定ページの変更は反映されない。QRの鍵は保存時に、鍵のない対象施設へ自動で作る。`qr.html` は設定ページと同じブラウザで運営としてログインしていれば、サーバーの設定と鍵で印刷する。本番DBへの反映は `supabase/migrations/2026-12-05-campaign-settings.sql`。
 
 ## 次の候補・未確定
 

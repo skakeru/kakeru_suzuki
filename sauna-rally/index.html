@@ -142,6 +142,11 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 
 /* stamp get */
+.scan{position:fixed;inset:0;z-index:65;background:#000;display:flex;flex-direction:column;color:#fff;animation:fade .2s ease}
+.scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan .frame{position:absolute;left:50%;top:45%;width:min(68vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:20px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);border:3px solid #fff}
+.scan .top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;font-weight:700}
+.scan .msg{position:absolute;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;line-height:1.6;background:rgba(0,0,0,.55);border-radius:12px;padding:12px 14px}
 .get{position:fixed;inset:0;z-index:60;background:rgba(13,43,107,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;text-align:center;padding:24px max(24px,env(safe-area-inset-left,0px));animation:fade .2s ease}
 .get .paper{background:#FBFAF6;border-radius:20px;padding:18px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
 .get .paper svg{width:220px;height:220px;display:block;animation:slam .55s cubic-bezier(.3,1.6,.5,1) both .15s}
@@ -480,6 +485,69 @@ function acceptQR(q){
   if(!SERVER.on && S.qrKeys[f.id] && S.qrKeys[f.id]!==q.key){ toast("QRコードを読み取れませんでした。施設のQRをもう一度読み取ってください。"); return null; }
   S.qr={cid:c.id,fid:f.id,key:q.key,t:Date.now(),demo:false}; save();
   return {f,c};
+}
+
+// QRを受け取ったら：開いて押す（URLから来たときも、アプリ内のカメラで読んだときも同じ）
+function handleQR(q){
+  const r=acceptQR(q); if(!r) return;
+  render();
+  if(S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)) return toast("このキャンペーンで、この施設のスタンプはもう押しています");
+  if(prejudge(r.f,r.c.id,Date.now()).ok) tryStamp(r.f.id,r.c.id); else openFacility(r.f.id);
+}
+// 施設のQRのURL（?c=<キャンペーン>&s=<施設>.<鍵>）を読み取る。BarcodeDetector があれば使い、なければ jsQR を読み込む
+function parseQRText(txt){
+  try{ const u=new URL(txt,location.href), v=u.searchParams.get("s"); if(!v) return null;
+    const [fid,key]=v.split("."); if(!S.F[fid]) return null;
+    return {cid:u.searchParams.get("c")||(S.campaigns[0]&&S.campaigns[0].id), fid, key:key||""};
+  }catch(e){ return null; }
+}
+function loadJsQR(){
+  if(window.jsQR) return Promise.resolve(window.jsQR);
+  return new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"; sc.onload=()=>res(window.jsQR); sc.onerror=rej; document.head.appendChild(sc); });
+}
+let SCAN=null;
+function closeScanner(){
+  if(!SCAN) return; SCAN.stop=true;
+  if(SCAN.stream) SCAN.stream.getTracks().forEach(t=>t.stop());
+  SCAN.el.remove(); SCAN=null;
+}
+async function openScanner(){
+  closeScanner();
+  const el=document.createElement("div"); el.className="scan"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","QRコードを読み取る");
+  el.innerHTML=`<video playsinline muted></video><div class="frame"></div>
+    <div class="top"><span>QRコードを読み取る</span><button class="btn btn-line" id="scanClose" style="min-height:36px;padding:6px 14px;font-size:13px;background:#fff">閉じる</button></div>
+    <div class="msg" id="scanMsg">カメラを起動しています…</div>`;
+  document.body.appendChild(el);
+  SCAN={el,stop:false,stream:null};
+  const my=SCAN, msg=t=>{ const m=el.querySelector("#scanMsg"); if(m) m.textContent=t; };
+  el.querySelector("#scanClose").onclick=closeScanner;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ msg("この端末ではアプリからカメラを使えません。スマホのカメラアプリで施設のQRを読み取ってください。"); return; }
+  try{ my.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}); }
+  catch(e){ msg(e&&e.name==="NotAllowedError"?"カメラの利用が許可されていません。ブラウザの設定で許可するか、スマホのカメラアプリで施設のQRを読み取ってください。":"カメラを起動できませんでした。スマホのカメラアプリで施設のQRを読み取ってください。"); return; }
+  if(my.stop){ my.stream.getTracks().forEach(t=>t.stop()); return; }
+  const v=el.querySelector("video"); v.srcObject=my.stream; try{ await v.play(); }catch(e){}
+  msg("施設に置いてあるQRコードを、白い枠に合わせてください。");
+  let detect;
+  if("BarcodeDetector" in window){
+    try{ const bd=new BarcodeDetector({formats:["qr_code"]}); detect=async()=>{ const r=await bd.detect(v); return r[0]&&r[0].rawValue; }; }catch(e){}
+  }
+  if(!detect){
+    try{ const jq=await loadJsQR(), cv=document.createElement("canvas"), cx=cv.getContext("2d",{willReadFrequently:true});
+      detect=async()=>{ const w=v.videoWidth,h=v.videoHeight; if(!w) return null; const k=Math.min(1,640/Math.max(w,h)); cv.width=w*k|0; cv.height=h*k|0; cx.drawImage(v,0,0,cv.width,cv.height); const r=jq(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:"dontInvert"}); return r&&r.data; };
+    }catch(e){ msg("読み取りの準備ができませんでした。スマホのカメラアプリで施設のQRを読み取ってください。"); return; }
+  }
+  let warned=0;
+  const tick=async()=>{
+    if(my.stop) return;
+    let txt=null; try{ txt=await detect(); }catch(e){}
+    if(txt){
+      const q=parseQRText(txt);
+      if(q){ closeScanner(); go("home"); handleQR(q); return; }
+      if(Date.now()-warned>3000){ warned=Date.now(); msg("サウナコレクションの施設のQRではないようです。施設に置いてあるQRを読み取ってください。"); }
+    }
+    setTimeout(tick,200);
+  };
+  tick();
 }
 
 /* ============ 位置情報 ============ */
@@ -936,6 +1004,7 @@ function renderCamp(){
   <div><button class="btn btn-line" data-camp="" style="min-height:36px;padding:6px 12px;font-size:12px">← キャンペーン一覧</button></div>
   <div class="camp-kv">${kvCardHTML(c,"div")}</div>
   ${banner}
+  ${ph!=="after"||S.demo?`<button class="btn btn-primary btn-stamp btn-block" data-scan="${c.id}"><span style="display:inline-flex;width:22px;height:22px">${icoQR}</span>QRコードを読み取る</button>`:""}
   <div class="card">
     <div class="eyebrow" style="color:var(--muted)">CAMPAIGN${c.organizer?"・"+esc(c.organizer):""}</div>
     <div class="rally-name" style="margin-top:2px">${esc(c.name)}${esc(c.nameNote||"")}</div>
@@ -953,7 +1022,7 @@ function renderCamp(){
   </div>
   <div class="card"><h2>${icoQR}スタンプの押し方</h2>
     <ul class="rule-list">
-      <li><span class="k">1</span><span>対象施設の受付などにある<b>QRコードを、スマホのカメラで読み取ります</b>。${c.checkin.includes("gps")?"読み取ると、現在地を確かめてスタンプが押されます。":"読み取るとスタンプが押されます。位置情報は使いません。"}会員登録は要りません。</span></li>
+      <li><span class="k">1</span><span>対象施設の受付などにある<b>QRコードを、上の「QRコードを読み取る」かスマホのカメラで読み取ります</b>。${c.checkin.includes("gps")?"読み取ると、現在地を確かめてスタンプが押されます。":"読み取るとスタンプが押されます。位置情報は使いません。"}会員登録は要りません。</span></li>
       ${c.checkin.includes("gps")?`<li><span class="k">2</span><span>「キャンペーンのスタンプを押す」を押すと、<b>施設のおおよそ近く（半径${fmtDist(c.radius||RULES.campRadius)}以内）にいるか</b>を確かめます。QRコードを遠くから使われないためのもので、館内で位置が少しずれても押せます。位置情報の利用を許可してください。</span></li>`:""}
       <li><span class="k">${c.checkin.includes("gps")?3:2}</span><span>1施設につき1つ。押したスタンプはサウナコレクションのスタンプ帳にも入ります。</span></li>
     </ul></div>
@@ -1099,11 +1168,12 @@ function route(){
 
 /* ============ イベント ============ */
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
+  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
   if(!t) return;
   if(t.dataset.view) return go(t.dataset.view);
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
   if(t.dataset.open) return openFacility(t.dataset.open);
+  if(t.dataset.scan!==undefined) return openScanner();
   if(t.dataset.camp!==undefined){ e.preventDefault(); return go("camp", t.dataset.camp); }
   if(t.dataset.demoqr){ const [c,f]=t.dataset.demoqr.split("|"); demoQR(c,f); if(!S.pos||!S.pos.demo) demoTeleport(f); return openFacility(f); }
   if(t.dataset.region){ S.region=t.dataset.region; S.bookPref=""; return render(); }
@@ -1145,7 +1215,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   const q=readQRParam();
-  if(q){ go("home"); const r=acceptQR(q); if(r){ render(); if(!S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)){ if(prejudge(r.f,r.c.id,Date.now()).ok) tryStamp(r.f.id,r.c.id); else openFacility(r.f.id); } else toast("このキャンペーンで、この施設のスタンプはもう押しています"); } }
+  if(q){ go("home"); handleQR(q); }
   else route();
 })();
 </script>

@@ -330,12 +330,42 @@ drop policy if exists "campaign tiers readable" on public.campaign_tiers;
 create policy "campaign tiers readable" on public.campaign_tiers for select using (true);
 grant select on public.campaign_tiers to anon, authenticated;
 
--- 運営（応募一覧を見る・抽選する人）。SQL Editor で insert into public.admins (user_id) values ('<ユーザーID>');
+-- 運営（応募一覧を見る・抽選する人）。2つの登録のしかた：
+--   admin_members … メールアドレスで登録（Googleでログインしたときのメールと照合）。role：owner（メンバーを追加・削除できる）/ staff
+--   admins        … ユーザーIDで登録（メールのないLINEアカウントなど）。owner と同じ扱い
+-- 最初の owner は SQL Editor で：insert into public.admin_members (email, role) values ('<Googleのメール>', 'owner');
+-- 以降は運営ページ（admin.html）の「運営メンバー」で owner が追加・削除する。
 create table if not exists public.admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
   note    text
 );
 alter table public.admins enable row level security;  -- ポリシーなし：端末からは読めない（is_admin() で確かめる）
+
+create table if not exists public.admin_members (
+  email    text primary key check (email = lower(trim(email)) and email like '%@%'),
+  role     text not null default 'staff' check (role in ('owner','staff')),
+  note     text,
+  added_by uuid,
+  added_at timestamptz not null default now()
+);
+alter table public.admin_members enable row level security;  -- ポリシーなし：admin_member_list() で読む
+
+-- いまのユーザーの運営の権限：null（運営ではない）/ 'staff' / 'owner'。メールは確認済みのものだけ照合する
+create or replace function public.admin_role()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when auth.uid() is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then null
+    when exists (select 1 from admins where user_id = auth.uid()) then 'owner'
+    else (select m.role from admin_members m join auth.users u on lower(u.email) = m.email
+           where u.id = auth.uid() and u.email_confirmed_at is not null
+           order by (m.role = 'owner') desc limit 1)
+  end
+$$;
 
 create or replace function public.is_admin()
 returns boolean
@@ -344,11 +374,68 @@ stable
 security definer
 set search_path = public
 as $$
-  select exists (select 1 from admins where user_id = auth.uid())
-     and coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) is not true
+  select public.admin_role() is not null
 $$;
+revoke all on function public.admin_role() from public;
 revoke all on function public.is_admin() from public;
+grant execute on function public.admin_role() to authenticated;
 grant execute on function public.is_admin() to authenticated;
+
+-- 運営メンバーの一覧（運営なら見られる）
+create or replace function public.admin_member_list()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not is_admin() then return null; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('email', m.email, 'role', m.role, 'note', m.note, 'added_at', m.added_at,
+           'signed_in', exists (select 1 from auth.users u where lower(u.email) = m.email)) order by m.added_at)
+         from admin_members m), '[]'::jsonb);
+end;
+$$;
+
+-- 運営メンバーを追加・変更する（owner だけ）
+create or replace function public.admin_member_add(p_email text, p_role text default 'staff', p_note text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_email text := lower(trim(p_email));
+begin
+  if admin_role() is distinct from 'owner' then return jsonb_build_object('ok', false, 'code', 'not_owner'); end if;
+  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return jsonb_build_object('ok', false, 'code', 'bad_email'); end if;
+  if p_role not in ('owner','staff') then return jsonb_build_object('ok', false, 'code', 'bad_role'); end if;
+  insert into admin_members (email, role, note, added_by) values (v_email, p_role, nullif(trim(p_note), ''), auth.uid())
+  on conflict (email) do update set role = excluded.role, note = coalesce(excluded.note, admin_members.note);
+  return jsonb_build_object('ok', true, 'code', 'added');
+end;
+$$;
+
+-- 運営メンバーを外す（owner だけ。自分自身は外せない）
+create or replace function public.admin_member_remove(p_email text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_email text := lower(trim(p_email));
+begin
+  if admin_role() is distinct from 'owner' then return jsonb_build_object('ok', false, 'code', 'not_owner'); end if;
+  if v_email = (select lower(email) from auth.users where id = auth.uid()) then return jsonb_build_object('ok', false, 'code', 'self'); end if;
+  delete from admin_members where email = v_email;
+  return jsonb_build_object('ok', found, 'code', case when found then 'removed' else 'not_found' end);
+end;
+$$;
+revoke all on function public.admin_member_list() from public;
+revoke all on function public.admin_member_add(text, text, text) from public;
+revoke all on function public.admin_member_remove(text) from public;
+grant execute on function public.admin_member_list() to authenticated;
+grant execute on function public.admin_member_add(text, text, text) to authenticated;
+grant execute on function public.admin_member_remove(text) to authenticated;
 
 create table if not exists public.prize_entries (
   id             bigint generated always as identity primary key,

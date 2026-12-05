@@ -43,7 +43,7 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;user-select:all;word
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ST={applied:"応募済み",won:"当選",lost:"落選",shipped:"発送済み",canceled:"取り消し"};
-const A={client:null,user:null,campaigns:[],cid:"",tier:"all",status:"all",rows:[]};
+const A={client:null,user:null,role:null,members:[],campaigns:[],cid:"",tier:"all",status:"all",rows:[]};
 const fmt=t=>t?new Date(t).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
 
 async function start(){
@@ -57,16 +57,35 @@ async function start(){
     $("#main").innerHTML=`<div class="card msg">先に<a href="${app}">スタンプラリーのマイページ</a>で、運営のLINEかGoogleアカウントでログインしてから、このページを開き直してください（同じブラウザで）。</div>`; return;
   }
   A.user=session.user; $("#who").textContent=(A.user.user_metadata?.name||A.user.email||"")+" でログイン中";
-  const {data:isAdmin,error}=await A.client.rpc("is_admin");
-  if(error||!isAdmin){
-    $("#main").innerHTML=`<div class="card"><h2>このアカウントは運営として登録されていません</h2>
-      <p class="small">Supabase の SQL Editor で次の1行を実行すると、このアカウントで応募一覧を見られるようになります。</p>
-      <p><code>insert into public.admins (user_id, note) values ('${esc(A.user.id)}', '${esc(A.user.user_metadata?.name||"")}');</code></p>
+  const {data:role,error}=await A.client.rpc("admin_role");
+  A.role=role;
+  if(error||!role){
+    const mail=A.user.email||"";
+    $("#main").innerHTML=`<div class="card"><h2>このアカウントは運営メンバーに登録されていません</h2>
+      ${mail?`<p>ログイン中のメール：<code>${esc(mail)}</code></p><p class="small">運営メンバーの管理者（かけるさん）に、このメールアドレスを運営ページの「運営メンバー」に追加してもらってください。追加されたら、このページを開き直すと使えます。</p>`
+        :`<p class="small">このアカウント（LINEなど）にはメールアドレスがありません。運営ページは<b>Googleでログイン</b>して使ってください（<a href="${app}">マイページ</a>でいったんログアウトし、Googleでログインし直す）。</p>`}
+      <p class="small muted">管理者がSQLで直接登録する場合：<code>insert into public.admin_members (email, role) values ('${esc(mail||"メール")}', 'staff');</code>（メールのないアカウントは <code>insert into public.admins (user_id) values ('${esc(A.user.id)}');</code>）</p>
       ${error?`<p class="small muted">（${esc(error.message)}）</p>`:""}</div>`; return;
   }
+  $("#who").textContent+=role==="owner"?"（管理者）":"（運営メンバー）";
+  await loadMembers();
   A.campaigns=(await (await fetch("campaigns.json")).json()).filter(c=>c.apply!==false&&c.tiers.some(t=>t.kind!=="handout"));
   A.cid=new URLSearchParams(location.search).get("c")||(A.campaigns[0]&&A.campaigns[0].id)||"";
   await load();
+}
+async function loadMembers(){ const {data}=await A.client.rpc("admin_member_list"); A.members=data||[]; }
+function membersHTML(){
+  const owner=A.role==="owner";
+  return `<div class="card"><h2>運営メンバー（${A.members.length}人）</h2>
+    <p class="small muted" style="margin:0 0 8px">ここに登録したメールアドレスのGoogleアカウントでログインすると、この運営ページを使えます。「管理者」はメンバーの追加・削除もできます。${owner?"":"追加・削除は管理者に頼んでください。"}</p>
+    <div class="tbl"><table><thead><tr><th>メール</th><th>権限</th><th>メモ</th><th>追加日</th><th>ログイン</th>${owner?"<th></th>":""}</tr></thead><tbody>
+    ${A.members.map(m=>`<tr><td>${esc(m.email)}</td><td>${m.role==="owner"?"管理者":"メンバー"}</td><td>${esc(m.note)}</td><td>${esc(fmt(m.added_at))}</td><td>${m.signed_in?"済み":"<span class='muted'>まだ</span>"}</td>
+      ${owner?`<td>${m.email===(A.user.email||"").toLowerCase()?"<span class='muted small'>自分</span>":`<button class="btn line" data-mrole="${esc(m.email)}|${m.role==="owner"?"staff":"owner"}">${m.role==="owner"?"メンバーにする":"管理者にする"}</button> <button class="btn line" data-mdel="${esc(m.email)}">外す</button>`}</td>`:""}</tr>`).join("")}
+    </tbody></table></div>
+    ${owner?`<div class="row" style="margin-top:10px"><div><label>追加するメール（Googleアカウント）</label><input id="mEmail" type="email" placeholder="name@hidane.ne.jp" style="width:260px"></div>
+      <div><label>メモ（名前など）</label><input id="mNote" style="width:160px"></div>
+      <div><label>権限</label><select id="mRole"><option value="staff">メンバー</option><option value="owner">管理者</option></select></div>
+      <button class="btn" id="mAdd">追加する</button></div>`:""}</div>`;
 }
 const camp=()=>A.campaigns.find(c=>c.id===A.cid);
 async function load(){
@@ -83,7 +102,7 @@ async function load(){
 function view(){ return A.rows.filter(r=>(A.tier==="all"||r.tier_n===+A.tier)&&(A.status==="all"||r.status===A.status)); }
 function draw(){
   const c=camp();
-  if(!c){ $("#main").innerHTML=`<div class="card msg">応募を受け付けるキャンペーンがありません（campaigns.json）。</div>`; return; }
+  if(!c){ $("#main").innerHTML=`<div class="card msg">応募を受け付けるキャンペーンがありません（campaigns.json）。</div>`+membersHTML(); return; }
   const tiers=c.tiers.filter(t=>t.kind!=="handout"), t=tiers.find(x=>x.n===+A.tier), rows=view();
   const cnt=k=>A.rows.filter(r=>(A.tier==="all"||r.tier_n===+A.tier)&&r.status===k).length;
   const lottery=t&&t.kind==="lottery", undrawn=cnt("applied");
@@ -107,7 +126,7 @@ function draw(){
   ${rows.map(r=>`<tr><td>${r.id}</td><td>${esc(fmt(r.applied_at))}</td><td>${r.tier_n}個 ${esc((tiers.find(x=>x.n===r.tier_n)||{}).label||"")}</td>
     <td class="st ${r.status}">${ST[r.status]||esc(r.status)}</td><td>${esc(r.full_name)}</td><td>${esc(r.full_name_kana)}</td><td>${esc(r.postal_code)}</td><td class="addr">${esc((r.prefecture||"")+r.address)}</td><td>${esc(r.building)}</td><td>${esc(r.phone)}</td><td>${esc(r.email)}</td><td>${r.stamps_count}</td><td>${esc(r.note)}</td>
     <td>${(r.status==="won"||(r.kind==="gift"&&r.status==="applied"))?`<button class="btn line" data-set="${r.id}|shipped">発送済み</button> `:""}${r.status!=="canceled"&&r.status!=="shipped"?`<button class="btn line" data-set="${r.id}|canceled">取り消し</button> `:""}<button class="btn line" data-note="${r.id}">メモ</button></td></tr>`).join("")||`<tr><td colspan="14" class="muted">応募はまだありません。</td></tr>`}
-  </tbody></table></div>`;
+  </tbody></table></div>`+membersHTML();
 }
 function csv(){
   const c=camp(), rows=view(), label=n=>((c.tiers.find(x=>x.n===n)||{}).label||"");
@@ -119,7 +138,8 @@ function csv(){
   a.download=`応募_${c.id}${A.tier==="all"?"":"_"+A.tier+"個"}${A.status==="all"?"":"_"+ST[A.status]}_${new Date().toISOString().slice(0,10)}.csv`;
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-async function rpc(name,args){ const {data,error}=await A.client.rpc(name,args); if(error||!data||!data.ok){ alertBox((error&&error.message)||(data&&data.code)||"失敗しました"); return null; } return data; }
+const ERR={not_owner:"管理者だけができる操作です",bad_email:"メールアドレスの形が正しくありません",self:"自分自身は外せません",not_admin:"運営メンバーではありません",bad_count:"当選数を確かめてください"};
+async function rpc(name,args){ const {data,error}=await A.client.rpc(name,args); if(error||!data||!data.ok){ alertBox((error&&error.message)||(data&&(ERR[data.code]||data.code))||"失敗しました"); return null; } return data; }
 function alertBox(m){ const d=document.createElement("div"); d.className="card msg"; d.textContent=m; $("#main").prepend(d); setTimeout(()=>d.remove(),5000); }
 document.addEventListener("change",e=>{
   if(e.target.id==="cid"){ A.cid=e.target.value; A.tier="all"; load(); }
@@ -141,6 +161,9 @@ document.addEventListener("click",async e=>{
     await rpc("admin_reset_draw",{p_campaign:A.cid,p_tier:+A.tier}); return load();
   }
   if(t.dataset.set){ const [id,st]=t.dataset.set.split("|"); if(st==="canceled"&&!confirm("この応募を取り消しにしますか？")) return; await rpc("admin_set_entry",{p_id:+id,p_status:st,p_note:null}); return load(); }
+  if(t.id==="mAdd"){ const em=$("#mEmail").value.trim(); if(!em) return; const r=await rpc("admin_member_add",{p_email:em,p_role:$("#mRole").value,p_note:$("#mNote").value}); if(r){ await loadMembers(); draw(); alertBox(`${em} を追加しました。そのGoogleアカウントでログインすると使えます`); } return; }
+  if(t.dataset.mdel){ if(!confirm(`${t.dataset.mdel} を運営メンバーから外しますか？`)) return; await rpc("admin_member_remove",{p_email:t.dataset.mdel}); await loadMembers(); return draw(); }
+  if(t.dataset.mrole){ const [em,ro]=t.dataset.mrole.split("|"); await rpc("admin_member_add",{p_email:em,p_role:ro,p_note:null}); await loadMembers(); return draw(); }
   if(t.dataset.note){ const r=A.rows.find(x=>x.id===+t.dataset.note); const v=prompt("メモ",r.note||""); if(v===null) return; await rpc("admin_set_entry",{p_id:r.id,p_status:r.status,p_note:v}); return load(); }
 });
 start().catch(e=>{ console.error(e); $("#main").innerHTML=`<div class="card msg">読み込めませんでした：${esc(e.message||e)}</div>`; });

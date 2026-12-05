@@ -21,7 +21,8 @@ create table if not exists public.facilities (
 alter table public.facilities add column if not exists source text[] not null default '{}';
 alter table public.facilities add column if not exists geo text;
 alter table public.facilities add column if not exists addr text;
-alter table public.facilities add column if not exists pref text;  -- 都道府県（スタンプ帳を都道府県ごとに見る）
+alter table public.facilities add column if not exists pref text;
+alter table public.facilities add column if not exists city text;  -- 市区町村（地図のポップアップ）  -- 都道府県（スタンプ帳を都道府県ごとに見る）
 alter table public.facilities add column if not exists ig_url text; -- サウコレ！の紹介投稿
 
 create table if not exists public.stamps (

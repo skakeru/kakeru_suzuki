@@ -213,6 +213,10 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .mpin{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .mpin.got{background:var(--sky);border-color:var(--navy)}
 .leaflet-popup-content{font-family:var(--font);font-size:13px;margin:10px 12px}
+.pop{display:flex;align-items:center;gap:10px;min-width:180px}
+.pop-st{width:44px;height:44px;flex:none}.pop-st svg{width:100%;height:100%}
+.pop-nm{appearance:none;border:0;background:none;padding:0;text-align:left;cursor:pointer;font-family:inherit;display:block;font-weight:700;font-size:14px;color:#1F6FB2;text-decoration:underline;line-height:1.35}
+.pop-ar{display:block;font-size:12px;color:#66748C;margin-top:2px}
 .leaflet-popup-content .btn{min-height:34px;padding:6px 12px;font-size:12px;margin-top:6px}
 /* qr */
 .qrbox{display:flex;gap:12px;align-items:center}
@@ -263,7 +267,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 
 <nav class="tabs" aria-label="メニュー">
   <div class="wrap">
-    <button class="tab on" data-view="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>ちかく</button>
+    <button class="tab on" data-view="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg>TOP</button>
     <button class="tab" data-view="book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><circle cx="12" cy="10" r="3.2"/></svg>スタンプ帳</button>
     <button class="tab" data-view="camp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/></svg>キャンペーン</button>
     <button class="tab" data-view="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>地図</button>
@@ -316,7 +320,7 @@ const S = {
   locState: "idle", locError: "",
   demo: /[?&#]demo=1/.test(location.href),
   view: "home", campId: null,
-  region: "all", bookMode: "fixed", mapMode: "map", mapCamp: "", query: "",
+  region: "all", bookMode: "order", mapMode: "map", mapCamp: "", query: "",
 };
 
 /* ============ 保存（ブラウザ内） ============ */
@@ -674,7 +678,7 @@ function kvHTML(){
   const now=Date.now(), rank={open:0,before:1,after:2};
   const list=S.campaigns.slice().sort((a,b)=>rank[phase(a,now)]-rank[phase(b,now)]||Date.parse(a.start)-Date.parse(b.start));
   if(!list.length) return "";
-  return `<section aria-label="キャンペーン"><div class="kv-wrap"><div class="kv" id="kv">${list.map(c=>kvCardHTML(c,"button")).join("")}</div></div>
+  return `<section aria-label="キャンペーン"><div class="sec-h">${icoFlag}キャンペーン</div><div class="kv-wrap"><div class="kv" id="kv">${list.map(c=>kvCardHTML(c,"button")).join("")}</div></div>
     ${list.length>1?`<div class="kv-dots" id="kvDots">${list.map((c,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`:""}</section>`;
 }
 let kvTimer=null;
@@ -720,7 +724,7 @@ function renderHome(){
 }
 function renderBook(){
   const got=gotSet(), list=S.facilities;
-  const seg=`<div class="seg"><button class="${S.bookMode==="fixed"?"on":""}" data-bookmode="fixed">施設ごと</button><button class="${S.bookMode==="order"?"on":""}" data-bookmode="order">押した順</button></div>`;
+  const seg=`<div class="seg"><button class="${S.bookMode==="order"?"on":""}" data-bookmode="order">押した順</button><button class="${S.bookMode==="fixed"?"on":""}" data-bookmode="fixed">施設ごと</button></div>`;
   let body;
   if(S.bookMode==="order"){
     const ord=collection();
@@ -806,7 +810,7 @@ function drawMap(id, facs, got, near){
   for(const f of facs){
     if(f.pending) continue; // 位置を確認中の施設はピンを出さない
     const icon=L.divIcon({className:"",html:`<div class="mpin ${got.has(f.id)?"got":""}"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
-    L.marker([f.lat,f.lng],{icon,title:f.short}).addTo(m).bindPopup(`<b>${esc(f.name)}</b><br><span style="color:#66748C">${esc(REGION[f.region].name)}${got.has(f.id)?"・取得済み":""}</span><br><button class="btn btn-primary" data-open="${f.id}">くわしく</button>`);
+    L.marker([f.lat,f.lng],{icon,title:f.short}).addTo(m).bindPopup(`<div class="pop"><span class="pop-st">${stampSVG(f,{date:firstStamp(f.id)?.t,k:"p"})}</span><span><button type="button" class="pop-nm" data-open="${f.id}">${esc(f.name)}</button><span class="pop-ar">${esc((f.pref||"")+(f.city||""))}${got.has(f.id)?"・取得済み":""}</span></span></div>`);
     pts.push([f.lat,f.lng]);
   }
   if(S.pos) L.circleMarker([S.pos.lat,S.pos.lng],{radius:7,color:"#fff",weight:3,fillColor:"#16A27A",fillOpacity:1}).addTo(m);
@@ -843,15 +847,6 @@ function renderRules(){
       <li><span class="k">2</span><span>施設から<b>半径${RULES.radius}m以内</b>にいると「スタンプを押す」が使えます。施設ごとに1つ、スタンプ帳に集まります。</span></li>
       <li><span class="k">3</span><span><b>キャンペーン</b>の対象施設では、施設のQRコードを読み取って押すと、キャンペーンのスタンプになり、特典の対象になります。</span></li>
     </ul></div>
-  <div class="card"><h2>押せる条件</h2>
-    <dl class="kvl">
-      <dt>判定半径</dt><dd>施設から${RULES.radius}m以内（位置の誤差は最大${RULES.accuracyGrace}mまで考慮）</dd>
-      <dt>位置の精度</dt><dd>誤差±${RULES.maxAccuracy}m以内で取得した位置のみ</dd>
-      <dt>同じ施設</dt><dd>1つまで（キャンペーンのスタンプは、キャンペーンごとに1つ）</dd>
-      <dt>キャンペーン</dt><dd>施設のQRコードを読み取って押す（位置情報は使いません）</dd>
-      <dt>1日の上限</dt><dd>${RULES.dailyLimit}個まで</dd>
-      <dt>移動速度</dt><dd>前回の押印地点から時速${RULES.maxSpeedKmh}kmを超える移動は無効</dd>
-    </dl></div>
   <div class="card"><h2>アカウント</h2>${accountHTML()}</div>
   <div class="card"><h2>デモと記録</h2>
     <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
@@ -944,7 +939,7 @@ document.addEventListener("click",e=>{
   if(t.id==="logoutDo"){ t.disabled=true; SERVER.logout().then(()=>{ render(); toast("ログアウトしました"); }).catch(err=>{ console.warn(err); toast("ログアウトできませんでした"); render(); }); return; }
   if(t.id==="locate"){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
   if(t.id==="demoGo"){ demoTeleport($("#demoSel").value); toast("デモ位置に移動しました"); return; }
-  if(t.id==="demoToggle"){ S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。ちかくタブで施設を選べます":"デモをオフにしました"); return; }
+  if(t.id==="demoToggle"){ S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。TOPで施設を選べます":"デモをオフにしました"); return; }
   if(t.id==="resetAsk"){ $("#resetConfirm").hidden=false; return; }
   if(t.id==="resetCancel"){ $("#resetConfirm").hidden=true; return; }
   if(t.id==="resetDo"){ S.stamps=[]; S.perks={}; S.qr=null; save(); render(); toast("記録をリセットしました"); return; }

@@ -318,6 +318,7 @@ function gotSet(){ return new Set(S.stamps.map(s=>s.fid)); }
 function firstStamp(fid){ return S.stamps.filter(s=>s.fid===fid).sort((a,b)=>a.t-b.t)[0]; }
 function collection(){ const seen=new Set(); return S.stamps.slice().sort((a,b)=>a.t-b.t).filter(s=>!seen.has(s.fid)&&seen.add(s.fid)); }
 function campStamps(cid){ return S.stamps.filter(s=>s.cid===cid).sort((a,b)=>a.t-b.t); }
+function isSaucolle(f){ return Array.isArray(f.source)&&f.source.includes("saucolle"); }
 function campById(id){ return S.campaigns.find(c=>c.id===id); }
 function campFacilities(c){ return c.facilities==="all" ? S.facilities : S.facilities.filter(f=>c.facilities.includes(f.id)); }
 function inCamp(c,fid){ return c.facilities==="all" ? !!S.F[fid] : c.facilities.includes(fid); }
@@ -329,6 +330,7 @@ function qrValid(cid,fid,now){ return !!(S.qr && S.qr.cid===cid && S.qr.fid===fi
    cid=null：ふだんのスタンプ（位置情報だけ）。cid=キャンペーン：QR＋位置。
    サーバー側（supabase/schema.sql の stamp_checkin）と同じルール。位置が要らない条件を先に見る */
 function prejudge(f, cid, now){
+  if(f.pending) return {ok:false, code:"pin_pending", msg:"この施設は地図上の位置を確認しているところです。確認が済むとスタンプを押せるようになります。"};
   if(cid){
     const c=campById(cid);
     if(!c || !inCamp(c,f.id)) return {ok:false, code:"not_in_campaign", msg:"この施設はキャンペーンの対象ではありません。"};
@@ -512,6 +514,7 @@ const icoQR=`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentCol
 
 function statusOf(f){
   if(gotSet().has(f.id)) return {cls:"done",txt:"取得済み"};
+  if(f.pending) return {cls:"far",txt:"位置確認中"};
   if(S.pos){ const v=judge(f,null,S.pos,Date.now()); if(v.ok) return {cls:"can",txt:"押せる"}; }
   return {cls:"far",txt:"未取得"};
 }
@@ -520,7 +523,7 @@ function rowHTML({f,d}){
   const st=statusOf(f), fs=firstStamp(f.id), cs=campsFor(f.id,Date.now());
   return `<button class="row" data-open="${f.id}">
     <span class="mini">${stampSVG(f,{date:fs?.t,k:"r"})}</span>
-    <span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${esc(REGION[f.region].name)}${d!=null?"・"+fmtDist(d):""}${cs.length?`・<span style="color:#8A5A08">キャンペーン対象</span>`:""}</span></span>
+    <span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${esc(REGION[f.region].name)}${d!=null?"・"+fmtDist(d):""}${cs.length?`・<span style="color:#8A5A08">キャンペーン対象</span>`:""}${isSaucolle(f)?`・<span style="color:#1F6FB2">サウコレ！紹介</span>`:""}</span></span>
     <span class="pill ${st.cls}">${st.txt}</span></button>`;
 }
 function locHTML(){
@@ -535,13 +538,13 @@ function locHTML(){
     ${(S.locState==="error"||S.locState==="unsupported"||S.demo)?demoBoxHTML():""}</div>`;
 }
 function demoBoxHTML(){
-  const opts=S.facilities.map(f=>`<option value="${f.id}">${esc(REGION[f.region].name)}｜${esc(f.short)}</option>`).join("");
+  const opts=S.facilities.filter(f=>!f.pending).map(f=>`<option value="${f.id}">${esc(REGION[f.region].name)}｜${esc(f.short)}</option>`).join("");
   return `<div style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)">
     <div class="small muted" style="margin-bottom:8px">デモ：施設を選ぶと、その施設のそばにいることにして試せます。</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="demoSel" aria-label="デモで移動する施設" style="flex:1;min-width:180px">${opts}</select>
     <button class="btn btn-ghost" id="demoGo">そこへ移動</button></div></div>`;
 }
-function nearestName(p){ let b=null; for(const f of S.facilities){ const d=distM(p,f); if(!b||d<b[0]) b=[d,f]; } return b?b[1].short:""; }
+function nearestName(p){ let b=null; for(const f of S.facilities){ if(f.pending) continue; const d=distM(p,f); if(!b||d<b[0]) b=[d,f]; } return b?b[1].short:""; }
 function campItemHTML(c){
   const now=Date.now(), ph=phase(c,now), n=campStamps(c.id).length, next=c.tiers.find(t=>t.n>n);
   const tag=ph==="open"?`<span class="tag on">開催中</span>`:ph==="before"?`<span class="tag">${fmtMD(c.start)}スタート</span>`:`<span class="tag">終了</span>`;
@@ -561,7 +564,7 @@ function qrHTML(){
 
 function renderHome(){
   const n=gotSet().size, total=S.facilities.length, C=2*Math.PI*42, pct=total?n/total:0, today=jstDate(Date.now());
-  const near=S.pos?withDist(S.facilities).sort((a,b)=>a.d-b.d).slice(0,6).map(rowHTML).join(""):`<div class="empty">現在地を取得すると、近い施設から順に表示します。</div>`;
+  const near=S.pos?withDist(S.facilities.filter(f=>!f.pending)).sort((a,b)=>a.d-b.d).slice(0,6).map(rowHTML).join(""):`<div class="empty">現在地を取得すると、近い施設から順に表示します。</div>`;
   const camps=S.campaigns.filter(c=>phase(c,Date.now())!=="after");
   $("#view-home").innerHTML=`${qrHTML()}
   <div class="card"><div class="rally">
@@ -652,6 +655,7 @@ function drawMap(id, facs, got){
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(m);
   const pts=[];
   for(const f of facs){
+    if(f.pending) continue; // 位置を確認中の施設はピンを出さない
     const icon=L.divIcon({className:"",html:`<div class="mpin ${got.has(f.id)?"got":""}"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
     L.marker([f.lat,f.lng],{icon,title:f.short}).addTo(m).bindPopup(`<b>${esc(f.name)}</b><br><span style="color:#66748C">${esc(REGION[f.region].name)}${got.has(f.id)?"・取得済み":""}</span><br><button class="btn btn-primary" data-open="${f.id}">くわしく</button>`);
     pts.push([f.lat,f.lng]);
@@ -673,7 +677,7 @@ function renderMap(){
   const seg=`<div class="seg"><button class="${S.mapMode==="map"?"on":""}" data-mapmode="map">地図</button><button class="${S.mapMode==="list"?"on":""}" data-mapmode="list">一覧</button></div>`;
   $("#view-map").innerHTML=`<div class="card"><h2>施設をさがす<span class="small muted num" style="margin-left:auto;font-weight:500">${base.length}施設</span></h2>
     ${sel}${seg}
-    ${S.mapMode==="map"?`<div id="map" class="lmap" role="region" aria-label="施設の地図"></div><p class="small muted" style="margin:8px 0 0">水色のピンはスタンプ取得済みの施設です。</p>`:
+    ${S.mapMode==="map"?`<div id="map" class="lmap" role="region" aria-label="施設の地図"></div><p class="small muted" style="margin:8px 0 0">水色のピンはスタンプ取得済みの施設です。${base.some(f=>f.pending)?`位置を確認中の${base.filter(f=>f.pending).length}施設は、一覧にだけ表示しています。`:""}</p>`:
     `<input class="search" id="q" type="search" placeholder="施設名・地方で探す" value="${esc(S.query)}" aria-label="施設を検索" style="margin-top:10px"><div class="rows" id="spotRows" style="margin-top:8px">${rows}</div>`}</div>`;
   if(S.mapMode==="map") drawMap("map", base, got);
 }
@@ -708,7 +712,8 @@ function openFacility(fid, opt={}){
   const vBox=v=>`<div class="verdict ${v.ok?"ok":["no_location","need_qr"].includes(v.code)?"info":"ng"}">${esc(v.msg)}</div>`;
   // ふだんのスタンプ
   let base;
-  if(fs) base=`<div class="verdict ok">${fmtDate(fs.t)} ${fmtTime(fs.t)}にスタンプを押しました${fs.demo?"（デモ）":""}。</div>`;
+  if(f.pending) base=`<div class="verdict info">${esc(prejudge(f,null,now).msg)}</div>`;
+  else if(fs) base=`<div class="verdict ok">${fmtDate(fs.t)} ${fmtTime(fs.t)}にスタンプを押しました${fs.demo?"（デモ）":""}。</div>`;
   else { const v=(opt.v&&!opt.cid)?opt.v:(S.pos?judge(f,null,S.pos,now):null);
     base=(v?vBox(v):`<div class="verdict info">施設のそばで「スタンプを押す」を押すと、現在地を確かめて押します。</div>`)+
       (v&&!v.ok&&["already","daily_limit"].includes(v.code)?"":`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">${v&&!v.ok&&["too_far","low_accuracy","stale","loc_error"].includes(v.code)?"位置を取り直して押す":"スタンプを押す"}</button>`); }
@@ -729,11 +734,11 @@ function openFacility(fid, opt={}){
     <div class="grab"></div>
     <div class="sheet-head">${stampSVG(f,{date:fs?.t,k:"s"})}<div style="min-width:0">
       <div class="eyebrow" style="color:var(--muted)">${esc(REGION[f.region].name)}</div><h3>${esc(f.name)}</h3>
-      <div class="small muted num">${d!=null?"ここから "+fmtDist(d):""}</div></div></div>
+      <div class="small muted">${f.addr?esc(f.addr):""}</div>${isSaucolle(f)?`<div class="small" style="color:#1F6FB2;font-weight:700">サウコレ！で紹介した施設</div>`:""}<div class="small muted num">${d!=null&&!f.pending?"ここから "+fmtDist(d):""}</div></div></div>
     ${base}${camps}
     <div class="actions" style="margin-top:14px">
-      ${S.demo?`<button class="btn btn-ghost" id="demoHere" data-fid="${f.id}">デモ：この施設のそばへ移動</button>`:""}
-      <a class="btn btn-line" href="https://www.google.com/maps/search/?api=1&query=${f.lat},${f.lng}" target="_blank" rel="noopener">Googleマップで場所を見る</a>
+      ${S.demo&&!f.pending?`<button class="btn btn-ghost" id="demoHere" data-fid="${f.id}">デモ：この施設のそばへ移動</button>`:""}
+      <a class="btn btn-line" href="https://www.google.com/maps/search/?api=1&query=${f.pending&&f.addr?encodeURIComponent(f.name+" "+f.addr):f.lat+","+f.lng}" target="_blank" rel="noopener">Googleマップで場所を見る</a>
     </div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   const dh=$("#demoHere"); if(dh) dh.onclick=e=>{ demoTeleport(e.currentTarget.dataset.fid); openFacility(fid); };

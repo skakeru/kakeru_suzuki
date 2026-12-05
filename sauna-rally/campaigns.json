@@ -138,7 +138,8 @@
       "bg": "linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",
       "ink": "#FFFFFF",
       "accent": "#F4D27A",
-      "kicker": "ブレインスリープ × サウコレ！"
+      "kicker": "ブレインスリープ × サウコレ！",
+      "image": "img/kv/unjo-seimin-2027.jpg"
     }
   },
   {
@@ -185,7 +186,8 @@
       "bg": "linear-gradient(160deg,#0E3B2E 0%,#1F6B4F 55%,#8FBF8A 100%)",
       "ink": "#FFFFFF",
       "accent": "#F2E3B3",
-      "kicker": "星野リゾート × サウコレ！"
+      "kicker": "星野リゾート × サウコレ！",
+      "image": "img/kv/hoshino-sauna-collection.jpg"
     }
   },
   {
@@ -216,7 +218,8 @@
       "bg": "linear-gradient(160deg,#0077B6 0%,#00A7E1 60%,#7FD8F5 100%)",
       "ink": "#FFFFFF",
       "accent": "#FFFFFF",
-      "kicker": "JR東日本 × サウコレ！"
+      "kicker": "JR東日本 × サウコレ！",
+      "image": "img/kv/keihin-tohoku-sauna-collection.jpg"
     }
   }
 ]

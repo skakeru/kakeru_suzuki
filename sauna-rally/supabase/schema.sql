@@ -199,6 +199,29 @@ grant execute on function public.stamp_checkin(text, text, text, double precisio
 --  2) すでに別の端末でログインしたアカウントなら、そのアカウントでログインし直し、匿名のスタンプを移す（begin_merge → finish_merge）
 -- stamp_checkin は匿名でも押せる（ログインは必須にしない）。景品の応募だけログインを求める（index.html）。
 
+-- プロフィール：表示名と、キャンペーン応募に使う情報。本人だけが読み書きできる
+create table if not exists public.profiles (
+  user_id        uuid primary key references auth.users(id) on delete cascade,
+  display_name   text check (char_length(display_name) between 1 and 20),
+  full_name      text check (char_length(full_name) <= 50),
+  full_name_kana text check (char_length(full_name_kana) <= 50),
+  phone          text check (phone ~ '^[0-9-]{10,13}$'),
+  email          text check (char_length(email) <= 120 and email like '%_@_%'),
+  postal_code    text check (postal_code ~ '^[0-9]{3}-[0-9]{4}$'),
+  prefecture     text check (char_length(prefecture) <= 10),
+  address        text check (char_length(address) <= 120),
+  building       text check (char_length(building) <= 120),
+  updated_at     timestamptz not null default now()
+);
+alter table public.profiles enable row level security;
+drop policy if exists "profiles_select_own" on public.profiles;
+drop policy if exists "profiles_insert_own" on public.profiles;
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_select_own" on public.profiles for select to authenticated using (user_id = auth.uid());
+create policy "profiles_insert_own" on public.profiles for insert to authenticated with check (user_id = auth.uid());
+create policy "profiles_update_own" on public.profiles for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update on public.profiles to authenticated;
+
 create extension if not exists pgcrypto with schema extensions;
 
 -- 引き継ぎ用の合言葉。匿名のうちに発行し、ログイン後に使う。1時間で無効。端末からは読めない
@@ -267,6 +290,11 @@ begin
   update stamps set user_id = v_uid where user_id = v_anon;
   get diagnostics v_n = row_count;
   update checkin_attempts set user_id = v_uid where user_id = v_anon;
+  -- 匿名のうちに決めた表示名は、ログイン先にまだ表示名がなければ引き継ぐ
+  insert into profiles (user_id, display_name)
+    select v_uid, display_name from profiles where user_id = v_anon and display_name is not null
+  on conflict (user_id) do update set display_name = excluded.display_name
+    where profiles.display_name is null;
   delete from auth.users where id = v_anon and is_anonymous;  -- 空になった匿名ユーザーを消す
   return jsonb_build_object('ok', true, 'code', 'merged', 'moved', v_n);
 end;

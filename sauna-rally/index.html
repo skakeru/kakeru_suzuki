@@ -113,8 +113,8 @@ main{margin-top:14px;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))
 .rule-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
 .rule-list li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;font-size:14px}
 .rule-list .k{width:28px;height:28px;border-radius:8px;background:var(--sky-soft);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px}
-.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:700}
+.kvl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin:0}
+.kvl dt{color:var(--muted)} .kvl dd{margin:0;font-weight:700}
 select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);width:100%}
 
 /* tab bar */
@@ -150,6 +150,14 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 @keyframes slam{0%{transform:scale(2.4) rotate(-18deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(var(--rot,0deg));opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 /* campaign banner */
+.btn-lineapp{background:#06C755;color:#fff}
+.btn-lineapp:hover{background:#05B34C}
+.btn-google{background:#fff;color:#1F1F1F;border:1px solid var(--line)}
+.btn-lineapp svg,.btn-google svg{width:20px;height:20px;flex:none}
+.login-box{border-radius:12px;background:var(--sky-soft);padding:14px;color:var(--navy-ink)}
+.login-btns{display:grid;grid-template-columns:1fr;gap:8px}
+.acct{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+.acct-dot{width:10px;height:10px;border-radius:50%;background:#06C755;flex:none}
 .btn-ig{background:linear-gradient(90deg,#F58529,#DD2A7B 55%,#8134AF);color:#fff;border:0}
 .btn-ig svg{width:18px;height:18px}
 .ig-link{display:inline-flex;align-items:center;gap:5px;margin:4px 0 2px;padding:3px 10px;border-radius:999px;background:#EAF3FB;color:#1F6FB2;font-size:12px;font-weight:700;text-decoration:none}
@@ -492,23 +500,105 @@ const SERVER_MSG = {
   daily_limit:`1日に押せるスタンプは${RULES.dailyLimit}個までです。`, too_fast:"前回スタンプを押した場所からの移動が速すぎます。時間をおいてお試しください。",
   unknown_facility:"この施設は現在スタンプの対象外です。", not_signed_in:"ログインできませんでした。ページを開き直してください。",
 };
-const SERVER = { on:false, client:null,
+const AUTH_PENDING_KEY="saucolle-auth-pending";
+const SERVER = { on:false, client:null, user:null,
   async init(){
     const c=window.SAUNA_RALLY_CONFIG; if(!c||!c.supabaseUrl||!c.supabaseAnonKey) return;
-    await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
-    this.client=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey);
+    await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
+    this.client=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+    if(await this.afterRedirect()==="redirecting") return;
     let {data:{session}}=await this.client.auth.getSession();
-    if(!session){ const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error; }
+    if(!session){ const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error; session=r.data.session; }
+    this.user=session.user;
+    await this.loadStamps();
+    this.on=true;
+  },
+  async loadStamps(){
     const {data,error}=await this.client.from("stamps").select("facility_id,campaign_id,stamped_at,stamp_date,lat,lng,accuracy_m,distance_m").order("stamped_at");
     if(error) throw error;
     S.stamps=data.map(r=>({fid:r.facility_id,cid:r.campaign_id,t:Date.parse(r.stamped_at),date:r.stamp_date,lat:r.lat,lng:r.lng,acc:r.accuracy_m!=null?Math.round(r.accuracy_m):null,dist:r.distance_m!=null?Math.round(r.distance_m):null,demo:false}));
-    this.on=true;
   },
   async checkin(fid,cid,key,pos){
     const {data,error}=await this.client.rpc("stamp_checkin",{p_facility:fid,p_campaign:cid,p_key:key,p_lat:pos?pos.lat:null,p_lng:pos?pos.lng:null,p_accuracy:pos?pos.accuracy:null});
     if(error) throw error; return data;
   },
+  /* ---- ログイン（LINE / Google）。匿名で押したスタンプを引き継ぐ ----
+     1) 匿名のまま linkIdentity：そのLINE/Googleがまだ使われていなければ、同じユーザーのまま本登録になる
+     2) すでに別の端末で使ったLINE/Googleなら（identity_already_exists）、そのアカウントでログインし直し、
+        匿名のうちに発行した合言葉（begin_merge）で、匿名のスタンプを移す（finish_merge） */
+  providerId(p){ const c=window.SAUNA_RALLY_CONFIG||{}; return p==="line"?(c.lineProvider||"custom:line"):p; },
+  redirectTo(){ return location.origin+location.pathname+"#"+(S.view==="camp"&&S.campId?"camp/"+S.campId:S.view); },
+  isMember(){ return !!(this.user&&!this.user.is_anonymous); },
+  async login(provider){
+    if(!this.on){ toast("ログインは、サーバーの設定が済むと使えます"); return; }
+    const opt={redirectTo:this.redirectTo()};
+    if(this.user&&this.user.is_anonymous){
+      const {data:token}=await this.client.rpc("begin_merge");
+      setPending({provider,token,step:"link",to:opt.redirectTo,t:Date.now()});
+      const {error}=await this.client.auth.linkIdentity({provider:this.providerId(provider),options:opt});
+      if(!error) return;
+      console.warn("linkIdentity",error);  // 手動リンクが無効なときなど：ふつうのログイン＋引き継ぎに切り替える
+      setPending({provider,token,step:"signin",to:opt.redirectTo,t:Date.now()});
+    } else setPending({provider,step:"signin",to:opt.redirectTo,t:Date.now()});
+    const {error}=await this.client.auth.signInWithOAuth({provider:this.providerId(provider),options:opt});
+    if(error){ setPending(null); toast("ログインを始められませんでした。時間をおいてお試しください。"); }
+  },
+  async afterRedirect(){
+    const p=getPending(), q=new URLSearchParams(location.search), h=new URLSearchParams(location.hash.replace(/^#/,"").includes("=")?location.hash.slice(1):"");
+    const err=q.get("error_code")||h.get("error_code")||q.get("error")||h.get("error");
+    const cleaned=["code","error","error_code","error_description","state"].some(k=>q.has(k));
+    if(cleaned){ ["code","error","error_code","error_description","state"].forEach(k=>q.delete(k)); }
+    // セッションの交換（?code=）は createClient が済ませる。getSession で終わるのを待つ
+    let {data:{session}}=await this.client.auth.getSession();
+    if(cleaned||h.has("error")) history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+(h.has("error")?"#home":location.hash));
+    if(!p) return;
+    if(Date.now()-p.t>60*60*1000){ setPending(null); return; }
+    if(err){
+      if(p.step==="link"&&/already|exists|linked/i.test(err+(q.get("error_description")||h.get("error_description")||""))){
+        // このLINE/Googleはもう別のアカウントで使われている → そちらでログインし、スタンプを移す
+        setPending({...p,step:"signin",t:Date.now()});
+        const {error}=await this.client.auth.signInWithOAuth({provider:this.providerId(p.provider),options:{redirectTo:p.to||this.redirectTo()}});
+        if(!error) return "redirecting";
+      }
+      setPending(null); NOTICE=/access_denied|cancel/i.test(err)?"ログインをやめました":"ログインできませんでした。もう一度お試しください。"; return;
+    }
+    if(session&&!session.user.is_anonymous){
+      if(p.token){
+        const {data:r,error}=await this.client.rpc("finish_merge",{p_token:p.token});
+        NOTICE=error?"ログインしました（スタンプの引き継ぎに失敗しました）":r&&r.moved?`ログインしました。この端末のスタンプ${r.moved}個を引き継ぎました`:r&&r.code==="same_user"?"ログインしました。これまでのスタンプはそのまま残ります":"ログインしました";
+      } else NOTICE="ログインしました";
+      setPending(null);
+    }
+  },
+  async logout(){
+    await this.client.auth.signOut();
+    const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error;
+    this.user=r.data.session.user; await this.loadStamps();
+  },
 };
+let NOTICE="";
+function getPending(){ try{ return JSON.parse(localStorage.getItem(AUTH_PENDING_KEY)||"null"); }catch(e){ return null; } }
+function setPending(v){ try{ v?localStorage.setItem(AUTH_PENDING_KEY,JSON.stringify(v)):localStorage.removeItem(AUTH_PENDING_KEY); }catch(e){} }
+function userLabel(u){ const m=(u&&u.user_metadata)||{}; return m.name||m.full_name||m.nickname||m.email||u.email||"ログイン中"; }
+function userProvider(u){ const a=(u&&u.app_metadata)||{}; const ps=[...(a.providers||[]),a.provider].filter(Boolean).join(" "); return /line/i.test(ps)?"LINE":/google/i.test(ps)?"Google":""; }
+const icoLINE=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9C21.3 14.3 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg>`;
+const icoG=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z"/></svg>`;
+/* ログインの案内（why：なぜログインするか、の一文を場面ごとに変える） */
+function loginHTML(why){
+  return `<div class="login-box"><p class="small" style="margin:0 0 10px">${why}</p>
+    <div class="login-btns"><button class="btn btn-lineapp" data-login="line">${icoLINE}LINEでログイン</button><button class="btn btn-google" data-login="google">${icoG}Googleでログイン</button></div>
+    <p class="small muted" style="margin:8px 0 0">ログインしても、これまでに押したスタンプはそのまま引き継がれます。${SERVER.on?"":"<br>（いまはお試し版のため、ログインはまだ使えません）"}</p></div>`;
+}
+function accountHTML(){
+  if(SERVER.isMember()){
+    const u=SERVER.user, pv=userProvider(u);
+    return `<div class="acct"><span class="acct-dot"></span><span><b>${esc(userLabel(u))}</b><br><span class="small muted">${pv?pv+"で":""}ログイン中。スタンプはアカウントに保存され、機種変更しても残ります。</span></span>
+      <button class="btn btn-line" id="logoutAsk" style="min-height:36px;padding:6px 12px;font-size:12px;margin-left:auto">ログアウト</button></div>
+      <div id="logoutConfirm" hidden class="verdict" style="margin-top:10px">この端末ではスタンプ帳が空になります（同じLINE/Googleでログインし直せば戻ります）。
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" id="logoutDo">ログアウトする</button><button class="btn btn-line" id="logoutCancel">やめる</button></div></div>`;
+  }
+  return loginHTML("いまはこの端末だけに記録しています。<b>LINEかGoogleでログインすると</b>、機種変更やブラウザのデータを消してもスタンプが残り、キャンペーンの景品にも応募できます。");
+}
 
 function celebrate(f,s,wasNew){
   const c=s.cid?campById(s.cid):null;
@@ -649,7 +739,8 @@ function renderBook(){
         <div class="mgrid">${fl.map(f=>{const fs=firstStamp(f.id); return `<button class="mslot ${fs?"got":""}" data-open="${f.id}">${stampSVG(f,{date:fs?.t,k:"m",mini:true})}<span class="lbl">${esc(f.short)}</span></button>`;}).join("")}</div>`;
     }).join("");
   }
-  $("#view-book").innerHTML=`<div class="card"><h2>スタンプ帳<span class="small muted num" style="margin-left:auto;font-weight:500">${got.size} / ${list.length} 施設</span></h2>${seg}${body}</div>`;
+  const keep=!SERVER.isMember()&&S.stamps.some(s=>!s.demo)?`<div class="card">${loginHTML("<b>スタンプを残しませんか？</b> いまはこの端末だけに記録しています。LINEかGoogleでログインすると、機種変更やブラウザのデータ削除でも消えません。")}</div>`:"";
+  $("#view-book").innerHTML=keep+`<div class="card"><h2>スタンプ帳<span class="small muted num" style="margin-left:auto;font-weight:500">${got.size} / ${list.length} 施設</span></h2>${seg}${body}</div>`;
 }
 
 /* キャンペーン：一覧と詳細（30枠のカード・特典・対象施設の地図） */
@@ -687,6 +778,7 @@ function renderCamp(){
     <div class="scard" aria-label="キャンペーンのスタンプカード">${cells}</div>
     <div class="tiers">${c.tiers.map(t=>`<span class="tier ${n>=t.n?"on":""}">${t.n}個 ${esc(t.label)}${t.kind==="lottery"?"（抽選）":""}</span>`).join("")}</div>
     ${c.tiersNote?`<p class="small muted" style="margin:8px 0 0">${esc(c.tiersNote)}</p>`:""}
+    ${c.tiers.some(t=>t.kind==="lottery"&&n>=t.n)?(SERVER.isMember()?`<div class="banner" style="margin-top:12px">抽選の対象になりました。ログイン中のアカウントで応募できます（応募の受付は準備中です）。</div>`:`<div style="margin-top:12px">${loginHTML("<b>抽選に応募するには、ログインが必要です。</b> 当選のご連絡と、ご本人の確認に使います。")}</div>`):""}
     ${perk?`<div class="perk"><span><b>「${esc(perk.label)}」をもらえます</b><br>対象施設の受付でこの画面を見せてください。</span><button class="btn btn-line" data-perk="${c.id}:${perk.n}" style="min-height:36px;padding:6px 12px;font-size:12px">受け取り済みにする（スタッフ用）</button></div>`:""}
   </div>
   <div class="card"><h2>${icoQR}スタンプの押し方</h2>
@@ -750,7 +842,7 @@ function renderRules(){
       <li><span class="k">3</span><span><b>キャンペーン</b>の対象施設では、施設のQRコードを読み取って押すと、キャンペーンのスタンプになり、特典の対象になります。</span></li>
     </ul></div>
   <div class="card"><h2>押せる条件</h2>
-    <dl class="kv">
+    <dl class="kvl">
       <dt>判定半径</dt><dd>施設から${RULES.radius}m以内（位置の誤差は最大${RULES.accuracyGrace}mまで考慮）</dd>
       <dt>位置の精度</dt><dd>誤差±${RULES.maxAccuracy}m以内で取得した位置のみ</dd>
       <dt>同じ施設</dt><dd>1つまで（キャンペーンのスタンプは、キャンペーンごとに1つ）</dd>
@@ -758,9 +850,10 @@ function renderRules(){
       <dt>1日の上限</dt><dd>${RULES.dailyLimit}個まで</dd>
       <dt>移動速度</dt><dd>前回の押印地点から時速${RULES.maxSpeedKmh}kmを超える移動は無効</dd>
     </dl></div>
+  <div class="card"><h2>アカウント</h2>${accountHTML()}</div>
   <div class="card"><h2>デモと記録</h2>
-    <p class="small muted" style="margin:0 0 10px">${SERVER.on?"スタンプの記録はサーバーに保存されます。":"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" id="demoToggle">${S.demo?"デモをやめる":"デモで試す"}</button><button class="btn btn-line" id="resetAsk">記録をリセット</button></div>
+    <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" id="demoToggle">${S.demo?"デモをやめる":"デモで試す"}</button>${SERVER.on?"":`<button class="btn btn-line" id="resetAsk">記録をリセット</button>`}</div>
     <div id="resetConfirm" hidden style="margin-top:10px" class="verdict ng">すべてのスタンプを消します。元に戻せません。
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" id="resetDo" style="background:var(--ng)">消す</button><button class="btn btn-line" id="resetCancel">やめる</button></div></div></div>`;
 }
@@ -832,7 +925,7 @@ function route(){
 
 /* ============ イベント ============ */
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
+  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-login],#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
   if(!t) return;
   if(t.dataset.view) return go(t.dataset.view);
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -843,6 +936,10 @@ document.addEventListener("click",e=>{
   if(t.dataset.bookmode){ S.bookMode=t.dataset.bookmode; return render(); }
   if(t.dataset.mapmode){ S.mapMode=t.dataset.mapmode; clearMaps(); $("#view-map").innerHTML=""; return renderMap(); }
   if(t.dataset.perk){ S.perks[t.dataset.perk]=Date.now(); save(); clearMaps(); $("#view-camp").innerHTML=""; render(); toast("受け取り済みにしました"); return; }
+  if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
+  if(t.id==="logoutAsk"){ $("#logoutConfirm").hidden=false; return; }
+  if(t.id==="logoutCancel"){ $("#logoutConfirm").hidden=true; return; }
+  if(t.id==="logoutDo"){ t.disabled=true; SERVER.logout().then(()=>{ render(); toast("ログアウトしました"); }).catch(err=>{ console.warn(err); toast("ログアウトできませんでした"); render(); }); return; }
   if(t.id==="locate"){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
   if(t.id==="demoGo"){ demoTeleport($("#demoSel").value); toast("デモ位置に移動しました"); return; }
   if(t.id==="demoToggle"){ S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。ちかくタブで施設を選べます":"デモをオフにしました"); return; }
@@ -864,6 +961,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   try{ const r=await fetch("qr-keys.json"); if(r.ok) S.qrKeys=await r.json(); }catch(e){}
   if(!("geolocation" in navigator)) S.demo=true;
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
+  if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   const q=readQRParam();
   if(q){ go("home"); const r=acceptQR(q); if(r){ render(); if(!S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)){ if(!needsGPS(r.c.id)&&prejudge(r.f,r.c.id,Date.now()).ok) tryStamp(r.f.id,r.c.id); else openFacility(r.f.id); } else toast("このキャンペーンで、この施設のスタンプはもう押しています"); } }
   else route();

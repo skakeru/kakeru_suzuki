@@ -68,6 +68,29 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
    Supabaseで `schema.sql` → `seed.sql`（施設・QRの鍵・キャンペーン）を実行し、Authentication で Anonymous sign-ins を有効にしてから、
    `config.example.js` を `config.js` にコピーしてURLとanon keyを入れる。
 
+## ログイン（LINE / Google）
+
+最初はログインなし（Supabaseの匿名ユーザー）で押せる。スタンプを残したいとき・景品の抽選に応募するときに、LINEかGoogleでログインすると、それまでのスタンプが引き継がれる。
+
+- 画面：「あそびかた」タブのアカウント欄、スタンプ帳の上（匿名でスタンプがあるとき）、キャンペーンで抽選の段階に届いたとき
+- 引き継ぎの流れ（`index.html` の `SERVER.login` / `afterRedirect`、`schema.sql` の `begin_merge` / `finish_merge`）
+  1. 匿名のまま `linkIdentity`：そのLINE/Googleがまだ使われていなければ、同じユーザーのまま本登録になる（スタンプはそのまま）
+  2. すでに別の端末で使ったLINE/Googleなら、そのアカウントでログインし直し、匿名のうちに発行した合言葉（1時間有効）で匿名のスタンプを移す。同じ施設のスタンプが両方にあれば先に押した方を残す。空になった匿名ユーザーは消す
+- ログアウトすると新しい匿名ユーザーになる（同じLINE/Googleでログインし直せば戻る）
+- 押印（`stamp_checkin`）は匿名でもできる。ログイン必須にはしていない
+
+### 設定手順（Supabase・LINE・Google）
+
+1. Supabase：SQL Editorで `schema.sql` を流し直す（`merge_tokens`・`begin_merge`・`finish_merge` が増える）
+2. Supabase → Authentication → Sign In / Providers：**Allow anonymous sign-ins** と **Allow manual linking** をオン
+3. Supabase → Authentication → URL Configuration：Site URL と Redirect URLs に `https://skakeru.github.io/kakeru_suzuki/sauna-rally/**` を追加
+4. Google：Google Cloud Console → APIの認証情報 → OAuthクライアントID（ウェブアプリ）を作り、承認済みのリダイレクトURIに `https://<プロジェクト>.supabase.co/auth/v1/callback` を入れる。クライアントIDとシークレットを Supabase の Providers → Google に入れて有効化。OAuth同意画面は「本番環境」に公開する
+5. LINE：LINE Developers で「LINEログイン」チャネル（ウェブアプリ）を作り、OpenID Connect の「メールアドレス取得権限」を申請（任意）。チャネルを「公開済み」にする
+6. Supabase → Authentication → Providers → New Provider（Custom OAuth/OIDC）：識別子 `custom:line`、Auto-discovery（OIDC）、Issuer URL `https://access.line.me`、LINEのチャネルIDとチャネルシークレット、スコープ `openid profile`（メール権限があれば `email` も）。表示される Callback URL を LINE のチャネルの「コールバックURL」に入れる
+7. `config.example.js` を `config.js` にコピーして URL・anon key を入れる（`lineProvider` は 6 の識別子）
+
+LINEのIDトークンの検証でうまくいかないときは、6を Auto-discovery ではなく OAuth2 の手動設定（authorization `https://access.line.me/oauth2/v2.1/authorize`、token `https://api.line.me/oauth2/v2.1/token`、userinfo `https://api.line.me/oauth2/v2.1/userinfo`）に切り替える。
+
 ## 次の候補・未確定
 
 - 参加施設（12/18確定・最大100）に `facilities.json` と鍵を差し替え、`qr.html` でQR POPを印刷

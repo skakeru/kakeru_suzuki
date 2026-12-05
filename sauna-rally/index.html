@@ -211,6 +211,15 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .cell.goal{border-color:var(--warn);color:var(--warn)}
 .cell.goal::after{content:"";position:absolute;right:-2px;top:-2px;width:9px;height:9px;border-radius:50%;background:var(--warn);border:2px solid #fff}
 .cell.got.goal::after{background:var(--ok)}
+.prizes{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.prize{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.prize:last-child{border-bottom:0}
+.prize .pk{font-size:10px;font-weight:700;padding:2px 7px;border-radius:var(--r-pill);background:#EAF6FD;color:#1F6FB2;margin-right:6px;white-space:nowrap}
+.prize .st{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.prize .st.won{color:#0E6E53}
+.prize .btn{min-height:34px;padding:6px 14px;font-size:12px}
+.apply-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin:10px 0;padding:10px 12px;background:var(--bg);border-radius:10px}
+.apply-dl dt{color:var(--muted)} .apply-dl dd{margin:0;word-break:break-all}
 .perk{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--ok-soft);color:#0E6E53;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .perk b{font-size:14px}
 /* stamp book（施設の位置を固定、小さな丸で全施設） */
@@ -330,6 +339,7 @@ const S = {
   qrKeys: {},          // ブラウザ内モードでQRを確かめる鍵（本番はサーバー側だけが持つ）
   stamps: [],          // {fid, cid(キャンペーンID or null), t, date, lat, lng, acc, dist, demo}
   perks: {},           // 手渡し特典の受け取り記録 {"キャンペーンID:段階": 時刻}
+  entries: [],         // 景品の応募（サーバー）{cid, n, status, at}
   qr: null,            // 直近に読み取ったQR {cid, fid, key, t, demo}
   pos: null,           // {lat, lng, accuracy, time, demo}
   locState: "idle", locError: "",
@@ -532,6 +542,7 @@ const SERVER = { on:false, client:null, user:null,
     this.user=session.user;
     await this.loadStamps();
     await this.loadProfile().catch(e=>console.warn("profile",e));
+    await this.loadEntries();
     this.on=true;
   },
   async loadStamps(){
@@ -547,6 +558,21 @@ const SERVER = { on:false, client:null, user:null,
     const row={user_id:this.user.id,...p,updated_at:new Date().toISOString()};
     const {error}=await this.client.from("profiles").upsert(row);
     if(error) throw error; S.profile={...S.profile,...p};
+  },
+  /* 景品の応募（ログインした人だけ）。応募者の情報はマイページのプロフィール（profiles）から写す */
+  async loadEntries(){
+    S.entries=[]; if(!this.isMember()) return;
+    const {data,error}=await this.client.from("prize_entries").select("campaign_id,tier_n,status,applied_at").eq("user_id",this.user.id);
+    if(error){ console.warn("entries",error); return; }
+    S.entries=data.map(r=>({cid:r.campaign_id,n:r.tier_n,status:r.status,at:Date.parse(r.applied_at)}));
+  },
+  async apply(cid,n){
+    const {data,error}=await this.client.rpc("apply_prize",{p_campaign:cid,p_tier:n});
+    if(error) throw error; if(data&&data.ok) await this.loadEntries(); return data;
+  },
+  async cancelApply(cid,n){
+    const {data,error}=await this.client.rpc("cancel_prize",{p_campaign:cid,p_tier:n});
+    if(error) throw error; await this.loadEntries(); return data;
   },
   async checkin(fid,cid,key,pos){
     const {data,error}=await this.client.rpc("stamp_checkin",{p_facility:fid,p_campaign:cid,p_key:key,p_lat:pos?pos.lat:null,p_lng:pos?pos.lng:null,p_accuracy:pos?pos.accuracy:null});
@@ -606,7 +632,7 @@ const SERVER = { on:false, client:null, user:null,
   async logout(){
     await this.client.auth.signOut();
     const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error;
-    this.user=r.data.session.user; S.profile={}; await this.loadStamps();
+    this.user=r.data.session.user; S.profile={}; S.entries=[]; await this.loadStamps();
   },
 };
 let NOTICE="";
@@ -832,6 +858,49 @@ function renderBook(){
   $("#view-book").innerHTML=keep+`<div class="card"><h2>スタンプ帳<span class="small muted num" style="margin-left:auto;font-weight:500">${got.size} / ${list.length} 施設</span></h2>${seg}${body}</div>`;
 }
 
+/* 景品の応募：全員プレゼント（gift）と抽選（lottery）。手渡し（handout）は受付で見せる */
+const APPLY_MSG={ need_login:"応募するには、LINEかGoogleでログインしてください。", need_profile:"お届け先（お名前・電話番号・郵便番号・住所）をプロフィールに登録してください。",
+  already:"この特典にはもう応募しています。", not_enough:"スタンプの数がまだ足りません。", out_of_period:"応募の受付期間外です。", apply_closed:"このキャンペーンは、このアプリでは応募を受け付けていません。",
+  not_applicable:"この特典は応募の対象ではありません。", unknown_campaign:"キャンペーンが見つかりませんでした。" };
+const ENTRY_LABEL={ applied:"応募済み", won:"当選", lost:"落選", shipped:"発送済み", canceled:"取り消し" };
+function applyUntil(c){ return Date.parse(c.applyUntil||c.end); }
+function entryOf(cid,n){ return S.entries.find(e=>e.cid===cid&&e.n===n); }
+function prizesHTML(c,n,ph){
+  const ts=c.tiers.filter(t=>t.kind==="gift"||t.kind==="lottery");
+  if(!ts.length) return "";
+  if(c.apply===false) return "";
+  const now=Date.now(), open=now>=Date.parse(c.start)&&now<=applyUntil(c);
+  const reached=ts.some(t=>n>=t.n);
+  const rows=ts.map(t=>{
+    const e=entryOf(c.id,t.n), kind=t.kind==="gift"?"全員":"抽選";
+    let right;
+    if(e) right=`<span class="st ${e.status==="won"||e.status==="shipped"?"won":""}">${ENTRY_LABEL[e.status]||e.status}</span>`+(e.status==="applied"&&open?` <button class="btn btn-line" data-unapply="${c.id}|${t.n}" style="min-height:30px;padding:4px 10px">取り消す</button>`:"");
+    else if(n<t.n) right=`<span class="st">あと${t.n-n}個</span>`;
+    else if(!open) right=`<span class="st">${now<Date.parse(c.start)?"受付前":"受付終了"}</span>`;
+    else right=`<button class="btn btn-primary" data-apply="${c.id}|${t.n}">応募する</button>`;
+    return `<div class="prize"><span><span class="pk">${kind}</span>${t.n}個 ${esc(t.label)}</span><span style="display:flex;align-items:center;gap:6px">${right}</span></div>`;
+  }).join("");
+  const note=`<p class="small muted" style="margin:6px 0 0">応募の締め切り：${fmtJP(c.applyUntil||c.end)}。「全員」は応募した全員に、「抽選」は当選した方にお届けします。お届け先はプロフィール（マイページ）に登録した内容を使います。</p>`;
+  const login=reached&&!SERVER.isMember()?`<div style="margin-top:10px">${loginHTML(SERVER.on?"<b>景品に応募するには、ログインが必要です。</b> 当選のご連絡と、お届けに使います。":"<b>景品の応募は、ログインすると使えます。</b>")}</div>`:"";
+  return `<div class="prizes"><div class="small" style="font-weight:700;color:var(--navy)">景品の応募</div>${rows}${note}${login}</div>`;
+}
+async function startApply(cid,n){
+  const c=campById(cid), t=c&&c.tiers.find(x=>x.n===n); if(!t) return;
+  if(!SERVER.on||!SERVER.isMember()){ toast(SERVER.on?APPLY_MSG.need_login:"お試し版では応募できません"); return; }
+  await SERVER.loadProfile().catch(e=>console.warn("profile",e));
+  const p=profile(), ok=["full_name","postal_code","prefecture","address","phone"].every(k=>(p[k]||"").trim());
+  const body=ok?`<p class="small" style="margin:0">次の内容で応募します。お届け先を変えるときは、プロフィール（マイページ）で直してから応募してください。</p>
+      <dl class="apply-dl"><dt>お名前</dt><dd>${esc(p.full_name)}</dd><dt>郵便番号</dt><dd>${esc(p.postal_code)}</dd><dt>住所</dt><dd>${esc((p.prefecture||"")+(p.address||"")+(p.building?" "+p.building:""))}</dd><dt>電話</dt><dd>${esc(p.phone)}</dd>${p.email?`<dt>メール</dt><dd>${esc(p.email)}</dd>`:""}</dl>
+      <button class="btn btn-primary btn-block" data-applydo="${cid}|${n}">${t.kind==="lottery"?"抽選に応募する":"応募する"}</button>`
+    :`<div class="verdict info">${APPLY_MSG.need_profile}</div><a class="btn btn-primary btn-block" href="${PROFILE_HASH}" data-closelayer="1" style="margin-top:8px">プロフィールを登録する</a>`;
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="景品の応募"><div class="grab"></div>
+    <div class="eyebrow" style="color:var(--muted)">${esc(c.name)}</div><h3 style="margin:2px 0 10px">${t.n}個 ${esc(t.label)}<span class="small muted">（${t.kind==="lottery"?"抽選":"全員プレゼント"}）</span></h3>
+    ${body}<button class="btn btn-line btn-block" data-closelayer="1" style="margin-top:8px">やめる</button></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
+}
+const PROFILE_HASH="#my/profile";  // プロフィール編集を開くURL
+function rerenderCamp(){ clearMaps(); $("#view-camp").innerHTML=""; render(); }
+
 /* キャンペーン：一覧と詳細（30枠のカード・特典・対象施設の地図） */
 function renderCamp(){
   const c=S.campId&&campById(S.campId);
@@ -861,13 +930,13 @@ function renderCamp(){
     <p class="small muted" style="margin:6px 0 0">${esc(c.summary||"")}<br>${fmtJP(c.start)}〜${fmtJP(c.end)}・対象${fl.length}施設</p>
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:12px">
       <div class="count"><b class="num">${n}</b><span>個</span></div>
-      <div class="small muted" style="text-align:right">${next?`あと<b class="num" style="color:var(--navy);font-size:16px">${next.n-n}</b>個で<br>${esc(next.label)}${next.kind==="lottery"?"の抽選":""}`:"コンプリート！"}</div>
+      <div class="small muted" style="text-align:right">${next?`あと<b class="num" style="color:var(--navy);font-size:16px">${next.n-n}</b>個で<br>${esc(next.label)}${next.kind==="lottery"?"の抽選":next.kind==="gift"?"（全員）":""}`:"コンプリート！"}</div>
     </div>
     <div class="bar"><i style="width:${Math.min(100,n/max*100).toFixed(1)}%"></i></div>
     <div class="scard" aria-label="キャンペーンのスタンプカード">${cells}</div>
-    <div class="tiers">${c.tiers.map(t=>`<span class="tier ${n>=t.n?"on":""}">${t.n}個 ${esc(t.label)}${t.kind==="lottery"?"（抽選）":""}</span>`).join("")}</div>
+    <div class="tiers">${c.tiers.map(t=>`<span class="tier ${n>=t.n?"on":""}">${t.n}個 ${esc(t.label)}${t.kind==="lottery"?"（抽選）":t.kind==="gift"?"（全員）":""}</span>`).join("")}</div>
     ${c.tiersNote?`<p class="small muted" style="margin:8px 0 0">${esc(c.tiersNote)}</p>`:""}
-    ${c.tiers.some(t=>t.kind==="lottery"&&n>=t.n)?(SERVER.isMember()?`<div class="banner" style="margin-top:12px">抽選の対象になりました。ログイン中のアカウントで応募できます（応募の受付は準備中です）。</div>`:`<div style="margin-top:12px">${loginHTML("<b>抽選に応募するには、ログインが必要です。</b> 当選のご連絡と、ご本人の確認に使います。")}</div>`):""}
+    ${prizesHTML(c,n,ph)}
     ${perk?`<div class="perk"><span><b>「${esc(perk.label)}」をもらえます</b><br>対象施設の受付でこの画面を見せてください。</span><button class="btn btn-line" data-perk="${c.id}:${perk.n}" style="min-height:36px;padding:6px 12px;font-size:12px">受け取り済みにする（スタッフ用）</button></div>`:""}
   </div>
   <div class="card"><h2>${icoQR}スタンプの押し方</h2>
@@ -1017,7 +1086,7 @@ function route(){
 
 /* ============ イベント ============ */
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-login],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
+  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
   if(!t) return;
   if(t.dataset.view) return go(t.dataset.view);
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -1028,6 +1097,12 @@ document.addEventListener("click",e=>{
   if(t.dataset.bookmode){ S.bookMode=t.dataset.bookmode; return render(); }
   if(t.dataset.mapmode){ S.mapMode=t.dataset.mapmode; clearMaps(); $("#view-map").innerHTML=""; return renderMap(); }
   if(t.dataset.perk){ S.perks[t.dataset.perk]=Date.now(); save(); clearMaps(); $("#view-camp").innerHTML=""; render(); toast("受け取り済みにしました"); return; }
+  if(t.dataset.apply){ const [c,n]=t.dataset.apply.split("|"); t.disabled=true; startApply(c,+n).catch(err=>{ console.warn(err); toast("応募画面を開けませんでした"); }).finally(()=>{ t.disabled=false; }); return; }
+  if(t.dataset.applydo){ const [c,n]=t.dataset.applydo.split("|"); t.disabled=true; t.textContent="送信しています…";
+    SERVER.apply(c,+n).then(r=>{ closeLayer(); rerenderCamp(); toast(r&&r.ok?"応募しました":(APPLY_MSG[r&&r.code]||"応募できませんでした")); }).catch(err=>{ console.warn(err); closeLayer(); toast("応募できませんでした。時間をおいてお試しください。"); }); return; }
+  if(t.dataset.unapply){ const [c,n]=t.dataset.unapply.split("|"); t.disabled=true;
+    SERVER.cancelApply(c,+n).then(r=>{ rerenderCamp(); toast(r&&r.ok?"応募を取り消しました":"取り消せませんでした（抽選が済んでいます）"); }).catch(err=>{ console.warn(err); toast("取り消せませんでした"); rerenderCamp(); }); return; }
+  if(t.dataset.closelayer){ closeLayer(); if(t.getAttribute("href")) return; e.preventDefault(); return; }
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.id==="profEdit") return openProfile();
   if(t.id==="loginOpen"||t.id==="loginOpen2") return openLogin();

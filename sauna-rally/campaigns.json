@@ -133,14 +133,15 @@
         "kind": "lottery"
       }
     ],
-    "tiersNote": "特典の内容と個数は調整中です（例）。抽選の応募方法は開催中にお知らせします。",
+    "tiersNote": "特典の内容と個数は調整中です（例）。応募が必要な特典は、条件の数に届くとこの画面から応募できます（LINEかGoogleでのログインと、プロフィールへのお届け先の登録が必要です）。",
     "banner": {
       "bg": "linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",
       "ink": "#FFFFFF",
       "accent": "#F4D27A",
       "kicker": "ブレインスリープ × サウコレ！",
       "image": "img/kv/unjo-seimin-2027.jpg"
-    }
+    },
+    "applyUntil": "2027-04-30T23:59:59+09:00"
   },
   {
     "id": "hoshino-sauna-collection",
@@ -188,7 +189,8 @@
       "accent": "#F2E3B3",
       "kicker": "星野リゾート × サウコレ！",
       "image": "img/kv/hoshino-sauna-collection.jpg"
-    }
+    },
+    "apply": false
   },
   {
     "id": "keihin-tohoku-sauna-collection",
@@ -220,6 +222,7 @@
       "accent": "#FFFFFF",
       "kicker": "JR東日本 × サウコレ！",
       "image": "img/kv/keihin-tohoku-sauna-collection.jpg"
-    }
+    },
+    "apply": false
   }
 ]

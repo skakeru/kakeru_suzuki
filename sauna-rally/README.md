@@ -57,6 +57,7 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 - `campaigns.json` … キャンペーン（名称・期間・押し方・対象施設 "all" か施設IDの配列・特典の段階）。雲上整眠はブレインスリープ設置の99施設（f001〜f099）だけが対象
 - `qr-keys.json` … 施設ごとのQRの鍵（ブラウザ内モード用。本番はSupabaseの `facility_keys` だけに置き、公開しない）
 - `qr.html` … QR POPの印刷用ページ（A4に6枚）
+- `admin.html` … 運営用：景品の応募の一覧・抽選・CSV（運営として登録したアカウントだけ）
 - `supabase/schema.sql` … サーバー側の押印判定（テーブル・RLS・`stamp_checkin` 関数）
 - `supabase/seed.sql` … 施設データの投入
 - `config.example.js` … Supabaseを使うときの設定例
@@ -97,10 +98,26 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 
 LINEのIDトークンの検証でうまくいかないときは、6を Auto-discovery ではなく OAuth2 の手動設定（authorization `https://access.line.me/oauth2/v2.1/authorize`、token `https://api.line.me/oauth2/v2.1/token`、userinfo `https://api.line.me/oauth2/v2.1/userinfo`）に切り替える。
 
+## 景品の応募（全員プレゼント・抽選）
+
+キャンペーンの特典（`campaigns.json` の `tiers`）は3種類。`kind`：
+
+- `handout` … 施設の受付で手渡し（応募なし。画面を見せる）
+- `gift` … 条件の数に届いて応募した**全員**に発送
+- `lottery` … 条件の数に届いて応募した人から**抽選**（`winners`＝当選数の目安、運営ページの初期値）
+
+キャンペーンごとに `applyUntil`（応募の締め切り。なければ `end`）と `apply`（`false` ならこのアプリでは応募を受け付けない。星野リゾート・京浜東北線の仮掲載はfalse）。値は `supabase/seed.sql` の `campaign_tiers`・`campaigns.apply_open / apply_until` と同じにする。
+
+- **応募する人**：キャンペーン画面の「景品の応募」で「応募する」。LINEかGoogleでのログインと、プロフィール（マイページ → プロフィール編集、`#my/profile`）のお名前・電話・郵便番号・都道府県・住所が必要。応募した時点のプロフィールを `prize_entries` に写して残す。抽選前なら取り消せる。結果（当選・落選・発送済み）はキャンペーン画面に出る
+- **サーバー**：`apply_prize()` がログイン・期間・スタンプ数・プロフィールを確かめて登録（同じ特典は1人1回）。`prize_entries` は本人と運営（`admins`）だけが読める（RLS）
+- **運営ページ** `admin.html`（https://skakeru.github.io/kakeru_suzuki/sauna-rally/admin.html ）：応募の一覧、状態ごとの件数、抽選（未抽選の応募から指定数を無作為に当選、残りは落選。やり直し可）、発送済み・取り消し・メモ、CSVダウンロード（Excelで開けるBOM付きUTF-8）
+- **運営の登録**：同じブラウザでアプリにLINE/Googleでログインしてから `admin.html` を開くと、未登録ならユーザーIDと登録用のSQLが出る。Supabase の SQL Editor で `insert into public.admins (user_id, note) values ('<ユーザーID>', '<名前>');`
+- 本番DBへの反映：`supabase/migrations/2026-12-05-prize-entries.sql` を SQL Editor で1回実行（プロフィールの `2026-12-05-profiles.sql` の後）
+
 ## 次の候補・未確定
 
 - 参加施設（12/18確定・最大100）に `facilities.json` と鍵を差し替え、`qr.html` でQR POPを印刷
-- 特典の段階と内容（いまは例：3個ステッカー手渡し／10・20・30個は抽選）。抽選の応募フォーム
+- 特典の段階と内容（いまは例：3個ステッカー手渡し／10・20・30個は抽選）、当選数、応募の締め切り（いまは終了日と同じ4/30）
 - キャンペーンの名称（仮称）
 - Supabaseに以前の schema.sql を入れていたら、stamps テーブルを作り直す（列と一意制約が変わった）
 - 本番公開前に `qr-keys.json` を公開ページから外し、鍵はSupabaseだけに置く

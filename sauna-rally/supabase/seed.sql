@@ -673,3 +673,19 @@ insert into public.campaign_facilities (campaign_id,facility_id) values
 ('keihin-tohoku-sauna-collection','f338'),
 ('keihin-tohoku-sauna-collection','f346'),
 ('keihin-tohoku-sauna-collection','f055');
+
+-- 景品の応募（campaigns.json の apply / applyUntil / tiers と同じ）
+update public.campaigns set apply_open=true, apply_until='2027-04-30 23:59:59+09' where id='unjo-seimin-2027';
+update public.campaigns set apply_open=false, apply_until=null where id='hoshino-sauna-collection';
+update public.campaigns set apply_open=false, apply_until=null where id='keihin-tohoku-sauna-collection';
+insert into public.campaign_tiers (campaign_id,n,label,kind,winners) values
+('unjo-seimin-2027',3,'オリジナルステッカー','handout',null),
+('unjo-seimin-2027',10,'コラボTシャツ','lottery',null),
+('unjo-seimin-2027',20,'サ枕','lottery',null),
+('unjo-seimin-2027',30,'マットレス','lottery',null),
+('hoshino-sauna-collection',1,'施設オリジナルステッカー','handout',null),
+('hoshino-sauna-collection',2,'オリジナルタオル','handout',null),
+('hoshino-sauna-collection',5,'宿泊券','lottery',null),
+('keihin-tohoku-sauna-collection',3,'賞品','lottery',null)
+on conflict (campaign_id,n) do update set label=excluded.label, kind=excluded.kind, winners=excluded.winners;
+delete from public.campaign_tiers t where campaign_id in ('unjo-seimin-2027','hoshino-sauna-collection','keihin-tohoku-sauna-collection') and not exists (select 1 from public.prize_entries e where e.campaign_id=t.campaign_id and e.tier_n=t.n) and (campaign_id,n) not in (('unjo-seimin-2027',3),('unjo-seimin-2027',10),('unjo-seimin-2027',20),('unjo-seimin-2027',30),('hoshino-sauna-collection',1),('hoshino-sauna-collection',2),('hoshino-sauna-collection',5),('keihin-tohoku-sauna-collection',3));

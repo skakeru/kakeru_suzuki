@@ -157,7 +157,8 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .login-box{border-radius:12px;background:var(--sky-soft);padding:14px;color:var(--navy-ink)}
 .login-btns{display:grid;grid-template-columns:1fr;gap:8px}
 .prof{display:flex;gap:12px;align-items:center}
-.avatar{width:52px;height:52px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .prof-name{font-weight:800;font-size:17px;color:var(--navy-ink);overflow-wrap:anywhere}
 .linkbtn{appearance:none;background:none;border:0;padding:0;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .form{display:grid;gap:12px;margin-top:12px}
@@ -647,7 +648,13 @@ async function saveProfile(p){
 }
 function getPending(){ try{ return JSON.parse(localStorage.getItem(AUTH_PENDING_KEY)||"null"); }catch(e){ return null; } }
 function setPending(v){ try{ v?localStorage.setItem(AUTH_PENDING_KEY,JSON.stringify(v)):localStorage.removeItem(AUTH_PENDING_KEY); }catch(e){} }
-function userLabel(u){ const m=(u&&u.user_metadata)||{}; return m.name||m.full_name||m.nickname||m.email||u.email||"ログイン中"; }
+function userLabel(u){ const ms=[(u&&u.user_metadata)||{},...((u&&u.identities)||[]).map(i=>i.identity_data||{})]; for(const m of ms){ const v=m.name||m.full_name||m.nickname; if(v) return v; } return (u&&u.email)||"ログイン中"; }
+/* LINE/Googleのプロフィール画像（https のものだけ使う）。リンクした場合は identities の側にある */
+function userPicture(u){
+  if(!u||u.is_anonymous) return "";
+  const cands=[u.user_metadata&&(u.user_metadata.avatar_url||u.user_metadata.picture), ...(u.identities||[]).map(i=>i.identity_data&&(i.identity_data.avatar_url||i.identity_data.picture))];
+  return cands.find(x=>typeof x==="string"&&/^https:\/\//.test(x))||"";
+}
 function userProvider(u){ const a=(u&&u.app_metadata)||{}; const ps=[...(a.providers||[]),a.provider].filter(Boolean).join(" "); return /line/i.test(ps)?"LINE":/google/i.test(ps)?"Google":""; }
 const icoLINE=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9C21.3 14.3 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg>`;
 const icoG=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z"/></svg>`;
@@ -659,9 +666,9 @@ function loginHTML(why){
 }
 
 function profileCardHTML(){
-  const member=SERVER.isMember(), pv=member?userProvider(SERVER.user):"", name=displayName();
+  const member=SERVER.isMember(), pv=member?userProvider(SERVER.user):"", name=displayName(), pic=member?userPicture(SERVER.user):"";
   const status=member?`${pv?pv+"で":""}ログイン中`:SERVER.on?"ログインしていません":"お試し版";
-  return `<div class="card"><div class="prof"><div class="avatar" aria-hidden="true">${esc([...name][0]||"ゲ")}</div>
+  return `<div class="card"><div class="prof"><div class="avatar" aria-hidden="true">${pic?`<img src="${esc(pic)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode(this.dataset.i))" data-i="${esc([...name][0]||"ゲ")}">`:esc([...name][0]||"ゲ")}</div>
     <div style="min-width:0;flex:1"><div class="prof-name">${esc(name)}</div><div class="small muted">${status}</div></div>
     <button class="btn btn-line" id="profEdit" style="min-height:36px;padding:6px 12px;font-size:13px">プロフィール編集</button></div>
     ${member||!SERVER.on?"":`<p class="small muted" style="margin:10px 0 0">機種変更してもスタンプを残すには <button class="linkbtn" id="loginOpen">ログイン</button></p>`}</div>`;
@@ -1010,11 +1017,11 @@ function renderMy(){
       <li><span class="k">2</span><span>施設から<b>半径${RULES.radius}m以内</b>なら押せます。施設ごとに1つ、スタンプ帳に集まります。</span></li>
       <li><span class="k">3</span><span><b>キャンペーン</b>の対象施設では、施設のQRコードを読み取って押すと、キャンペーンのスタンプになり、特典の対象になります。</span></li>
     </ul></div>
-  <div class="card"><h2>デモと記録</h2>
+  ${/[?&#]demo=1/.test(location.href)||S.demo?`<div class="card"><h2>デモと記録</h2>
     <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" id="demoToggle">${S.demo?"デモをやめる":"デモで試す"}</button>${SERVER.on?"":`<button class="btn btn-line" id="resetAsk">記録をリセット</button>`}</div>
     <div id="resetConfirm" hidden style="margin-top:10px" class="verdict ng">すべてのスタンプを消します。元に戻せません。
-      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" id="resetDo" style="background:var(--ng)">消す</button><button class="btn btn-line" id="resetCancel">やめる</button></div></div></div>`;
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" id="resetDo" style="background:var(--ng)">消す</button><button class="btn btn-line" id="resetCancel">やめる</button></div></div></div>`:""}`;
 }
 
 /* 施設の画面：ふだんのスタンプ（位置情報）と、対象キャンペーンのスタンプ（QR） */

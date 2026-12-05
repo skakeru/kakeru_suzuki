@@ -84,8 +84,8 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 ### いまの設定（2026-12-05）
 
 - Supabase：プロジェクト `sauna-rally`（東京、HIDANE's Org・無料プラン）。`config.js` に URL と publishable key（公開してよい鍵）
-- Google：Google Cloud プロジェクト `sauna-collection-rally` の OAuth クライアント（ウェブ）。同意画面は「テスト中」で、テストユーザーだけがログインできる。一般公開にはプライバシーポリシーのページが要る
-- LINE：LINE Developers のプロバイダー「サウナコレクション」（ID 2005319829、公式アカウントと同じ）の LINEログインチャネル「サウナコレクション」（チャネルID 2013011337）。Supabase には Custom OIDC `custom:line`（Issuer `https://access.line.me`、scope `openid, profile`）で登録。コールバックURLは `https://honchcusqpeeqljikcxd.supabase.co/auth/v1/callback`。チャネルが「開発中」の間は管理者・テスターだけがログインできる
+- Google：Google Cloud プロジェクト `sauna-collection-rally` の OAuth クライアント（ウェブ）。同意画面は「本番環境」に公開済み（2026-12-05）。ブランディングにホームページ・プライバシーポリシー（`privacy.html`）・承認済みドメイン `skakeru.github.io` を登録。基本スコープ（openid・email・profile）だけなので審査は不要
+- LINE：LINE Developers のプロバイダー「サウナコレクション」（ID 2005319829、公式アカウントと同じ）の LINEログインチャネル「サウナコレクション」（チャネルID 2013011337）。Supabase には Custom OAuth2（手動設定）`custom:line` で登録（OIDC自動検出はLINEのIDトークンがHS256のため失敗する。Issuer `https://access.line.me`、scope `openid, profile`、メールなしユーザーを許可）。コールバックURLは `https://honchcusqpeeqljikcxd.supabase.co/auth/v1/callback`。チャネルは「公開済み」（2026-12-05）
 
 ### 設定手順（Supabase・LINE・Google）
 

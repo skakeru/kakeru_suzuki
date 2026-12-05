@@ -187,3 +187,87 @@ $$;
 
 revoke all on function public.stamp_checkin(text, text, text, double precision, double precision, double precision) from public;
 grant execute on function public.stamp_checkin(text, text, text, double precision, double precision, double precision) to authenticated;
+
+-- ============ ログイン（LINE / Google）とスタンプの引き継ぎ ============
+-- 最初は匿名ログイン（Anonymous sign-ins）で押せる。LINEかGoogleでログインすると、
+--  1) そのアカウントがまだ使われていなければ、匿名ユーザーにそのまま紐づく（linkIdentity：user_id が変わらないので、スタンプもそのまま）
+--  2) すでに別の端末でログインしたアカウントなら、そのアカウントでログインし直し、匿名のスタンプを移す（begin_merge → finish_merge）
+-- stamp_checkin は匿名でも押せる（ログインは必須にしない）。景品の応募だけログインを求める（index.html）。
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- 引き継ぎ用の合言葉。匿名のうちに発行し、ログイン後に使う。1時間で無効。端末からは読めない
+create table if not exists public.merge_tokens (
+  token      text primary key,
+  anon_uid   uuid not null,
+  created_at timestamptz not null default now()
+);
+alter table public.merge_tokens enable row level security;
+
+create or replace function public.begin_merge()
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_token text;
+begin
+  if v_uid is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) is not true then
+    return null;  -- 匿名ユーザーのときだけ発行する
+  end if;
+  delete from merge_tokens where anon_uid = v_uid or created_at < now() - interval '1 hour';
+  v_token := encode(extensions.gen_random_bytes(24), 'hex');
+  insert into merge_tokens (token, anon_uid) values (v_token, v_uid);
+  return v_token;
+end;
+$$;
+
+create or replace function public.finish_merge(p_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_anon uuid;
+  v_n    integer := 0;
+begin
+  if v_uid is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then
+    return jsonb_build_object('ok', false, 'code', 'not_signed_in');
+  end if;
+  delete from merge_tokens where token = p_token and created_at > now() - interval '1 hour'
+    returning anon_uid into v_anon;
+  if v_anon is null then
+    return jsonb_build_object('ok', false, 'code', 'bad_token');
+  end if;
+  if v_anon = v_uid then
+    return jsonb_build_object('ok', true, 'code', 'same_user', 'moved', 0);
+  end if;
+  -- 移す元は匿名ユーザーだけ（ログイン済みのアカウントのスタンプは動かさない）
+  if not exists (select 1 from auth.users where id = v_anon and is_anonymous) then
+    return jsonb_build_object('ok', false, 'code', 'not_anonymous');
+  end if;
+
+  -- 同じ施設（同じキャンペーン）のスタンプが両方にあれば、先に押した方を残す
+  delete from stamps t using stamps a
+   where t.user_id = v_uid and a.user_id = v_anon
+     and t.facility_id = a.facility_id and coalesce(t.campaign_id, '') = coalesce(a.campaign_id, '')
+     and a.stamped_at < t.stamped_at;
+  delete from stamps a using stamps t
+   where a.user_id = v_anon and t.user_id = v_uid
+     and a.facility_id = t.facility_id and coalesce(a.campaign_id, '') = coalesce(t.campaign_id, '');
+  update stamps set user_id = v_uid where user_id = v_anon;
+  get diagnostics v_n = row_count;
+  update checkin_attempts set user_id = v_uid where user_id = v_anon;
+  delete from auth.users where id = v_anon and is_anonymous;  -- 空になった匿名ユーザーを消す
+  return jsonb_build_object('ok', true, 'code', 'merged', 'moved', v_n);
+end;
+$$;
+
+revoke all on function public.begin_merge() from public;
+revoke all on function public.finish_merge(text) from public;
+grant execute on function public.begin_merge() to authenticated;
+grant execute on function public.finish_merge(text) to authenticated;

@@ -156,6 +156,17 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .btn-lineapp svg,.btn-google svg{width:20px;height:20px;flex:none}
 .login-box{border-radius:12px;background:var(--sky-soft);padding:14px;color:var(--navy-ink)}
 .login-btns{display:grid;grid-template-columns:1fr;gap:8px}
+.prof{display:flex;gap:12px;align-items:center}
+.avatar{width:52px;height:52px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none}
+.prof-name{font-weight:800;font-size:17px;color:var(--navy-ink);overflow-wrap:anywhere}
+.linkbtn{appearance:none;background:none;border:0;padding:0;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.form{display:grid;gap:12px;margin-top:12px}
+.form label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--navy-ink)}
+.form label .opt{font-weight:400;color:var(--muted)}
+.form input{font:inherit;font-weight:400;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);width:100%;box-sizing:border-box}
+.form input:focus{outline:2px solid var(--sky);border-color:var(--sky)}
+.form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-sec{margin-top:6px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:800;color:var(--navy)}
 .acct{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
 .acct-dot{width:10px;height:10px;border-radius:50%;background:#06C755;flex:none}
 .btn-ig{background:linear-gradient(90deg,#F58529,#DD2A7B 55%,#8134AF);color:#fff;border:0}
@@ -520,12 +531,22 @@ const SERVER = { on:false, client:null, user:null,
     if(!session){ const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error; session=r.data.session; }
     this.user=session.user;
     await this.loadStamps();
+    await this.loadProfile().catch(e=>console.warn("profile",e));
     this.on=true;
   },
   async loadStamps(){
     const {data,error}=await this.client.from("stamps").select("facility_id,campaign_id,stamped_at,stamp_date,lat,lng,accuracy_m,distance_m").order("stamped_at");
     if(error) throw error;
     S.stamps=data.map(r=>({fid:r.facility_id,cid:r.campaign_id,t:Date.parse(r.stamped_at),date:r.stamp_date,lat:r.lat,lng:r.lng,acc:r.accuracy_m!=null?Math.round(r.accuracy_m):null,dist:r.distance_m!=null?Math.round(r.distance_m):null,demo:false}));
+  },
+  async loadProfile(){
+    const {data,error}=await this.client.from("profiles").select(PROFILE_FIELDS.join(",")).eq("user_id",this.user.id).maybeSingle();
+    if(error) throw error; S.profile=data||{};
+  },
+  async saveProfile(p){
+    const row={user_id:this.user.id,...p,updated_at:new Date().toISOString()};
+    const {error}=await this.client.from("profiles").upsert(row);
+    if(error) throw error; S.profile={...S.profile,...p};
   },
   async checkin(fid,cid,key,pos){
     const {data,error}=await this.client.rpc("stamp_checkin",{p_facility:fid,p_campaign:cid,p_key:key,p_lat:pos?pos.lat:null,p_lng:pos?pos.lng:null,p_accuracy:pos?pos.accuracy:null});
@@ -585,10 +606,19 @@ const SERVER = { on:false, client:null, user:null,
   async logout(){
     await this.client.auth.signOut();
     const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error;
-    this.user=r.data.session.user; await this.loadStamps();
+    this.user=r.data.session.user; S.profile={}; await this.loadStamps();
   },
 };
 let NOTICE="";
+/* プロフィール：表示名（アプリ内に出す）と、キャンペーン応募に使う情報（本人だけが見られる） */
+const PROFILE_FIELDS=["display_name","full_name","full_name_kana","phone","email","postal_code","prefecture","address","building"];
+const PROFILE_LOCAL_KEY="saucolle-profile";
+function profile(){ if(!S.profile){ try{ S.profile=JSON.parse(localStorage.getItem(PROFILE_LOCAL_KEY)||"{}"); }catch(e){ S.profile={}; } } return S.profile; }
+function displayName(){ const p=profile(); if(p.display_name) return p.display_name; return SERVER.isMember()?userLabel(SERVER.user):"ゲスト"; }
+async function saveProfile(p){
+  if(SERVER.on) return SERVER.saveProfile(p);
+  S.profile={...profile(),display_name:p.display_name}; localStorage.setItem(PROFILE_LOCAL_KEY,JSON.stringify(S.profile));
+}
 function getPending(){ try{ return JSON.parse(localStorage.getItem(AUTH_PENDING_KEY)||"null"); }catch(e){ return null; } }
 function setPending(v){ try{ v?localStorage.setItem(AUTH_PENDING_KEY,JSON.stringify(v)):localStorage.removeItem(AUTH_PENDING_KEY); }catch(e){} }
 function userLabel(u){ const m=(u&&u.user_metadata)||{}; return m.name||m.full_name||m.nickname||m.email||u.email||"ログイン中"; }
@@ -601,15 +631,61 @@ function loginHTML(why){
     <div class="login-btns"><button class="btn btn-lineapp" data-login="line">${icoLINE}LINEでログイン</button><button class="btn btn-google" data-login="google">${icoG}Googleでログイン</button></div>
     <p class="small muted" style="margin:8px 0 0">ログインしても、これまでに押したスタンプはそのまま引き継がれます。${SERVER.on?"":"<br>（いまはお試し版のため、ログインはまだ使えません）"}</p></div>`;
 }
-function accountHTML(){
-  if(SERVER.isMember()){
-    const u=SERVER.user, pv=userProvider(u);
-    return `<div class="acct"><span class="acct-dot"></span><span><b>${esc(userLabel(u))}</b><br><span class="small muted">${pv?pv+"で":""}ログイン中。スタンプはアカウントに保存され、機種変更しても残ります。</span></span>
-      <button class="btn btn-line" id="logoutAsk" style="min-height:36px;padding:6px 12px;font-size:12px;margin-left:auto">ログアウト</button></div>
-      <div id="logoutConfirm" hidden class="verdict" style="margin-top:10px">この端末ではスタンプ帳が空になります（同じLINE/Googleでログインし直せば戻ります）。
-      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" id="logoutDo">ログアウトする</button><button class="btn btn-line" id="logoutCancel">やめる</button></div></div>`;
-  }
-  return loginHTML("いまはこの端末だけに記録しています。<b>LINEかGoogleでログインすると</b>、機種変更やブラウザのデータを消してもスタンプが残り、キャンペーンの景品にも応募できます。");
+
+function profileCardHTML(){
+  const member=SERVER.isMember(), pv=member?userProvider(SERVER.user):"", name=displayName();
+  const status=member?`${pv?pv+"で":""}ログイン中`:SERVER.on?"ログインしていません":"お試し版";
+  return `<div class="card"><div class="prof"><div class="avatar" aria-hidden="true">${esc([...name][0]||"ゲ")}</div>
+    <div style="min-width:0;flex:1"><div class="prof-name">${esc(name)}</div><div class="small muted">${status}</div></div>
+    <button class="btn btn-line" id="profEdit" style="min-height:36px;padding:6px 12px;font-size:13px">プロフィール編集</button></div>
+    ${member||!SERVER.on?"":`<p class="small muted" style="margin:10px 0 0">機種変更してもスタンプを残すには <button class="linkbtn" id="loginOpen">ログイン</button></p>`}</div>`;
+}
+function openLogin(){
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="ログイン"><div class="grab"></div>
+    <h3 style="margin-bottom:10px">ログイン</h3>${loginHTML("LINEかGoogleでログインすると、機種変更やブラウザのデータを消してもスタンプが残り、キャンペーンにも応募できます。")}
+    <button class="btn btn-line btn-block" data-close style="margin-top:12px">閉じる</button></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim"||e.target.closest("[data-close]")) closeLayer(); });
+}
+function openProfile(){
+  const p=profile(), member=SERVER.isMember(), v=k=>esc(p[k]||"");
+  const f=(k,label,attrs="",opt=false)=>`<label><span data-l="${label}">${label}${opt?' <span class="opt">任意</span>':""}</span><input name="${k}" value="${v(k)}" ${attrs}></label>`;
+  const apply=member?`<div class="form-sec">キャンペーン応募用の情報</div>
+      <p class="small muted" style="margin:-6px 0 0">景品の発送やご本人の確認に使います。ほかの人には表示されません。</p>
+      <div class="two">${f("full_name","お名前",'autocomplete="name" maxlength="50" placeholder="例：佐藤 花子"')}${f("full_name_kana","フリガナ",'maxlength="50" placeholder="例：サトウ ハナコ"')}</div>
+      ${f("phone","電話番号",'type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="例：090-1234-5678"')}
+      ${f("email","メールアドレス",'type="email" autocomplete="email" maxlength="120" placeholder="例：name@example.com"')}
+      <div class="two">${f("postal_code","郵便番号",'autocomplete="postal-code" inputmode="numeric" maxlength="8" placeholder="例：123-4567"')}${f("prefecture","都道府県",'autocomplete="address-level1" maxlength="10" placeholder="例：東京都"')}</div>
+      ${f("address","市区町村・番地",'autocomplete="address-line1" maxlength="120" placeholder="例：千代田区丸の内1-1-1"')}
+      ${f("building","建物名・部屋番号",'autocomplete="address-line2" maxlength="120"',true)}`
+    :SERVER.on?`<div class="form-sec">キャンペーン応募用の情報</div><p class="small muted" style="margin:-6px 0 0">お名前や送り先は、<button type="button" class="linkbtn" id="loginOpen2">ログイン</button>すると入力できます。</p>`:"";
+  const out=member?`<div class="form-sec">アカウント</div><div class="small muted">${esc(userProvider(SERVER.user)||"")}${userProvider(SERVER.user)?"で":""}ログイン中</div>
+      <button type="button" class="btn btn-line" id="logoutAsk" style="justify-self:start">ログアウト</button>
+      <div id="logoutConfirm" hidden class="verdict">この端末ではスタンプ帳が空になります（同じLINE/Googleでログインし直せば戻ります）。
+      <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn btn-primary" id="logoutDo">ログアウトする</button><button type="button" class="btn btn-line" id="logoutCancel">やめる</button></div></div>`:"";
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="プロフィール編集"><div class="grab"></div>
+    <h3>プロフィール編集</h3>
+    <form class="form" id="profForm" novalidate>
+      ${f("display_name","表示名",'required maxlength="20" placeholder="例：サウナ太郎"')}
+      <p class="small muted" style="margin:-6px 0 0">アプリの中で表示される名前です（20文字まで）。</p>
+      ${apply}
+      <div id="profErr" class="verdict ng" hidden></div>
+      <button class="btn btn-primary btn-block" type="submit" id="profSave">保存する</button>
+      <button class="btn btn-line btn-block" type="button" data-close>閉じる</button>
+      ${out}
+    </form></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim"||e.target.closest("[data-close]")) closeLayer(); });
+  $("#profForm").addEventListener("submit",async e=>{
+    e.preventDefault(); const fm=e.currentTarget, err=$("#profErr");
+    const bad=[...fm.querySelectorAll("input")].find(i=>!i.checkValidity()||(i.name==="display_name"&&!i.value.trim()));
+    if(bad){ err.hidden=false; err.textContent=bad.name==="display_name"?"表示名を入れてください。":`「${bad.closest("label").querySelector("[data-l]").dataset.l}」の形を確かめてください。`; bad.focus(); return; }
+    const half=x=>x.replace(/[０-９－ー‐]/g,c=>c==="－"||c==="ー"||c==="‐"?"-":String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+    const p={}; fm.querySelectorAll("input").forEach(i=>{ const val=i.value.trim(); p[i.name]=val||null; });
+    if(p.phone){ p.phone=half(p.phone).replace(/[^0-9-]/g,""); const n=p.phone.replace(/-/g,"").length; if(n<10||n>11){ err.hidden=false; err.textContent="電話番号は10〜11桁の数字で入れてください。"; return; } }
+    if(p.postal_code){ const z=half(p.postal_code).replace(/[^0-9]/g,""); if(z.length!==7){ err.hidden=false; err.textContent="郵便番号は7桁の数字で入れてください。"; return; } p.postal_code=z.slice(0,3)+"-"+z.slice(3); }
+    const b=$("#profSave"); b.disabled=true; b.textContent="保存しています…";
+    try{ await saveProfile(p); closeLayer(); render(); toast("プロフィールを保存しました"); }
+    catch(x){ console.warn(x); err.hidden=false; err.textContent="保存できませんでした。時間をおいてお試しください。"; b.disabled=false; b.textContent="保存する"; }
+  });
 }
 
 function celebrate(f,s,wasNew){
@@ -857,7 +933,7 @@ function myStatsHTML(){
 }
 function renderMy(){
   $("#view-my").innerHTML=`
-  <div class="card"><h2>アカウント</h2>${accountHTML()}</div>
+  ${profileCardHTML()}
   ${myStatsHTML()}
   <div class="card"><h2>あそびかた</h2>
     <ul class="rule-list">
@@ -935,12 +1011,13 @@ function route(){
   const [v,id]=location.hash.slice(1).split("/");
   if(v==="spots") return go("map");          // 旧URL
   if(v==="rules") return go("my");           // 旧URL（あそびかた）
+  if(v==="my"&&id==="profile"){ go("my"); return openProfile(); }   // プロフィール編集を直接開く（応募画面からの案内）
   go(VIEWS.includes(v)?v:"home", id);
 }
 
 /* ============ イベント ============ */
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-login],#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
+  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-login],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
   if(!t) return;
   if(t.dataset.view) return go(t.dataset.view);
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -952,9 +1029,11 @@ document.addEventListener("click",e=>{
   if(t.dataset.mapmode){ S.mapMode=t.dataset.mapmode; clearMaps(); $("#view-map").innerHTML=""; return renderMap(); }
   if(t.dataset.perk){ S.perks[t.dataset.perk]=Date.now(); save(); clearMaps(); $("#view-camp").innerHTML=""; render(); toast("受け取り済みにしました"); return; }
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
+  if(t.id==="profEdit") return openProfile();
+  if(t.id==="loginOpen"||t.id==="loginOpen2") return openLogin();
   if(t.id==="logoutAsk"){ $("#logoutConfirm").hidden=false; return; }
   if(t.id==="logoutCancel"){ $("#logoutConfirm").hidden=true; return; }
-  if(t.id==="logoutDo"){ t.disabled=true; SERVER.logout().then(()=>{ render(); toast("ログアウトしました"); }).catch(err=>{ console.warn(err); toast("ログアウトできませんでした"); render(); }); return; }
+  if(t.id==="logoutDo"){ t.disabled=true; SERVER.logout().then(()=>{ closeLayer(); render(); toast("ログアウトしました"); }).catch(err=>{ console.warn(err); toast("ログアウトできませんでした"); render(); }); return; }
   if(t.id==="locate"){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
   if(t.id==="demoGo"){ demoTeleport($("#demoSel").value); toast("デモ位置に移動しました"); return; }
   if(t.id==="demoToggle"){ S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。TOPで施設を選べます":"デモをオフにしました"); return; }

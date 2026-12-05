@@ -584,7 +584,7 @@ function kvHTML(){
   const now=Date.now(), rank={open:0,before:1,after:2};
   const list=S.campaigns.slice().sort((a,b)=>rank[phase(a,now)]-rank[phase(b,now)]||Date.parse(a.start)-Date.parse(b.start));
   if(!list.length) return "";
-  return `<section aria-label="キャンペーン"><div class="sec-h">${icoFlag}キャンペーン</div><div class="kv-wrap"><div class="kv" id="kv">${list.map(c=>kvCardHTML(c,"button")).join("")}</div></div>
+  return `<section aria-label="キャンペーン"><div class="kv-wrap"><div class="kv" id="kv">${list.map(c=>kvCardHTML(c,"button")).join("")}</div></div>
     ${list.length>1?`<div class="kv-dots" id="kvDots">${list.map((c,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`:""}</section>`;
 }
 let kvTimer=null;

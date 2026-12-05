@@ -309,7 +309,8 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 /* ============ 設定 ============
    サウコレ！のスタンプラリー（プラットフォーム）。
    ・ふだんは施設の近くにいれば、位置情報だけでスタンプを押せる（1施設1つ・コレクション）
-   ・景品があるキャンペーン（campaigns.json）は、対象施設のQRで押す（checkin："qr"＝QRだけ、"qr+gps"＝QR＋位置情報） */
+   ・景品があるキャンペーン（campaigns.json）は、対象施設のQRで押す（checkin："qr"＝QRだけ、"qr+gps"＝QR＋位置情報）。
+   キャンペーンの位置チェックは不正防止（出回ったQRを遠くから使われない）ためだけなので、半径を広く取る（2026-12-05 本人指示で1km） */
 const RULES = {
   radius: 300,          // 判定半径（m）。施設ごとに facilities.json の radius で上書き可
   maxAccuracy: 150,     // これより精度が悪い（±m が大きい）位置では押せない
@@ -318,6 +319,9 @@ const RULES = {
   qrMaxAgeMs: 30 * 60 * 1000, // キャンペーン：QRを読んでから押せる時間（30分）
   dailyLimit: 10,       // 1日に押せるスタンプ数（キャンペーンのスタンプも含む）
   maxSpeedKmh: 250,     // 前回押印地点からの移動速度の上限
+  campRadius: 1000,     // キャンペーン（qr+gps）の判定半径（m）。campaigns.json の radius で上書き可
+  campMaxAccuracy: 1000,// キャンペーンでは館内・地下の粗い位置（Wi-Fi頼み）でも押せるようにする
+  campGrace: 500,       // キャンペーンで距離から差し引く誤差の上限
 };
 const REGIONS = [
   {id:"hokkaido",name:"北海道",ink:"#2B67C9"},
@@ -367,7 +371,7 @@ function distM(a,b){
   return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
 }
 function jstDate(t){ return new Date(t+9*3600e3).toISOString().slice(0,10); }
-function fmtDist(m){ if(m==null) return "—"; return m<1000 ? Math.round(m)+"m" : (m<10000 ? (m/1000).toFixed(1) : Math.round(m/1000))+"km"; }
+function fmtDist(m){ if(m==null) return "—"; return m<1000 ? Math.round(m)+"m" : (m<10000 ? (m/1000).toFixed(1).replace(/\.0$/,"") : Math.round(m/1000))+"km"; }
 function fmtDate(t){ return new Date(t+9*3600e3).toISOString().slice(0,10).replace(/-/g,"."); }
 function fmtTime(t){ return new Date(t+9*3600e3).toISOString().slice(11,16); }
 function fmtJP(iso){ const d=new Date(Date.parse(iso)+9*3600e3); return `${d.getUTCFullYear()}年${d.getUTCMonth()+1}月${d.getUTCDate()}日`; }
@@ -409,12 +413,13 @@ function needsGPS(cid){ if(!cid) return true; const c=campById(cid); return !c |
 function judge(f, cid, pos, now){
   const pre=prejudge(f,cid,now); if(!pre.ok) return pre;
   if(!needsGPS(cid)) return {ok:true, code:"ok", dist:null, msg:"QRコードを確認しました。スタンプを押せます。"};
-  const radius=f.radius||RULES.radius;
+  const c=cid?campById(cid):null;
+  const radius=c?(c.radius||RULES.campRadius):(f.radius||RULES.radius), maxAcc=c?RULES.campMaxAccuracy:RULES.maxAccuracy, grace=c?RULES.campGrace:RULES.accuracyGrace;
   if(!pos) return {ok:false, code:"no_location", msg:"施設の近くにいるか確かめるため、現在地を取得します。"};
   if(now-pos.time > RULES.maxAgeMs) return {ok:false, code:"stale", msg:"位置情報が古くなりました。もう一度取得してください。"};
-  if(pos.accuracy > RULES.maxAccuracy) return {ok:false, code:"low_accuracy", msg:`位置の精度が低いため押せません（誤差 ±${Math.round(pos.accuracy)}m）。入口や窓の近くで取り直してください。`};
-  const d=distM(pos,f), eff=d-Math.min(pos.accuracy,RULES.accuracyGrace);
-  if(eff > radius) return {ok:false, code:"too_far", dist:d, msg:`施設まで約${fmtDist(d)}あります。施設から半径${radius}m以内で押せます。`};
+  if(pos.accuracy > maxAcc) return {ok:false, code:"low_accuracy", msg:`位置の精度が低いため押せません（誤差 ±${Math.round(pos.accuracy)}m）。入口や窓の近くで取り直してください。`};
+  const d=distM(pos,f), eff=d-Math.min(pos.accuracy,grace);
+  if(eff > radius) return {ok:false, code:"too_far", dist:d, msg:`施設まで約${fmtDist(d)}あります。施設から半径${fmtDist(radius)}以内で押せます。`};
   const last=S.stamps.filter(s=>s.lat!=null).sort((a,b)=>b.t-a.t)[0];
   if(last && !pos.demo){ // デモ移動では速度を見ない
     const km=distM(last,pos)/1000, h=Math.max((now-last.t)/3600e3,1/60);
@@ -948,8 +953,8 @@ function renderCamp(){
   </div>
   <div class="card"><h2>${icoQR}スタンプの押し方</h2>
     <ul class="rule-list">
-      <li><span class="k">1</span><span>対象施設の受付などにある<b>QRコードを、スマホのカメラで読み取ります</b>。${c.checkin.includes("gps")?"":"読み取るとスタンプが押されます。位置情報は使いません。"}会員登録は要りません。</span></li>
-      ${c.checkin.includes("gps")?`<li><span class="k">2</span><span>「キャンペーンのスタンプを押す」を押すと、<b>施設の近く（半径${RULES.radius}m以内）にいるか</b>を確かめて押されます。</span></li>`:""}
+      <li><span class="k">1</span><span>対象施設の受付などにある<b>QRコードを、スマホのカメラで読み取ります</b>。${c.checkin.includes("gps")?"読み取ると、現在地を確かめてスタンプが押されます。":"読み取るとスタンプが押されます。位置情報は使いません。"}会員登録は要りません。</span></li>
+      ${c.checkin.includes("gps")?`<li><span class="k">2</span><span>「キャンペーンのスタンプを押す」を押すと、<b>施設のおおよそ近く（半径${fmtDist(c.radius||RULES.campRadius)}以内）にいるか</b>を確かめます。QRコードを遠くから使われないためのもので、館内で位置が少しずれても押せます。位置情報の利用を許可してください。</span></li>`:""}
       <li><span class="k">${c.checkin.includes("gps")?3:2}</span><span>1施設につき1つ。押したスタンプはサウナコレクションのスタンプ帳にも入ります。</span></li>
     </ul></div>
   <div class="card"><h2>対象施設<span class="small muted num" style="margin-left:auto;font-weight:500">${fl.length}施設</span></h2>
@@ -1139,7 +1144,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   const q=readQRParam();
-  if(q){ go("home"); const r=acceptQR(q); if(r){ render(); if(!S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)){ if(!needsGPS(r.c.id)&&prejudge(r.f,r.c.id,Date.now()).ok) tryStamp(r.f.id,r.c.id); else openFacility(r.f.id); } else toast("このキャンペーンで、この施設のスタンプはもう押しています"); } }
+  if(q){ go("home"); const r=acceptQR(q); if(r){ render(); if(!S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)){ if(prejudge(r.f,r.c.id,Date.now()).ok) tryStamp(r.f.id,r.c.id); else openFacility(r.f.id); } else toast("このキャンペーンで、この施設のスタンプはもう押しています"); } }
   else route();
 })();
 </script>

@@ -8,7 +8,8 @@
     "stampLabel": "UNJO SEIMIN",
     "start": "2027-01-25T00:00:00+09:00",
     "end": "2027-04-30T23:59:59+09:00",
-    "checkin": "qr",
+    "checkin": "qr+gps",
+    "radius": 1000,
     "cardSlots": 30,
     "facilities": [
       "f001",
@@ -152,7 +153,8 @@
     "stampLabel": "HOSHINO",
     "start": "2026-04-01T00:00:00+09:00",
     "end": "2027-02-28T23:59:59+09:00",
-    "checkin": "qr",
+    "checkin": "qr+gps",
+    "radius": 1000,
     "cardSlots": 9,
     "facilities": [
       "f423",
@@ -200,13 +202,16 @@
     "summary": "京浜東北線沿線の3つのサウナをめぐるキャンペーン。",
     "stampLabel": "KEIHIN-TOHOKU",
     "start": "2026-08-01T00:00:00+09:00",
-    "end": "2026-10-31T23:59:59+09:00",
-    "checkin": "qr",
-    "cardSlots": 3,
+    "end": "2026-12-31T23:59:59+09:00",
+    "checkin": "qr+gps",
+    "radius": 1000,
+    "cardSlots": 5,
     "facilities": [
       "f338",
       "f346",
-      "f055"
+      "f055",
+      "f004",
+      "f374"
     ],
     "tiers": [
       {
@@ -215,7 +220,7 @@
         "kind": "lottery"
       }
     ],
-    "tiersNote": "このアプリへの仮掲載です（2026年8月〜10月に開催）。特典の内容は実際のキャンペーンと異なります。",
+    "tiersNote": "このアプリへの仮掲載です（実際は2026年8月〜10月に開催）。動作確認のため、期間を12月31日までにし、品川サウナ・おふろの王様 大井町店を足しています。特典の内容は実際のキャンペーンと異なります。",
     "banner": {
       "bg": "linear-gradient(160deg,#0077B6 0%,#00A7E1 60%,#7FD8F5 100%)",
       "ink": "#FFFFFF",

@@ -549,14 +549,15 @@ insert into public.facility_keys (facility_id,qr_key) values
 ('f435','YnFO80qx'),
 ('f140','NzrgyzLN'),
 ('f338','vwJOt2q6'),
-('f346','zrZK5bDU')
+('f346','zrZK5bDU'),
+('f374','nBrpuPQ4')
 on conflict (facility_id) do update set qr_key=excluded.qr_key;
 
 -- キャンペーン（campaigns.json と同じ）
 insert into public.campaigns (id,name,starts_at,ends_at,require_qr,require_gps,facilities_all) values
-('unjo-seimin-2027','雲上整眠 サウナスタンプラリー','2027-01-25 00:00:00+09','2027-04-30 23:59:59+09',true,false,false),
-('hoshino-sauna-collection','星野リゾートサウナコレクション','2026-04-01 00:00:00+09','2027-02-28 23:59:59+09',true,false,false),
-('keihin-tohoku-sauna-collection','京浜東北線サウナコレクション','2026-08-01 00:00:00+09','2026-10-31 23:59:59+09',true,false,false)
+('unjo-seimin-2027','雲上整眠 サウナスタンプラリー','2027-01-25 00:00:00+09','2027-04-30 23:59:59+09',true,true,false),
+('hoshino-sauna-collection','星野リゾートサウナコレクション','2026-04-01 00:00:00+09','2027-02-28 23:59:59+09',true,true,false),
+('keihin-tohoku-sauna-collection','京浜東北線サウナコレクション','2026-08-01 00:00:00+09','2026-12-31 23:59:59+09',true,true,false)
 on conflict (id) do update set name=excluded.name, starts_at=excluded.starts_at, ends_at=excluded.ends_at, require_qr=excluded.require_qr, require_gps=excluded.require_gps, facilities_all=excluded.facilities_all;
 
 -- キャンペーンの対象施設
@@ -672,7 +673,9 @@ insert into public.campaign_facilities (campaign_id,facility_id) values
 ('hoshino-sauna-collection','f140'),
 ('keihin-tohoku-sauna-collection','f338'),
 ('keihin-tohoku-sauna-collection','f346'),
-('keihin-tohoku-sauna-collection','f055');
+('keihin-tohoku-sauna-collection','f055'),
+('keihin-tohoku-sauna-collection','f004'),
+('keihin-tohoku-sauna-collection','f374');
 
 -- 景品の応募（campaigns.json の apply / applyUntil / tiers と同じ）
 update public.campaigns set apply_open=true, apply_until='2027-04-30 23:59:59+09' where id='unjo-seimin-2027';

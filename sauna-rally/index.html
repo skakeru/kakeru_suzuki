@@ -1022,6 +1022,7 @@ function renderMy(){
       <li><span class="k">2</span><span>施設から<b>半径${RULES.radius}m以内</b>なら押せます。施設ごとに1つ、スタンプ帳に集まります。</span></li>
       <li><span class="k">3</span><span><b>キャンペーン</b>の対象施設では、施設のQRコードを読み取って押すと、キャンペーンのスタンプになり、特典の対象になります。</span></li>
     </ul></div>
+  <p class="small muted" style="text-align:center;margin:4px 0 16px"><a href="privacy.html" style="color:inherit">プライバシーポリシー</a></p>
   ${/[?&#]demo=1/.test(location.href)||S.demo?`<div class="card"><h2>デモと記録</h2>
     <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" id="demoToggle">${S.demo?"デモをやめる":"デモで試す"}</button>${SERVER.on?"":`<button class="btn btn-line" id="resetAsk">記録をリセット</button>`}</div>

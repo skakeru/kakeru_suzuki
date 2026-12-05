@@ -83,7 +83,7 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 
 - Supabase：プロジェクト `sauna-rally`（東京、HIDANE's Org・無料プラン）。`config.js` に URL と publishable key（公開してよい鍵）
 - Google：Google Cloud プロジェクト `sauna-collection-rally` の OAuth クライアント（ウェブ）。同意画面は「テスト中」で、テストユーザーだけがログインできる。一般公開にはプライバシーポリシーのページが要る
-- LINE：LINE Developers のLINEログインチャネル（設定中）
+- LINE：LINE Developers のプロバイダー「サウナコレクション」（ID 2005319829、公式アカウントと同じ）の LINEログインチャネル「サウナコレクション」（チャネルID 2013011337）。Supabase には Custom OIDC `custom:line`（Issuer `https://access.line.me`、scope `openid, profile`）で登録。コールバックURLは `https://honchcusqpeeqljikcxd.supabase.co/auth/v1/callback`。チャネルが「開発中」の間は管理者・テスターだけがログインできる
 
 ### 設定手順（Supabase・LINE・Google）
 

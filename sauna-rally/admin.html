@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>景品の応募（運営）｜サウナコレクションスタンプラリー</title>
+<title>スタンプラリー設定｜サウナコレクションスタンプラリー</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
 /* 運営用：応募の一覧・抽選・CSV。データは Supabase の RLS で運営（admins）だけが読める */
@@ -35,9 +35,33 @@ td.addr{white-space:normal;min-width:220px}
 .muted{color:var(--muted)} .small{font-size:12px}
 code{background:var(--bg);padding:2px 6px;border-radius:6px;user-select:all;word-break:break-all}
 .msg{padding:12px 14px;border-radius:10px;background:#E4F5FD}
+.tabs{background:#fff;border-bottom:1px solid var(--line);display:flex;gap:4px;padding:0 20px;overflow:auto}
+.tabs a{padding:12px 14px;color:var(--muted);text-decoration:none;font-weight:700;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a.on{color:var(--navy);border-bottom-color:var(--navy)}
+.clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.citem{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.citem .kv{aspect-ratio:2/1;background:var(--navy);color:#fff;display:flex;align-items:flex-end;padding:10px;font-weight:700;background-size:cover;background-position:center}
+.citem .bd{padding:10px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--bg);color:var(--muted)}
+.pill.pub{background:#E3F6EF;color:#0E6E53} .pill.draft{background:#FFF3DC;color:#8A5A00}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.form .full{grid-column:1/-1}
+.form input,.form select,.form textarea{width:100%}
+textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-height:70px}
+.sec{grid-column:1/-1;font-weight:700;color:var(--navy);border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.tierrow{display:grid;grid-template-columns:90px 1fr 170px 110px 40px;gap:8px;align-items:center;margin-bottom:6px}
+.facbox{border:1px solid var(--line);border-radius:10px;max-height:340px;overflow:auto;padding:6px 10px}
+.facbox label{display:flex;gap:8px;align-items:center;justify-content:flex-start;font-size:13px;color:var(--ink);padding:3px 0;margin:0}
+.form .facbox input{width:auto;flex:none}
+.facbox .pf{font-size:12px;font-weight:700;color:var(--muted);margin:8px 0 2px}
+.kvprev{width:320px;max-width:100%;aspect-ratio:2/1;border-radius:12px;background:var(--navy) center/cover;display:flex;align-items:flex-end;padding:10px;color:#fff;font-weight:700}
+.chk{display:flex!important;gap:8px;align-items:center;font-size:14px!important;color:var(--ink)!important}
+.chk input{width:auto}
+@media (max-width:700px){.form{grid-template-columns:1fr}.tierrow{grid-template-columns:70px 1fr;}}
 </style>
 <script src="config.js" onerror="void 0"></script>
-<header><h1>景品の応募（運営）</h1><span class="small">サウナコレクションスタンプラリー</span><span class="who" id="who"></span></header>
+<header><h1>スタンプラリー設定</h1><span class="small">サウナコレクションスタンプラリー</span><span class="who" id="who"></span></header>
+<nav class="tabs" id="tabs" hidden><a href="#camp" data-tab="camp">キャンペーン</a><a href="#entries" data-tab="entries">景品の応募</a><a href="#members" data-tab="members">運営メンバー</a><a href="qr.html" target="_blank" rel="noopener">QR POP印刷 ↗</a><a href="./" target="_blank" rel="noopener">アプリを開く ↗</a></nav>
 <main id="main"><div class="card">読み込んでいます…</div></main>
 <script>
 const $=s=>document.querySelector(s);
@@ -62,22 +86,150 @@ async function start(){
   if(error||!role){
     const mail=A.user.email||"";
     $("#main").innerHTML=`<div class="card"><h2>このアカウントは運営メンバーに登録されていません</h2>
-      ${mail?`<p>ログイン中のメール：<code>${esc(mail)}</code></p><p class="small">運営メンバーの管理者（かけるさん）に、このメールアドレスを運営ページの「運営メンバー」に追加してもらってください。追加されたら、このページを開き直すと使えます。</p>`
-        :`<p class="small">このアカウント（LINEなど）にはメールアドレスがありません。運営ページは<b>Googleでログイン</b>して使ってください（<a href="${app}">マイページ</a>でいったんログアウトし、Googleでログインし直す）。</p>`}
+      ${mail?`<p>ログイン中のメール：<code>${esc(mail)}</code></p><p class="small">運営メンバーの管理者（かけるさん）に、このメールアドレスを設定ページの「運営メンバー」に追加してもらってください。追加されたら、このページを開き直すと使えます。</p>`
+        :`<p class="small">このアカウント（LINEなど）にはメールアドレスがありません。設定ページは<b>Googleでログイン</b>して使ってください（<a href="${app}">マイページ</a>でいったんログアウトし、Googleでログインし直す）。</p>`}
       <p class="small muted">管理者がSQLで直接登録する場合：<code>insert into public.admin_members (email, role) values ('${esc(mail||"メール")}', 'staff');</code>（メールのないアカウントは <code>insert into public.admins (user_id) values ('${esc(A.user.id)}');</code>）</p>
       ${error?`<p class="small muted">（${esc(error.message)}）</p>`:""}</div>`; return;
   }
   $("#who").textContent+=role==="owner"?"（管理者）":"（運営メンバー）";
   await loadMembers();
-  A.campaigns=(await (await fetch("campaigns.json")).json()).filter(c=>c.apply!==false&&c.tiers.some(t=>t.kind!=="handout"));
-  A.cid=new URLSearchParams(location.search).get("c")||(A.campaigns[0]&&A.campaigns[0].id)||"";
-  await load();
+  A.facilities=await (await fetch("facilities.json")).json();
+  await loadCamps();
+  $("#tabs").hidden=false;
+  route();
+}
+/* タブ：キャンペーン（設定）／景品の応募／運営メンバー */
+function route(){
+  const [t,id]=location.hash.slice(1).split("/");
+  A.tab=["camp","entries","members"].includes(t)?t:"camp";
+  document.querySelectorAll("#tabs a[data-tab]").forEach(a=>a.classList.toggle("on",a.dataset.tab===A.tab));
+  if(A.tab==="camp"){ A.edit=id?(id==="new"?newCamp():structuredClone(A.allCamps.find(c=>c.id===id)||newCamp())):null; return drawCamps(); }
+  if(A.tab==="members") return drawMembers();
+  return load();
+}
+window.addEventListener("hashchange",route);
+async function loadCamps(){
+  const {data,error}=await A.client.rpc("campaign_list",{p_all:true});
+  if(error) alertBox("キャンペーンを読み込めませんでした："+error.message);
+  A.allCamps=data||[];
+  A.campaigns=A.allCamps.filter(c=>c.apply!==false&&(c.tiers||[]).some(t=>t.kind!=="handout"));
+  if(!A.campaigns.find(c=>c.id===A.cid)) A.cid=new URLSearchParams(location.search).get("c")||(A.campaigns[0]&&A.campaigns[0].id)||"";
+}
+function drawMembers(){ $("#main").innerHTML=membersHTML(); }
+
+/* ---- キャンペーンの設定 ---- */
+const JST=iso=>{ if(!iso) return ""; const d=new Date(Date.parse(iso)+9*3600e3); return d.toISOString().slice(0,19); };   // 入力欄（日本時間）
+const ISO=v=>v?(v.length===16?v+":00":v)+"+09:00":null;
+const ymd=iso=>iso?new Date(Date.parse(iso)+9*3600e3).toISOString().slice(0,10).replace(/-/g,"/"):"";
+function newCamp(){ return {id:"",name:"",nameNote:"",organizer:"",summary:"",stampLabel:"",start:"",end:"",checkin:"qr+gps",radius:1000,cardSlots:10,facilities:[],tiers:[{n:3,label:"",kind:"handout"}],tiersNote:"",apply:true,applyUntil:"",banner:{bg:"linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",ink:"#FFFFFF",accent:"#F4D27A",kicker:"",image:""},published:false,sort:(A.allCamps||[]).length,_new:true}; }
+function phaseLabel(c){ const n=Date.now(); return n<Date.parse(c.start)?"開始前":n>Date.parse(c.end)?"終了":"開催中"; }
+function imgURL(u){ return !u?"":/^https?:/.test(u)?u:u; }
+function drawCamps(){
+  if(A.edit) return drawEditor();
+  $("#main").innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">キャンペーン（${A.allCamps.length}件）</h2><a class="btn" href="#camp/new" style="text-decoration:none">＋ 新しいキャンペーン</a></div>
+    <p class="small muted" style="margin:6px 0 12px">ここで保存した内容が、そのままアプリに出ます（下書きはアプリに出ません）。QRコードを置く施設を変えたら、「QR POP印刷」から印刷し直してください。</p>
+    <div class="clist">${A.allCamps.map(c=>{ const b=c.banner||{}, nf=c.facilities==="all"?A.facilities.length:(c.facilities||[]).length;
+      return `<div class="citem"><div class="kv" style="background:${b.image?`url('${esc(imgURL(b.image))}') center/cover`:esc(b.bg||"var(--navy)")}">${b.image?"":esc(c.name)}</div>
+      <div class="bd"><div><span class="pill ${c.published?"pub":"draft"}">${c.published?"公開中":"下書き"}</span> <span class="pill">${phaseLabel(c)}</span></div>
+        <b>${esc(c.name)}${esc(c.nameNote||"")}</b><span class="small muted">${ymd(c.start)}〜${ymd(c.end)}・対象${nf}施設・特典${(c.tiers||[]).length}段階</span>
+        <div style="margin-top:auto;padding-top:6px;display:flex;gap:6px"><a class="btn" href="#camp/${esc(c.id)}" style="text-decoration:none">編集</a><a class="btn line" href="qr.html?c=${esc(c.id)}" target="_blank" style="text-decoration:none">QR印刷</a></div></div></div>`; }).join("")}</div></div>`;
+}
+function facListHTML(c){
+  const sel=new Set(c.facilities==="all"?[]:c.facilities||[]), q=(A.facQ||"").trim();
+  const list=A.facilities.filter(f=>!q||(f.name+(f.pref||"")+(f.city||"")).includes(q));
+  const by={}; for(const f of list){ (by[f.pref||"その他"]=by[f.pref||"その他"]||[]).push(f); }
+  return Object.entries(by).map(([p,fs])=>`<div class="pf">${esc(p)}</div>`+fs.map(f=>`<label><input type="checkbox" data-fac="${f.id}" ${sel.has(f.id)?"checked":""} ${c.facilities==="all"?"disabled":""}> ${esc(f.name)} <span class="muted small">${esc(f.city||"")}${(f.source||[]).includes("bs")?"・BS設置":""}${f.pending?"・位置確認中":""}</span></label>`).join("")).join("")||`<p class="muted small">見つかりません</p>`;
+}
+function drawEditor(){
+  const c=A.edit, b=c.banner=c.banner||{}, all=c.facilities==="all", nsel=all?A.facilities.length:(c.facilities||[]).length;
+  const v=x=>esc(x??"");
+  $("#main").innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${c._new?"新しいキャンペーン":"キャンペーンを編集"}</h2><a href="#camp" class="small">← 一覧に戻る</a></div>
+  <div class="form" style="margin-top:12px" id="cform">
+    <div class="sec">基本</div>
+    <div><label>キャンペーン名</label><input data-k="name" value="${v(c.name)}" placeholder="例：雲上整眠 サウナスタンプラリー"></div>
+    <div><label>名前の後ろの補足（任意）</label><input data-k="nameNote" value="${v(c.nameNote)}" placeholder="例：（仮称）"></div>
+    <div><label>ID（URLに使う英数字。保存後は変えられません）</label><input data-k="id" value="${v(c.id)}" ${c._new?"":"disabled"} placeholder="例：unjo-seimin-2027"></div>
+    <div><label>主催</label><input data-k="organizer" value="${v(c.organizer)}" placeholder="例：ブレインスリープ"></div>
+    <div class="full"><label>説明（キャンペーン画面に出ます）</label><textarea data-k="summary">${v(c.summary)}</textarea></div>
+    <div><label>開始（日本時間）</label><input type="datetime-local" step="1" data-k="start" value="${JST(c.start)}"></div>
+    <div><label>終了（日本時間）</label><input type="datetime-local" step="1" data-k="end" value="${JST(c.end)}"></div>
+    <div><label class="chk"><input type="checkbox" data-k="published" ${c.published?"checked":""}> アプリに公開する（外すと下書き）</label></div>
+    <div><label>表示の順番（小さいほど先）</label><input type="number" data-k="sort" value="${v(c.sort)}"></div>
+
+    <div class="sec">スタンプの押し方</div>
+    <div><label>押し方</label><select data-k="checkin"><option value="qr+gps" ${c.checkin!=="qr"?"selected":""}>QRコード＋位置情報（おすすめ）</option><option value="qr" ${c.checkin==="qr"?"selected":""}>QRコードだけ</option></select></div>
+    <div><label>位置情報の範囲（m。QRを遠くから使わせないため）</label><input type="number" data-k="radius" min="100" step="100" value="${v(c.radius)}" ${c.checkin==="qr"?"disabled":""}></div>
+    <div><label>スタンプカードの枠の数</label><input type="number" data-k="cardSlots" min="1" value="${v(c.cardSlots)}"></div>
+    <div><label>スタンプに入れる英字（任意）</label><input data-k="stampLabel" value="${v(c.stampLabel)}" placeholder="例：UNJO SEIMIN"></div>
+
+    <div class="sec">対象施設（${nsel}施設）</div>
+    <div class="full"><label class="chk"><input type="checkbox" id="facAll" ${all?"checked":""}> 全部の施設を対象にする</label>
+      <div class="row" style="margin:8px 0"><input id="facQ" placeholder="施設名・都道府県で探す" value="${v(A.facQ)}" style="width:260px" ${all?"disabled":""}>
+        <button class="btn line" id="facBS" ${all?"disabled":""}>ブレインスリープ設置施設をすべて選ぶ</button><button class="btn line" id="facNone" ${all?"disabled":""}>選択をすべて外す</button></div>
+      <div class="facbox" id="facbox">${facListHTML(c)}</div>
+      <p class="small muted" style="margin:6px 0 0">「位置確認中」の施設は、位置を確かめるまでスタンプを押せません。</p></div>
+
+    <div class="sec">特典</div>
+    <div class="full"><div class="tierrow small muted"><span>必要な数</span><span>特典の名前</span><span>渡し方</span><span>当選数（抽選）</span><span></span></div>
+      ${(c.tiers||[]).map((t,i)=>`<div class="tierrow"><input type="number" min="1" data-t="${i}" data-tk="n" value="${v(t.n)}"><input data-t="${i}" data-tk="label" value="${v(t.label)}" placeholder="例：オリジナルステッカー">
+        <select data-t="${i}" data-tk="kind"><option value="handout" ${t.kind==="handout"?"selected":""}>受付で手渡し</option><option value="gift" ${t.kind==="gift"?"selected":""}>応募した全員に発送</option><option value="lottery" ${t.kind==="lottery"?"selected":""}>応募から抽選</option></select>
+        <input type="number" min="0" data-t="${i}" data-tk="winners" value="${v(t.winners)}" ${t.kind!=="lottery"?"disabled":""}><button class="btn line" data-tdel="${i}" title="この特典を消す">×</button></div>`).join("")}
+      <button class="btn line" id="tAdd">＋ 特典を足す</button></div>
+    <div class="full"><label>特典の注意書き（任意）</label><textarea data-k="tiersNote">${v(c.tiersNote)}</textarea></div>
+    <div><label class="chk"><input type="checkbox" data-k="apply" ${c.apply!==false?"checked":""}> このアプリで景品の応募を受け付ける</label></div>
+    <div><label>応募の締め切り（空欄なら終了日時）</label><input type="datetime-local" step="1" data-k="applyUntil" value="${JST(c.applyUntil)}"></div>
+
+    <div class="sec">バナー（トップのカルーセルとキャンペーン画面）</div>
+    <div class="full row" style="align-items:flex-start"><div class="kvprev" id="kvprev" style="background:${b.image?`url('${esc(imgURL(b.image))}') center/cover`:esc(b.bg||"var(--navy)")};color:${esc(b.ink||"#fff")}">${b.image?"":esc(c.name||"キャンペーン名")}</div>
+      <div><label>画像（横長2:1、1200×600がおすすめ）</label><input type="file" id="kvFile" accept="image/*"> ${b.image?`<button class="btn line" id="kvClear">画像を外す</button>`:""}
+        <p class="small muted" style="margin:6px 0 0">画像がないときは、背景色の上に名前と期間を出します。</p></div></div>
+    <div><label>画像がないときの小見出し</label><input data-b="kicker" value="${v(b.kicker)}" placeholder="例：ブレインスリープ × サウコレ！"></div>
+    <div><label>背景（色やグラデーション）</label><input data-b="bg" value="${v(b.bg)}"></div>
+    <div><label>文字の色</label><input data-b="ink" value="${v(b.ink)}"></div>
+    <div><label>アクセントの色</label><input data-b="accent" value="${v(b.accent)}"></div>
+  </div>
+  <div class="row" style="margin-top:16px;justify-content:space-between"><div class="row"><button class="btn" id="cSave">保存する</button><a href="#camp" class="btn line" style="text-decoration:none">やめる</a></div>
+    ${c._new?"":`<button class="btn ng" id="cDel">このキャンペーンを消す</button>`}</div></div>`;
+}
+function readForm(){
+  const c=A.edit;
+  document.querySelectorAll("#cform [data-k]").forEach(el=>{
+    const k=el.dataset.k; if(el.disabled&&k==="id") return;
+    if(el.type==="checkbox") c[k]=el.checked;
+    else if(el.type==="datetime-local") c[k]=ISO(el.value);
+    else if(el.type==="number") c[k]=el.value===""?null:+el.value;
+    else c[k]=el.value.trim();
+  });
+  document.querySelectorAll("#cform [data-b]").forEach(el=>{ c.banner[el.dataset.b]=el.value.trim(); });
+  document.querySelectorAll("#cform [data-t]").forEach(el=>{ const t=c.tiers[+el.dataset.t]; const k=el.dataset.tk; t[k]=el.type==="number"?(el.value===""?null:+el.value):el.value.trim(); });
+}
+const CERR={bad_id:"IDは小文字の英数字とハイフンで入れてください",need_name:"キャンペーン名を入れてください",bad_period:"開始と終了の日時を確かめてください",bad_tiers:"特典の「必要な数」「名前」を確かめてください（同じ数は2つ置けません）",tier_has_entries:"応募がある特典は消せません",in_use:"スタンプや応募があるキャンペーンは消せません。「アプリに公開する」を外して下書きにしてください",not_admin:"運営メンバーではありません"};
+async function saveCamp(){
+  readForm(); const c=A.edit;
+  if(c.checkin==="qr") c.radius=c.radius||1000;
+  c.tiers=(c.tiers||[]).filter(t=>t.label).sort((a,b)=>a.n-b.n);
+  for(const t of c.tiers) if(t.kind!=="lottery") delete t.winners;
+  if(c.banner&&!c.banner.image) delete c.banner.image;
+  const p={...c}; delete p._new;
+  const {data,error}=await A.client.rpc("admin_save_campaign",{p});
+  if(error||!data||!data.ok){ alertBox(error?error.message:(CERR[data&&data.code]||data&&data.code||"保存できませんでした")+(data&&data.n?`（${data.n}個の特典）`:"")); window.scrollTo(0,0); return; }
+  await loadCamps(); alertBox("保存しました。アプリに反映されています"); location.hash="#camp";
+}
+async function uploadKV(file){
+  // 1200px幅のJPEGにして Supabase Storage（campaign-images）に置く
+  const img=await createImageBitmap(file); const w=Math.min(1200,img.width), h=Math.round(img.height*w/img.width);
+  const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(img,0,0,w,h);
+  const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.86));
+  const id=(A.edit.id||"new").replace(/[^a-z0-9-]/g,"")||"camp", path=`kv/${id}-${Date.now()}.jpg`;
+  const {error}=await A.client.storage.from("campaign-images").upload(path,blob,{contentType:"image/jpeg",upsert:true});
+  if(error){ alertBox("画像を送れませんでした："+error.message); return; }
+  readForm(); A.edit.banner.image=A.client.storage.from("campaign-images").getPublicUrl(path).data.publicUrl; drawEditor();
 }
 async function loadMembers(){ const {data}=await A.client.rpc("admin_member_list"); A.members=data||[]; }
 function membersHTML(){
   const owner=A.role==="owner";
   return `<div class="card"><h2>運営メンバー（${A.members.length}人）</h2>
-    <p class="small muted" style="margin:0 0 8px">ここに登録したメールアドレスのGoogleアカウントでログインすると、この運営ページを使えます。「管理者」はメンバーの追加・削除もできます。${owner?"":"追加・削除は管理者に頼んでください。"}</p>
+    <p class="small muted" style="margin:0 0 8px">ここに登録したメールアドレスのGoogleアカウントでログインすると、この設定ページを使えます。「管理者」はメンバーの追加・削除もできます。${owner?"":"追加・削除は管理者に頼んでください。"}</p>
     <div class="tbl"><table><thead><tr><th>メール</th><th>権限</th><th>メモ</th><th>追加日</th><th>ログイン</th>${owner?"<th></th>":""}</tr></thead><tbody>
     ${A.members.map(m=>`<tr><td>${esc(m.email)}</td><td>${m.role==="owner"?"管理者":"メンバー"}</td><td>${esc(m.note)}</td><td>${esc(fmt(m.added_at))}</td><td>${m.signed_in?"済み":"<span class='muted'>まだ</span>"}</td>
       ${owner?`<td>${m.email===(A.user.email||"").toLowerCase()?"<span class='muted small'>自分</span>":`<button class="btn line" data-mrole="${esc(m.email)}|${m.role==="owner"?"staff":"owner"}">${m.role==="owner"?"メンバーにする":"管理者にする"}</button> <button class="btn line" data-mdel="${esc(m.email)}">外す</button>`}</td>`:""}</tr>`).join("")}
@@ -101,8 +253,9 @@ async function load(){
 }
 function view(){ return A.rows.filter(r=>(A.tier==="all"||r.tier_n===+A.tier)&&(A.status==="all"||r.status===A.status)); }
 function draw(){
+  if(A.tab!=="entries") return route();
   const c=camp();
-  if(!c){ $("#main").innerHTML=`<div class="card msg">応募を受け付けるキャンペーンがありません（campaigns.json）。</div>`+membersHTML(); return; }
+  if(!c){ $("#main").innerHTML=`<div class="card msg">応募を受け付けるキャンペーンがありません。キャンペーンの設定で「応募から抽選」「応募した全員に発送」の特典を足すと、ここに出ます。</div>`; return; }
   const tiers=c.tiers.filter(t=>t.kind!=="handout"), t=tiers.find(x=>x.n===+A.tier), rows=view();
   const cnt=k=>A.rows.filter(r=>(A.tier==="all"||r.tier_n===+A.tier)&&r.status===k).length;
   const lottery=t&&t.kind==="lottery", undrawn=cnt("applied");
@@ -126,7 +279,7 @@ function draw(){
   ${rows.map(r=>`<tr><td>${r.id}</td><td>${esc(fmt(r.applied_at))}</td><td>${r.tier_n}個 ${esc((tiers.find(x=>x.n===r.tier_n)||{}).label||"")}</td>
     <td class="st ${r.status}">${ST[r.status]||esc(r.status)}</td><td>${esc(r.full_name)}</td><td>${esc(r.full_name_kana)}</td><td>${esc(r.postal_code)}</td><td class="addr">${esc((r.prefecture||"")+r.address)}</td><td>${esc(r.building)}</td><td>${esc(r.phone)}</td><td>${esc(r.email)}</td><td>${r.stamps_count}</td><td>${esc(r.note)}</td>
     <td>${(r.status==="won"||(r.kind==="gift"&&r.status==="applied"))?`<button class="btn line" data-set="${r.id}|shipped">発送済み</button> `:""}${r.status!=="canceled"&&r.status!=="shipped"?`<button class="btn line" data-set="${r.id}|canceled">取り消し</button> `:""}<button class="btn line" data-note="${r.id}">メモ</button></td></tr>`).join("")||`<tr><td colspan="14" class="muted">応募はまだありません。</td></tr>`}
-  </tbody></table></div>`+membersHTML();
+  </tbody></table></div>`;
 }
 function csv(){
   const c=camp(), rows=view(), label=n=>((c.tiers.find(x=>x.n===n)||{}).label||"");
@@ -142,12 +295,29 @@ const ERR={not_owner:"管理者だけができる操作です",bad_email:"メー
 async function rpc(name,args){ const {data,error}=await A.client.rpc(name,args); if(error||!data||!data.ok){ alertBox((error&&error.message)||(data&&(ERR[data.code]||data.code))||"失敗しました"); return null; } return data; }
 function alertBox(m){ const d=document.createElement("div"); d.className="card msg"; d.textContent=m; $("#main").prepend(d); setTimeout(()=>d.remove(),5000); }
 document.addEventListener("change",e=>{
+  if(A.tab==="camp"&&A.edit){
+    if(e.target.id==="kvFile"&&e.target.files[0]) return uploadKV(e.target.files[0]);
+    if(e.target.id==="facAll"){ readForm(); A.edit.facilities=e.target.checked?"all":[]; return drawEditor(); }
+    if(e.target.dataset.fac){ const s=new Set(A.edit.facilities); e.target.checked?s.add(e.target.dataset.fac):s.delete(e.target.dataset.fac); A.edit.facilities=[...s]; return; }
+    if(e.target.dataset.tk==="kind"||e.target.dataset.k==="checkin"){ readForm(); return drawEditor(); }
+    return;
+  }
   if(e.target.id==="cid"){ A.cid=e.target.value; A.tier="all"; load(); }
   if(e.target.id==="tier"){ A.tier=e.target.value; draw(); }
   if(e.target.id==="status"){ A.status=e.target.value; draw(); }
 });
+document.addEventListener("input",e=>{ if(e.target.id==="facQ"){ A.facQ=e.target.value; $("#facbox").innerHTML=facListHTML(A.edit); } });
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button"); if(!t) return;
+  if(A.tab==="camp"&&A.edit){
+    if(t.id==="cSave"){ t.disabled=true; await saveCamp(); t.disabled=false; return; }
+    if(t.id==="tAdd"){ readForm(); const last=A.edit.tiers[A.edit.tiers.length-1]; A.edit.tiers.push({n:(last?last.n:0)+5,label:"",kind:"lottery"}); return drawEditor(); }
+    if(t.dataset.tdel){ readForm(); A.edit.tiers.splice(+t.dataset.tdel,1); return drawEditor(); }
+    if(t.id==="facBS"){ readForm(); const s=new Set(A.edit.facilities); A.facilities.filter(f=>(f.source||[]).includes("bs")).forEach(f=>s.add(f.id)); A.edit.facilities=[...s]; return drawEditor(); }
+    if(t.id==="facNone"){ readForm(); A.edit.facilities=[]; return drawEditor(); }
+    if(t.id==="kvClear"){ readForm(); A.edit.banner.image=""; return drawEditor(); }
+    if(t.id==="cDel"){ if(!confirm(`「${A.edit.name}」を消しますか？元に戻せません。`)) return; const r=await A.client.rpc("admin_delete_campaign",{p_id:A.edit.id}); const d=r.data||{}; if(r.error||!d.ok){ alertBox(r.error?r.error.message:(CERR[d.code]||d.code)); return; } await loadCamps(); alertBox("消しました"); location.hash="#camp"; return; }
+  }
   if(t.id==="reload") return load();
   if(t.id==="csv") return csv();
   if(t.id==="draw"){

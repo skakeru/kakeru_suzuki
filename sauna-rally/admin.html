@@ -61,8 +61,9 @@ textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radiu
 @media (max-width:700px){.form{grid-template-columns:1fr}.tierrow{grid-template-columns:70px 1fr;}}
 </style>
 <script src="config.js" onerror="void 0"></script>
+<script src="admin-facilities.js"></script>
 <header><h1>スタンプラリー設定</h1><span class="small">サウナコレクションスタンプラリー</span><span class="who" id="who"></span></header>
-<nav class="tabs" id="tabs" hidden><a href="#camp" data-tab="camp">キャンペーン</a><a href="#entries" data-tab="entries">景品の応募</a><a href="#members" data-tab="members">運営メンバー</a><a href="qr.html" target="_blank" rel="noopener">QR POP印刷 ↗</a><a href="./" target="_blank" rel="noopener">アプリを開く ↗</a></nav>
+<nav class="tabs" id="tabs" hidden><a href="#camp" data-tab="camp">キャンペーン</a><a href="#fac" data-tab="fac">施設</a><a href="#entries" data-tab="entries">景品の応募</a><a href="#members" data-tab="members">運営メンバー</a><a href="qr.html" target="_blank" rel="noopener">QR POP印刷 ↗</a><a href="./" target="_blank" rel="noopener">アプリを開く ↗</a></nav>
 <main id="main"><div class="card">読み込んでいます…</div></main>
 <script>
 const $=s=>document.querySelector(s);
@@ -94,17 +95,18 @@ async function start(){
   }
   $("#who").textContent+=role==="owner"?"（管理者）":"（運営メンバー）";
   await loadMembers();
-  A.facilities=await (await fetch("facilities.json")).json();
+  await FAC.load();   // 施設はDBが正本（admin-facilities.js）
   await loadCamps();
   $("#tabs").hidden=false;
   route();
 }
-/* タブ：キャンペーン（設定）／景品の応募／運営メンバー */
+/* タブ：キャンペーン（設定）／施設／景品の応募／運営メンバー */
 function route(){
   const [t,id]=location.hash.slice(1).split("/");
-  A.tab=["camp","entries","members"].includes(t)?t:"camp";
+  A.tab=["camp","fac","entries","members"].includes(t)?t:"camp";
   document.querySelectorAll("#tabs a[data-tab]").forEach(a=>a.classList.toggle("on",a.dataset.tab===A.tab));
   if(A.tab==="camp"){ A.edit=id?(id==="new"?newCamp():structuredClone(A.allCamps.find(c=>c.id===id)||newCamp())):null; return drawCamps(); }
+  if(A.tab==="fac") return FAC.route(id);
   if(A.tab==="members") return drawMembers();
   return load();
 }

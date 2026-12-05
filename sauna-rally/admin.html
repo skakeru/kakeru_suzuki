@@ -1,0 +1,147 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>景品の応募（運営）｜サウナコレクションスタンプラリー</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 運営用：応募の一覧・抽選・CSV。データは Supabase の RLS で運営（admins）だけが読める */
+:root{--navy:#0D2B6B;--sky:#4FC3F7;--bg:#F0F4F8;--ink:#13213F;--muted:#66748C;--line:#DCE4EE;--ok:#16A27A;--ng:#D9415A;
+  --font:"Noto Sans JP","Hiragino Sans",Meiryo,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.6}
+header{background:var(--navy);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0}
+header .who{margin-left:auto;font-size:12px;opacity:.85}
+main{max-width:1200px;margin:0 auto;padding:16px 20px 40px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(13,43,107,.06)}
+h2{font-size:15px;margin:0 0 10px;color:var(--navy)}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:2px}
+select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.btn{font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;background:var(--navy);color:#fff}
+.btn.line{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn.ng{background:var(--ng)}
+.btn:disabled{opacity:.5;cursor:default}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sum span{background:var(--bg);border-radius:999px;padding:3px 12px;font-size:12px}
+.sum b{font-size:14px}
+.tbl{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#F7F9FC;position:sticky;top:0;color:var(--muted);font-weight:700}
+td.addr{white-space:normal;min-width:220px}
+.st{font-weight:700} .st.won,.st.shipped{color:var(--ok)} .st.lost,.st.canceled{color:var(--muted)}
+.muted{color:var(--muted)} .small{font-size:12px}
+code{background:var(--bg);padding:2px 6px;border-radius:6px;user-select:all;word-break:break-all}
+.msg{padding:12px 14px;border-radius:10px;background:#E4F5FD}
+</style>
+<script src="config.js" onerror="void 0"></script>
+<header><h1>景品の応募（運営）</h1><span class="small">サウナコレクションスタンプラリー</span><span class="who" id="who"></span></header>
+<main id="main"><div class="card">読み込んでいます…</div></main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ST={applied:"応募済み",won:"当選",lost:"落選",shipped:"発送済み",canceled:"取り消し"};
+const A={client:null,user:null,campaigns:[],cid:"",tier:"all",status:"all",rows:[]};
+const fmt=t=>t?new Date(t).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+
+async function start(){
+  const c=window.SAUNA_RALLY_CONFIG;
+  if(!c||!c.supabaseUrl){ $("#main").innerHTML=`<div class="card msg">サーバーの設定（config.js）がありません。</div>`; return; }
+  await new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+  A.client=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const {data:{session}}=await A.client.auth.getSession();
+  const app=location.pathname.replace(/admin\.html$/,"")+"#my";
+  if(!session||session.user.is_anonymous){
+    $("#main").innerHTML=`<div class="card msg">先に<a href="${app}">スタンプラリーのマイページ</a>で、運営のLINEかGoogleアカウントでログインしてから、このページを開き直してください（同じブラウザで）。</div>`; return;
+  }
+  A.user=session.user; $("#who").textContent=(A.user.user_metadata?.name||A.user.email||"")+" でログイン中";
+  const {data:isAdmin,error}=await A.client.rpc("is_admin");
+  if(error||!isAdmin){
+    $("#main").innerHTML=`<div class="card"><h2>このアカウントは運営として登録されていません</h2>
+      <p class="small">Supabase の SQL Editor で次の1行を実行すると、このアカウントで応募一覧を見られるようになります。</p>
+      <p><code>insert into public.admins (user_id, note) values ('${esc(A.user.id)}', '${esc(A.user.user_metadata?.name||"")}');</code></p>
+      ${error?`<p class="small muted">（${esc(error.message)}）</p>`:""}</div>`; return;
+  }
+  A.campaigns=(await (await fetch("campaigns.json")).json()).filter(c=>c.apply!==false&&c.tiers.some(t=>t.kind!=="handout"));
+  A.cid=new URLSearchParams(location.search).get("c")||(A.campaigns[0]&&A.campaigns[0].id)||"";
+  await load();
+}
+const camp=()=>A.campaigns.find(c=>c.id===A.cid);
+async function load(){
+  A.rows=[];
+  if(A.cid){
+    for(let from=0;;from+=1000){ // 1000件ずつ読む
+      const {data,error}=await A.client.from("prize_entries").select("*").eq("campaign_id",A.cid).order("applied_at").range(from,from+999);
+      if(error){ $("#main").innerHTML=`<div class="card msg">読み込めませんでした：${esc(error.message)}</div>`; return; }
+      A.rows.push(...data); if(data.length<1000) break;
+    }
+  }
+  draw();
+}
+function view(){ return A.rows.filter(r=>(A.tier==="all"||r.tier_n===+A.tier)&&(A.status==="all"||r.status===A.status)); }
+function draw(){
+  const c=camp();
+  if(!c){ $("#main").innerHTML=`<div class="card msg">応募を受け付けるキャンペーンがありません（campaigns.json）。</div>`; return; }
+  const tiers=c.tiers.filter(t=>t.kind!=="handout"), t=tiers.find(x=>x.n===+A.tier), rows=view();
+  const cnt=k=>A.rows.filter(r=>(A.tier==="all"||r.tier_n===+A.tier)&&r.status===k).length;
+  const lottery=t&&t.kind==="lottery", undrawn=cnt("applied");
+  $("#main").innerHTML=`
+  <div class="card"><div class="row">
+    <div><label>キャンペーン</label><select id="cid">${A.campaigns.map(x=>`<option value="${x.id}" ${x.id===A.cid?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
+    <div><label>特典</label><select id="tier"><option value="all">すべて</option>${tiers.map(x=>`<option value="${x.n}" ${String(x.n)===String(A.tier)?"selected":""}>${x.n}個 ${esc(x.label)}（${x.kind==="lottery"?"抽選":"全員"}）</option>`).join("")}</select></div>
+    <div><label>状態</label><select id="status"><option value="all">すべて</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${k===A.status?"selected":""}>${v}</option>`).join("")}</select></div>
+    <button class="btn line" id="reload">再読み込み</button>
+    <button class="btn" id="csv">CSVをダウンロード（${rows.length}件）</button>
+  </div>
+  <div class="sum">${Object.entries(ST).map(([k,v])=>`<span>${v} <b>${cnt(k)}</b></span>`).join("")}<span>応募の締め切り <b>${esc(fmt(c.applyUntil||c.end))}</b></span></div></div>
+  ${t?`<div class="card"><h2>${t.n}個 ${esc(t.label)}（${lottery?"抽選":"全員プレゼント"}）</h2>
+    ${lottery?`<div class="row"><div><label>当選数</label><input id="winners" type="number" min="0" value="${t.winners??""}" style="width:110px"></div>
+      <button class="btn" id="draw" ${undrawn?"":"disabled"}>未抽選の${undrawn}件から抽選する</button>
+      <button class="btn line" id="reset" ${cnt("won")+cnt("lost")?"":"disabled"}>抽選をやり直す</button></div>
+      <p class="small muted" style="margin:8px 0 0">抽選すると、選ばれた応募は「当選」、残りは「落選」になり、応募者のアプリにも表示されます。締め切りのあとに行ってください。やり直すと当選・落選が「応募済み」に戻ります（発送済みは戻りません）。</p>`
+    :`<p class="small muted" style="margin:0">全員プレゼントです。発送したら各行の「発送済み」を押してください。</p>`}</div>`
+   :`<div class="card small muted">抽選するときは、上の「特典」で抽選の特典を選んでください。</div>`}
+  <div class="card tbl"><table><thead><tr><th>No.</th><th>応募日時</th><th>特典</th><th>状態</th><th>お名前</th><th>フリガナ</th><th>〒</th><th>住所</th><th>建物</th><th>電話</th><th>メール</th><th>スタンプ</th><th>メモ</th><th></th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${r.id}</td><td>${esc(fmt(r.applied_at))}</td><td>${r.tier_n}個 ${esc((tiers.find(x=>x.n===r.tier_n)||{}).label||"")}</td>
+    <td class="st ${r.status}">${ST[r.status]||esc(r.status)}</td><td>${esc(r.full_name)}</td><td>${esc(r.full_name_kana)}</td><td>${esc(r.postal_code)}</td><td class="addr">${esc((r.prefecture||"")+r.address)}</td><td>${esc(r.building)}</td><td>${esc(r.phone)}</td><td>${esc(r.email)}</td><td>${r.stamps_count}</td><td>${esc(r.note)}</td>
+    <td>${(r.status==="won"||(r.kind==="gift"&&r.status==="applied"))?`<button class="btn line" data-set="${r.id}|shipped">発送済み</button> `:""}${r.status!=="canceled"&&r.status!=="shipped"?`<button class="btn line" data-set="${r.id}|canceled">取り消し</button> `:""}<button class="btn line" data-note="${r.id}">メモ</button></td></tr>`).join("")||`<tr><td colspan="14" class="muted">応募はまだありません。</td></tr>`}
+  </tbody></table></div>`;
+}
+function csv(){
+  const c=camp(), rows=view(), label=n=>((c.tiers.find(x=>x.n===n)||{}).label||"");
+  const head=["No.","キャンペーン","特典","種類","状態","お名前","フリガナ","郵便番号","都道府県","市区町村・番地","建物名・部屋番号","電話","メール","応募時のスタンプ数","応募日時","抽選日時","発送日時","メモ"];
+  const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
+  const lines=[head,...rows.map(r=>[r.id,c.name,`${r.tier_n}個 ${label(r.tier_n)}`,r.kind==="lottery"?"抽選":"全員",ST[r.status]||r.status,r.full_name,r.full_name_kana,r.postal_code,r.prefecture,r.address,r.building,r.phone,r.email,r.stamps_count,fmt(r.applied_at),fmt(r.drawn_at),fmt(r.shipped_at),r.note])].map(a=>a.map(q).join(","));
+  const blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv"}); // Excelで文字化けしないようBOM付きUTF-8
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=`応募_${c.id}${A.tier==="all"?"":"_"+A.tier+"個"}${A.status==="all"?"":"_"+ST[A.status]}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function rpc(name,args){ const {data,error}=await A.client.rpc(name,args); if(error||!data||!data.ok){ alertBox((error&&error.message)||(data&&data.code)||"失敗しました"); return null; } return data; }
+function alertBox(m){ const d=document.createElement("div"); d.className="card msg"; d.textContent=m; $("#main").prepend(d); setTimeout(()=>d.remove(),5000); }
+document.addEventListener("change",e=>{
+  if(e.target.id==="cid"){ A.cid=e.target.value; A.tier="all"; load(); }
+  if(e.target.id==="tier"){ A.tier=e.target.value; draw(); }
+  if(e.target.id==="status"){ A.status=e.target.value; draw(); }
+});
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  if(t.id==="reload") return load();
+  if(t.id==="csv") return csv();
+  if(t.id==="draw"){
+    const w=parseInt($("#winners").value,10);
+    if(!(w>=0)){ alertBox("当選数を入れてください"); return; }
+    if(!confirm(`未抽選の応募から ${w} 件を当選にし、残りを落選にします。よろしいですか？`)) return;
+    t.disabled=true; const r=await rpc("admin_draw",{p_campaign:A.cid,p_tier:+A.tier,p_winners:w}); if(r) alertBox(`抽選しました：当選 ${r.won} 件・落選 ${r.lost} 件`); return load();
+  }
+  if(t.id==="reset"){
+    if(!confirm("抽選結果を取り消して「応募済み」に戻します。よろしいですか？")) return;
+    await rpc("admin_reset_draw",{p_campaign:A.cid,p_tier:+A.tier}); return load();
+  }
+  if(t.dataset.set){ const [id,st]=t.dataset.set.split("|"); if(st==="canceled"&&!confirm("この応募を取り消しにしますか？")) return; await rpc("admin_set_entry",{p_id:+id,p_status:st,p_note:null}); return load(); }
+  if(t.dataset.note){ const r=A.rows.find(x=>x.id===+t.dataset.note); const v=prompt("メモ",r.note||""); if(v===null) return; await rpc("admin_set_entry",{p_id:r.id,p_status:r.status,p_note:v}); return load(); }
+});
+start().catch(e=>{ console.error(e); $("#main").innerHTML=`<div class="card msg">読み込めませんでした：${esc(e.message||e)}</div>`; });
+</script>

@@ -10,6 +10,7 @@
 body{margin:0;font-family:"Noto Sans JP",sans-serif;color:#13213F;background:#F0F4F8}
 .tools{max-width:900px;margin:0 auto;padding:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .tools input{flex:1;min-width:260px;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tools select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
 .tools button{font:inherit;font-weight:700;padding:9px 16px;border:0;border-radius:8px;background:var(--navy);color:#fff;cursor:pointer}
 .tools p{width:100%;margin:0;font-size:12px;color:var(--muted)}
 .sheet{width:210mm;margin:0 auto 12px;background:#fff;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:99mm;page-break-after:always}
@@ -22,25 +23,33 @@ body{margin:0;font-family:"Noto Sans JP",sans-serif;color:#13213F;background:#F0
 </style>
 <div class="tools">
   <input id="base" aria-label="アプリのURL" value="https://skakeru.github.io/kakeru_suzuki/sauna-rally/">
+  <select id="camp" aria-label="キャンペーン"></select>
   <button id="draw">作り直す</button><button onclick="print()">印刷</button>
-  <p>施設ごとのQRコードです。読み取ると、その施設のスタンプ画面が開きます。鍵（qr-keys.json）を変えたら印刷し直してください。</p>
+  <p>キャンペーンの対象施設ごとのQRコードです。読み取ると、その施設のキャンペーンのスタンプ画面が開きます。鍵（qr-keys.json）を変えたら印刷し直してください。</p>
 </div>
 <div id="out"></div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 "use strict";
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let FAC=[],KEYS={};
+let FAC=[],KEYS={},CAMPS=[];
 function qrSVG(text){ const q=qrcode(0,"M"); q.addData(text); q.make(); return q.createSvgTag({cellSize:4,margin:0,scalable:true}); }
 function draw(){
   const base=document.getElementById("base").value.trim();
-  const pops=FAC.map(f=>{
-    const url=base+"?s="+encodeURIComponent(f.id)+"."+encodeURIComponent(KEYS[f.id]||"");
-    return `<div class="pop"><div class="ttl">雲上整眠 サウナスタンプラリー</div>${qrSVG(url)}<div class="nm">${esc(f.name)}</div><div class="hint">スマホのカメラで読み取ってスタンプを押そう（登録不要）</div></div>`;
+  const c=CAMPS.find(x=>x.id===document.getElementById("camp").value); if(!c) return;
+  const facs=c.facilities==="all"?FAC:FAC.filter(f=>c.facilities.includes(f.id));
+  const pops=facs.map(f=>{
+    const url=base+"?c="+encodeURIComponent(c.id)+"&s="+encodeURIComponent(f.id)+"."+encodeURIComponent(KEYS[f.id]||"");
+    return `<div class="pop"><div class="ttl">サウコレ！× ${esc(c.name)}</div>${qrSVG(url)}<div class="nm">${esc(f.name)}</div><div class="hint">スマホのカメラで読み取ってスタンプを押そう（登録不要）</div></div>`;
   });
   let html=""; for(let i=0;i<pops.length;i+=6) html+=`<div class="sheet">${pops.slice(i,i+6).join("")}</div>`;
   document.getElementById("out").innerHTML=html;
 }
 document.getElementById("draw").onclick=draw;
-Promise.all([fetch("facilities.json").then(r=>r.json()),fetch("qr-keys.json").then(r=>r.json())]).then(([f,k])=>{FAC=f;KEYS=k;draw();});
+document.getElementById("camp").onchange=draw;
+Promise.all([fetch("facilities.json").then(r=>r.json()),fetch("qr-keys.json").then(r=>r.json()),fetch("campaigns.json").then(r=>r.json())]).then(([f,k,c])=>{
+  FAC=f;KEYS=k;CAMPS=c;
+  const sel=document.getElementById("camp"); sel.innerHTML=c.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+  const want=new URLSearchParams(location.search).get("c"); if(want) sel.value=want;
+  draw();});
 </script>

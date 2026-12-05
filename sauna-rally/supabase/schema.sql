@@ -1,7 +1,9 @@
 -- サウナスタンプラリー：サーバー側の押印判定（Supabase / PostgreSQL）
 -- 端末から送られた位置をサーバーで判定し、合格したときだけスタンプを記録する。
--- ルールは index.html の CAMPAIGN・RULES・judge() と同じ。値を変えるときは両方そろえる。
--- 押し方は「施設のQR＋位置の確認」。QRの鍵は facility_keys にだけ置き、端末からは読めない。
+-- ルールは index.html の RULES・judge() と campaigns.json と同じ。値を変えるときは両方そろえる。
+-- ふだんのスタンプ（campaign_id が null）は位置情報だけで、1施設1つ。
+-- キャンペーンのスタンプは、施設のQR＋位置情報で、キャンペーンごとに1施設1つ。
+-- QRの鍵は facility_keys にだけ置き、端末からは読めない。
 
 create table if not exists public.facilities (
   id        text primary key,
@@ -24,7 +26,23 @@ create table if not exists public.stamps (
   lng         double precision,
   accuracy_m  double precision,
   distance_m  double precision,
-  unique (user_id, facility_id)          -- 1施設1スタンプ
+  campaign_id text                        -- null＝ふだんのスタンプ
+);
+create unique index if not exists stamps_once on public.stamps (user_id, facility_id, coalesce(campaign_id, ''));
+
+-- キャンペーン（campaigns.json と同じ値）。facilities_all=true なら全施設が対象、false なら campaign_facilities の施設
+create table if not exists public.campaigns (
+  id             text primary key,
+  name           text not null,
+  starts_at      timestamptz not null,
+  ends_at        timestamptz not null,
+  require_qr     boolean not null default true,
+  facilities_all boolean not null default false
+);
+create table if not exists public.campaign_facilities (
+  campaign_id text references public.campaigns(id),
+  facility_id text references public.facilities(id),
+  primary key (campaign_id, facility_id)
 );
 
 -- 施設ごとのQRの鍵（qr-keys.json と同じ値を入れる）。select ポリシーを作らないので端末からは読めない
@@ -38,6 +56,7 @@ create table if not exists public.checkin_attempts (
   id          bigint generated always as identity primary key,
   user_id     uuid,
   facility_id text,
+  campaign_id text,
   at          timestamptz not null default now(),
   lat         double precision,
   lng         double precision,
@@ -50,6 +69,12 @@ alter table public.facilities       enable row level security;
 alter table public.stamps           enable row level security;
 alter table public.checkin_attempts enable row level security;
 alter table public.facility_keys    enable row level security;
+alter table public.campaigns        enable row level security;
+alter table public.campaign_facilities enable row level security;
+drop policy if exists "campaigns readable" on public.campaigns;
+create policy "campaigns readable" on public.campaigns for select using (true);
+drop policy if exists "campaign facilities readable" on public.campaign_facilities;
+create policy "campaign facilities readable" on public.campaign_facilities for select using (true);
 
 drop policy if exists "facilities readable" on public.facilities;
 create policy "facilities readable" on public.facilities for select using (true);
@@ -66,7 +91,8 @@ returns double precision language sql immutable as $$
 $$;
 
 drop function if exists public.stamp_checkin(text, double precision, double precision, double precision);
-create or replace function public.stamp_checkin(p_facility text, p_key text, p_lat double precision, p_lng double precision, p_accuracy double precision)
+drop function if exists public.stamp_checkin(text, text, double precision, double precision, double precision);
+create or replace function public.stamp_checkin(p_facility text, p_campaign text, p_key text, p_lat double precision, p_lng double precision, p_accuracy double precision)
 returns jsonb
 language plpgsql
 security definer
@@ -77,10 +103,9 @@ declare
   c_grace         constant double precision := 50;
   c_daily_limit   constant integer := 10;
   c_max_speed_kmh constant double precision := 250;
-  c_start         constant timestamptz := '2027-01-25 00:00:00+09';
-  c_end           constant timestamptz := '2027-04-30 23:59:59+09';
   v_uid   uuid := auth.uid();
   v_f     facilities%rowtype;
+  v_c     campaigns%rowtype;
   v_d     double precision;
   v_today date := (now() at time zone 'Asia/Tokyo')::date;
   v_last  stamps%rowtype;
@@ -95,13 +120,20 @@ begin
   select * into v_f from facilities where id = p_facility and active;
   if not found then
     v_res := 'unknown_facility';
-  elsif now() < c_start or now() > c_end then
-    v_res := 'out_of_period';
-  elsif exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility) then
+  elsif p_campaign is null and exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility) then
     v_res := 'already';
-  elsif coalesce(p_key, '') = '' then
+  elsif p_campaign is not null and not exists (
+      select 1 from campaigns c where c.id = p_campaign
+        and (c.facilities_all or exists (select 1 from campaign_facilities cf where cf.campaign_id = c.id and cf.facility_id = p_facility))) then
+    v_res := 'not_in_campaign';
+  elsif p_campaign is not null and (select now() < starts_at or now() > ends_at from campaigns where id = p_campaign) then
+    v_res := 'out_of_period';
+  elsif p_campaign is not null and exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility and campaign_id = p_campaign) then
+    v_res := 'already';
+  elsif p_campaign is not null and (select require_qr from campaigns where id = p_campaign) and coalesce(p_key, '') = '' then
     v_res := 'need_qr';
-  elsif not exists (select 1 from facility_keys where facility_id = p_facility and qr_key = p_key) then
+  elsif p_campaign is not null and (select require_qr from campaigns where id = p_campaign)
+        and not exists (select 1 from facility_keys where facility_id = p_facility and qr_key = p_key) then
     v_res := 'bad_qr';
   elsif p_accuracy is null or p_accuracy > c_max_accuracy then
     v_res := 'low_accuracy';
@@ -124,17 +156,17 @@ begin
     end if;
   end if;
 
-  insert into checkin_attempts (user_id, facility_id, lat, lng, accuracy_m, distance_m, result)
-  values (v_uid, p_facility, p_lat, p_lng, p_accuracy, v_d, v_res);
+  insert into checkin_attempts (user_id, facility_id, campaign_id, lat, lng, accuracy_m, distance_m, result)
+  values (v_uid, p_facility, p_campaign, p_lat, p_lng, p_accuracy, v_d, v_res);
 
   if v_res = 'ok' then
-    insert into stamps (user_id, facility_id, lat, lng, accuracy_m, distance_m)
-    values (v_uid, p_facility, p_lat, p_lng, p_accuracy, v_d);
+    insert into stamps (user_id, facility_id, campaign_id, lat, lng, accuracy_m, distance_m)
+    values (v_uid, p_facility, p_campaign, p_lat, p_lng, p_accuracy, v_d);
   end if;
 
   return jsonb_build_object('ok', v_res = 'ok', 'code', v_res, 'distance_m', round(coalesce(v_d, 0)));
 end;
 $$;
 
-revoke all on function public.stamp_checkin(text, text, double precision, double precision, double precision) from public;
-grant execute on function public.stamp_checkin(text, text, double precision, double precision, double precision) to authenticated;
+revoke all on function public.stamp_checkin(text, text, text, double precision, double precision, double precision) from public;
+grant execute on function public.stamp_checkin(text, text, text, double precision, double precision, double precision) to authenticated;

@@ -640,6 +640,7 @@ const SERVER = { on:false, client:null, user:null,
     await this.loadStamps();
     await this.loadProfile().catch(e=>console.warn("profile",e));
     await this.loadEntries();
+    await this.loadAdmin();
     this.on=true;
   },
   async loadStamps(){
@@ -682,6 +683,14 @@ const SERVER = { on:false, client:null, user:null,
   providerId(p){ const c=window.SAUNA_RALLY_CONFIG||{}; return p==="line"?(c.lineProvider||"custom:line"):p; },
   redirectTo(){ return location.origin+location.pathname+"#"+(S.view==="camp"&&S.campId?"camp/"+S.campId:S.view); },
   isMember(){ return !!(this.user&&!this.user.is_anonymous); },
+  /* 運営メンバーか（DBの is_admin()：admin_members のGoogleメール or admins のuser_id）。マイページに設定ページへのボタンを出すだけで、権限そのものは設定ページ側のRPC/RLSが守る */
+  isAdmin:false,
+  async loadAdmin(){
+    this.isAdmin=false; if(!this.isMember()) return;
+    const {data,error}=await this.client.rpc("is_admin");
+    if(error){ console.warn("is_admin",error); return; }
+    this.isAdmin=data===true;
+  },
   async login(provider){
     if(!this.on){ toast("ログインは、サーバーの設定が済むと使えます"); return; }
     const opt={redirectTo:this.redirectTo()};
@@ -729,7 +738,7 @@ const SERVER = { on:false, client:null, user:null,
   async logout(){
     await this.client.auth.signOut();
     const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error;
-    this.user=r.data.session.user; S.profile={}; S.entries=[]; await this.loadStamps();
+    this.user=r.data.session.user; S.profile={}; S.entries=[]; this.isAdmin=false; await this.loadStamps();
   },
 };
 let NOTICE="";
@@ -767,6 +776,7 @@ function profileCardHTML(){
   return `<div class="card"><div class="prof"><div class="avatar" aria-hidden="true">${pic?`<img src="${esc(pic)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode(this.dataset.i))" data-i="${esc([...name][0]||"ゲ")}">`:esc([...name][0]||"ゲ")}</div>
     <div style="min-width:0;flex:1"><div class="prof-name">${esc(name)}</div><div class="small muted">${status}</div></div>
     <button class="btn btn-line" id="profEdit" style="min-height:36px;padding:6px 12px;font-size:13px">プロフィール編集</button></div>
+    ${SERVER.isAdmin?`<a class="btn btn-line btn-block" href="admin.html" style="margin-top:10px">⚙ スタンプラリー設定ページ（運営）</a>`:""}
     ${member||!SERVER.on?"":`<p class="small muted" style="margin:10px 0 0">機種変更してもスタンプを残すには <button class="linkbtn" id="loginOpen">ログイン</button></p>`}</div>`;
 }
 function openLogin(){

@@ -1,6 +1,7 @@
 import sys, numpy as np
 from PIL import Image
-T=Image.open(''+__import__('os').path.join(__import__('os').path.dirname(__file__),'stamp_bubble_template.png')+'')  # 970x542
+import os
+T=Image.open(os.path.join(os.path.dirname(__file__),'stamp_bubble_template.png'))  # 970x542 の空の吹き出し
 def prep(p, force=None):
     im=Image.open(p).convert('RGBA'); a=np.asarray(im).astype(float)
     rgb=a[...,:3]; al=a[...,3]; had_alpha=(al<128).mean()>0.1

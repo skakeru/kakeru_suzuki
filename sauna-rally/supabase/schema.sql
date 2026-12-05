@@ -12,7 +12,7 @@ create table if not exists public.facilities (
   region    text not null,
   lat       double precision not null,
   lng       double precision not null,
-  radius_m  integer not null default 150,
+  radius_m  integer not null default 300,
   active    boolean not null default true,  -- false：位置を確認中（スタンプを押せない）
   source    text[] not null default '{}',   -- 'bs'（ブレインスリープ設置）/ 'saucolle'（サウコレ！で紹介）
   geo       text,                           -- 座標の出どころ：bs（公式マップ）/ addr（住所の番地まで一致）/ area（町・字まで）/ checked（航空写真で確認済み）
@@ -21,6 +21,8 @@ create table if not exists public.facilities (
 alter table public.facilities add column if not exists source text[] not null default '{}';
 alter table public.facilities add column if not exists geo text;
 alter table public.facilities add column if not exists addr text;
+alter table public.facilities add column if not exists pref text;  -- 都道府県（スタンプ帳を都道府県ごとに見る）
+alter table public.facilities add column if not exists ig_url text; -- サウコレ！の紹介投稿
 
 create table if not exists public.stamps (
   id          bigint generated always as identity primary key,

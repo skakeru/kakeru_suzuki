@@ -39,7 +39,7 @@ function qrSVG(text){ const q=qrcode(0,"M"); q.addData(text); q.make(); return q
 async function draw(){
   const base=document.getElementById("base").value.trim();
   const c=CAMPS.find(x=>x.id===document.getElementById("camp").value); if(!c) return;
-  const facs=(c.facilities==="all"?FAC:FAC.filter(f=>c.facilities.includes(f.id))).filter(f=>!f.pending);
+  const facs=(c.facilities==="all"?FAC:FAC.filter(f=>c.facilities.includes(f.id))).filter(f=>!f.pending&&!f.hidden);
   const K=await keysFor(c.id);
   const pops=facs.map(f=>{
     const url=base+"?c="+encodeURIComponent(c.id)+"&s="+encodeURIComponent(f.id)+"."+encodeURIComponent(K[f.id]||"");
@@ -58,13 +58,15 @@ async function loadServer(){
   const {data:{session}}=await sb.auth.getSession(); if(!session||session.user.is_anonymous) return null;
   const {data:isAdmin}=await sb.rpc("is_admin"); if(!isAdmin) return null;
   const {data:camps}=await sb.rpc("campaign_list",{p_all:true});
-  return {sb,camps:camps||[]};
+  const {data:facs}=await sb.rpc("facility_list",{p_all:true});
+  return {sb,camps:camps||[],facs:facs||[]};
 }
 let SRV=null;
 async function keysFor(cid){ if(!SRV) return KEYS; const {data}=await SRV.sb.rpc("admin_qr_keys",{p_campaign:cid}); return data||{}; }
 (async()=>{
   FAC=await fetch("facilities.json").then(r=>r.json());
   try{ SRV=await loadServer(); }catch(e){ console.warn(e); }
+  if(SRV&&SRV.facs.length) FAC=SRV.facs;   // 設定ページで足した施設も
   if(SRV&&SRV.camps.length) CAMPS=SRV.camps;
   else{ CAMPS=await fetch("campaigns.json").then(r=>r.json()); KEYS=await fetch("qr-keys.json").then(r=>r.ok?r.json():{}).catch(()=>({})); }
   document.getElementById("src").textContent=SRV?"サーバーのキャンペーン設定と鍵を使っています。":"お試し版のデータ（campaigns.json・qr-keys.json）を使っています。最新の設定で印刷するときは、スタンプラリー設定ページでログインしてから開いてください。";

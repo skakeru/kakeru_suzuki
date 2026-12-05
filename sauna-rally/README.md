@@ -58,7 +58,7 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 - `campaigns.json` … キャンペーン（名称・期間・押し方・対象施設 "all" か施設IDの配列・特典の段階）。雲上整眠はブレインスリープ設置の99施設（f001〜f099）だけが対象
 - `qr-keys.json` … 施設ごとのQRの鍵（ブラウザ内モード用。本番はSupabaseの `facility_keys` だけに置き、公開しない）
 - `qr.html` … QR POPの印刷用ページ（A4に6枚）
-- `admin.html` … スタンプラリー設定ページ（キャンペーンの編集・景品の応募・運営メンバー）
+- `admin.html` … スタンプラリー設定ページ（キャンペーン・施設の編集・景品の応募・運営メンバー）。施設タブは `admin-facilities.js`
 - `supabase/schema.sql` … サーバー側の押印判定（テーブル・RLS・`stamp_checkin` 関数）
 - `supabase/seed.sql` … 施設データの投入
 - `config.example.js` … Supabaseを使うときの設定例
@@ -131,13 +131,16 @@ LINEのIDトークンの検証でうまくいかないときは、6を Auto-disc
 
 ## スタンプラリー設定ページ（admin.html）
 
-https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（またはLINE）でログインして使う。タブは3つ。
+https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（またはLINE）でログインして使う。タブは4つ。
 
 - **キャンペーン**：一覧と編集。名称・説明・主催・期間（日本時間）・公開／下書き・表示順・押し方（QR＋位置情報／QRだけ、範囲m）・カード枠数・対象施設（全施設／施設を選ぶ、BS設置施設を一括選択）・特典（必要な数・名前・受付で手渡し／全員に発送／抽選・当選数）・応募の受付と締め切り・バナー（画像をアップロードすると1200px幅のJPEGにして Supabase Storage `campaign-images` に置く）。保存するとアプリにすぐ出る。スタンプや応募があるキャンペーンは消せない（下書きにする）
+- **施設**：一覧（検索・都道府県・非公開／位置確認中／スタンプなしで絞り込み）と追加・編集。施設名・表示名・都道府県・市区町村・住所・位置（住所から国土地理院APIで出し、地図のピンをドラッグ／クリック、またはGoogleマップの「緯度, 経度」を貼って合わせる）・押せる範囲・紹介投稿URL・BS設置・スタンプ画像・公開／非公開・位置確認中。新しい施設のIDは f436 から順に自動で振る。300m以内か同じ名前の施設があると注意を出す。スタンプ画像は、ロゴを選ぶと空の吹き出し（`img/stamp-blank.png`）に入れて320×182のWebPにし、Supabase Storage `facility-stamps` に置く（できあがった画像をそのまま使うこともできる）。スタンプ・キャンペーン・押印の記録がある施設は消せない（非公開にする）
 - **景品の応募**：一覧・抽選・発送済み・CSV
 - **運営メンバー**：Googleのメールで追加・削除（管理者のみ）
 
 キャンペーンの正本は Supabase（`campaigns`・`campaign_facilities`・`campaign_tiers`、画面用の項目は `campaigns.config`）。アプリと `qr.html` は `campaign_list()` で読む。`campaigns.json` はサーバーにつながらないとき（お試し版）の予備で、設定ページの変更は反映されない。QRの鍵は保存時に、鍵のない対象施設へ自動で作る。`qr.html` は設定ページと同じブラウザで運営としてログインしていれば、サーバーの設定と鍵で印刷する。本番DBへの反映は `supabase/migrations/2026-12-05-campaign-settings.sql`。
+
+施設の正本も Supabase（`facilities`。`stamp`・`published` 列を追加）。アプリ・`qr.html`・設定ページは `facility_list()` で読む（`facilities.json` と同じ形。非公開の施設は運営にだけ返す）。`facilities.json` はサーバーにつながらないときの予備で、設定ページで足した施設は入らない。本番DBへの反映は `supabase/migrations/2026-12-05-facility-settings.sql`（435施設のスタンプ画像のパスもDBに入れる）。
 
 ## 次の候補・未確定
 
@@ -146,7 +149,7 @@ https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（または
 - キャンペーンの名称（仮称）
 - Supabaseに以前の schema.sql を入れていたら、stamps テーブルを作り直す（列と一意制約が変わった）
 - 本番公開前に `qr-keys.json` を公開ページから外し、鍵はSupabaseだけに置く
-- 施設ごとのスタンプデザイン差し替え、管理画面（施設追加・半径調整・試行ログの確認）
+- 利用者からの施設追加の申請、試行ログの確認画面
 
 ## 施設の追加（サウコレ！紹介施設）
 
@@ -154,7 +157,7 @@ https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（または
 
 1. Instagram API連携シート「投稿一覧_API」のキャプションから施設名・住所を取り出す（作業用シート「スタンプラリー施設候補」）
 2. 住所を国土地理院の住所検索API（`https://msearch.gsi.go.jp/address-search/AddressSearch?q=`）で緯度経度にする。番地まで一致すれば `geo:"addr"`、町・字までなら `geo:"area"`＋`pending:true`
-3. 既存施設と名前で重複を確かめ、`facilities.json` に追記して `supabase/seed.sql` を作り直す
+3. 2026-12-05 以降は、設定ページの「施設」タブで追加する（DBが正本。重複の注意も出る）。`facilities.json` には足さなくてよい
 4. `pending` の施設は地理院地図の航空写真で建物の位置にピンを直し、公開する
 
 サウナイキタイのデータは利用規約（第10条(9)）でアプリへの利用が禁止されているため使わない。

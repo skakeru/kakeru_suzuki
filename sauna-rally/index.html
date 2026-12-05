@@ -847,15 +847,6 @@ function renderRules(){
       <li><span class="k">2</span><span>施設から<b>半径${RULES.radius}m以内</b>にいると「スタンプを押す」が使えます。施設ごとに1つ、スタンプ帳に集まります。</span></li>
       <li><span class="k">3</span><span><b>キャンペーン</b>の対象施設では、施設のQRコードを読み取って押すと、キャンペーンのスタンプになり、特典の対象になります。</span></li>
     </ul></div>
-  <div class="card"><h2>押せる条件</h2>
-    <dl class="kvl">
-      <dt>判定半径</dt><dd>施設から${RULES.radius}m以内（位置の誤差は最大${RULES.accuracyGrace}mまで考慮）</dd>
-      <dt>位置の精度</dt><dd>誤差±${RULES.maxAccuracy}m以内で取得した位置のみ</dd>
-      <dt>同じ施設</dt><dd>1つまで（キャンペーンのスタンプは、キャンペーンごとに1つ）</dd>
-      <dt>キャンペーン</dt><dd>施設のQRコードを読み取って押す（位置情報は使いません）</dd>
-      <dt>1日の上限</dt><dd>${RULES.dailyLimit}個まで</dd>
-      <dt>移動速度</dt><dd>前回の押印地点から時速${RULES.maxSpeedKmh}kmを超える移動は無効</dd>
-    </dl></div>
   <div class="card"><h2>アカウント</h2>${accountHTML()}</div>
   <div class="card"><h2>デモと記録</h2>
     <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>

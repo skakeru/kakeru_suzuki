@@ -2,7 +2,7 @@
 -- 端末から送られた位置をサーバーで判定し、合格したときだけスタンプを記録する。
 -- ルールは index.html の RULES・judge() と campaigns.json と同じ。値を変えるときは両方そろえる。
 -- ふだんのスタンプ（campaign_id が null）は位置情報だけで、1施設1つ。
--- キャンペーンのスタンプは、施設のQR＋位置情報で、キャンペーンごとに1施設1つ。
+-- キャンペーンのスタンプは、施設のQRで押す（require_gps=true なら位置情報も）。キャンペーンごとに1施設1つ。
 -- QRの鍵は facility_keys にだけ置き、端末からは読めない。
 
 create table if not exists public.facilities (
@@ -43,8 +43,10 @@ create table if not exists public.campaigns (
   starts_at      timestamptz not null,
   ends_at        timestamptz not null,
   require_qr     boolean not null default true,
+  require_gps    boolean not null default true,   -- false：QRだけで押せる（位置情報を見ない）
   facilities_all boolean not null default false
 );
+alter table public.campaigns add column if not exists require_gps boolean not null default true;
 create table if not exists public.campaign_facilities (
   campaign_id text references public.campaigns(id),
   facility_id text references public.facilities(id),
@@ -89,7 +91,7 @@ create policy "own stamps readable" on public.stamps for select using (auth.uid(
 -- stamps / checkin_attempts への insert は stamp_checkin() 経由のみ（ポリシーを作らない）
 
 create or replace function public.distance_m(lat1 double precision, lng1 double precision, lat2 double precision, lng2 double precision)
-returns double precision language sql immutable as $$
+returns double precision language sql immutable strict as $$  -- strict：どれかが null なら null（least() が null を無視するため）
   select 2 * 6371008.8 * asin(least(1, sqrt(
     power(sin(radians(lat2 - lat1) / 2), 2) +
     cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lng2 - lng1) / 2), 2)
@@ -141,6 +143,13 @@ begin
   elsif p_campaign is not null and (select require_qr from campaigns where id = p_campaign)
         and not exists (select 1 from facility_keys where facility_id = p_facility and qr_key = p_key) then
     v_res := 'bad_qr';
+  elsif p_campaign is not null and not (select require_gps from campaigns where id = p_campaign) then
+    -- QRだけのキャンペーン：位置は見ず、1日の上限だけ確かめる
+    if (select count(*) from stamps where user_id = v_uid and stamp_date = v_today) >= c_daily_limit then
+      v_res := 'daily_limit';
+    else
+      v_res := 'ok';
+    end if;
   elsif p_accuracy is null or p_accuracy > c_max_accuracy then
     v_res := 'low_accuracy';
   else
@@ -150,7 +159,7 @@ begin
     elsif (select count(*) from stamps where user_id = v_uid and stamp_date = v_today) >= c_daily_limit then
       v_res := 'daily_limit';
     else
-      select * into v_last from stamps where user_id = v_uid order by stamped_at desc limit 1;
+      select * into v_last from stamps where user_id = v_uid and lat is not null order by stamped_at desc limit 1;  -- QRだけのスタンプは位置がないので除く
       if found then
         v_km := distance_m(v_last.lat, v_last.lng, p_lat, p_lng) / 1000;
         v_h  := greatest(extract(epoch from (now() - v_last.stamped_at)) / 3600, 1.0 / 60);

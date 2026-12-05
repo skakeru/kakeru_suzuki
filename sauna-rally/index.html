@@ -250,7 +250,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 /* ============ 設定 ============
    サウコレ！のスタンプラリー（プラットフォーム）。
    ・ふだんは施設の近くにいれば、位置情報だけでスタンプを押せる（1施設1つ・コレクション）
-   ・景品があるキャンペーン（campaigns.json）は、対象施設のQR＋位置情報の二重で押す */
+   ・景品があるキャンペーン（campaigns.json）は、対象施設のQRで押す（checkin："qr"＝QRだけ、"qr+gps"＝QR＋位置情報） */
 const RULES = {
   radius: 150,          // 判定半径（m）。施設ごとに facilities.json の radius で上書き可
   maxAccuracy: 150,     // これより精度が悪い（±m が大きい）位置では押せない
@@ -327,7 +327,7 @@ function campsFor(fid,now){ return S.campaigns.filter(c=>inCamp(c,fid) && phase(
 function qrValid(cid,fid,now){ return !!(S.qr && S.qr.cid===cid && S.qr.fid===fid && now-S.qr.t < RULES.qrMaxAgeMs); }
 
 /* ============ 押印判定 ============
-   cid=null：ふだんのスタンプ（位置情報だけ）。cid=キャンペーン：QR＋位置。
+   cid=null：ふだんのスタンプ（位置情報だけ）。cid=キャンペーン：QR（checkin が qr+gps なら位置も）。
    サーバー側（supabase/schema.sql の stamp_checkin）と同じルール。位置が要らない条件を先に見る */
 function prejudge(f, cid, now){
   if(f.pending) return {ok:false, code:"pin_pending", msg:"この施設は地図上の位置を確認しているところです。確認が済むとスタンプを押せるようになります。"};
@@ -602,7 +602,7 @@ function renderBook(){
 function renderCamp(){
   const c=S.campId&&campById(S.campId);
   if(!c){
-    $("#view-camp").innerHTML=`<div class="card"><h2>キャンペーン</h2><p class="small muted" style="margin:0">対象の施設でスタンプを集めると、特典がもらえるキャンペーンです。キャンペーンのスタンプは、施設のQRコードと位置情報の両方で確かめて押します。</p></div>
+    $("#view-camp").innerHTML=`<div class="card"><h2>キャンペーン</h2><p class="small muted" style="margin:0">対象の施設でスタンプを集めると、特典がもらえるキャンペーンです。キャンペーンのスタンプは、施設に置いてあるQRコードを読み取って押します。</p></div>
       ${S.campaigns.length?S.campaigns.map(campItemHTML).join(""):`<div class="card empty">いま開催中のキャンペーンはありません。</div>`}`;
     return;
   }
@@ -636,7 +636,7 @@ function renderCamp(){
   </div>
   <div class="card"><h2>${icoQR}スタンプの押し方</h2>
     <ul class="rule-list">
-      <li><span class="k">1</span><span>対象施設の受付などにある<b>QRコードを、スマホのカメラで読み取ります</b>。会員登録は要りません。</span></li>
+      <li><span class="k">1</span><span>対象施設の受付などにある<b>QRコードを、スマホのカメラで読み取ります</b>。${c.checkin.includes("gps")?"":"読み取るとスタンプが押されます。位置情報は使いません。"}会員登録は要りません。</span></li>
       ${c.checkin.includes("gps")?`<li><span class="k">2</span><span>「キャンペーンのスタンプを押す」を押すと、<b>施設の近く（半径${RULES.radius}m以内）にいるか</b>を確かめて押されます。</span></li>`:""}
       <li><span class="k">${c.checkin.includes("gps")?3:2}</span><span>1施設につき1つ。押したスタンプはサウナコレクションのスタンプ帳にも入ります。</span></li>
     </ul></div>
@@ -694,7 +694,7 @@ function renderRules(){
       <dt>判定半径</dt><dd>施設から${RULES.radius}m以内（位置の誤差は最大${RULES.accuracyGrace}mまで考慮）</dd>
       <dt>位置の精度</dt><dd>誤差±${RULES.maxAccuracy}m以内で取得した位置のみ</dd>
       <dt>同じ施設</dt><dd>1つまで（キャンペーンのスタンプは、キャンペーンごとに1つ）</dd>
-      <dt>キャンペーン</dt><dd>施設のQRを読み取ってから${Math.round(RULES.qrMaxAgeMs/60000)}分以内、位置情報もあわせて確認</dd>
+      <dt>キャンペーン</dt><dd>施設のQRコードを読み取って押す（位置情報は使いません）</dd>
       <dt>1日の上限</dt><dd>${RULES.dailyLimit}個まで</dd>
       <dt>移動速度</dt><dd>前回の押印地点から時速${RULES.maxSpeedKmh}kmを超える移動は無効</dd>
     </dl></div>
@@ -705,7 +705,7 @@ function renderRules(){
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" id="resetDo" style="background:var(--ng)">消す</button><button class="btn btn-line" id="resetCancel">やめる</button></div></div></div>`;
 }
 
-/* 施設の画面：ふだんのスタンプ（位置情報）と、対象キャンペーンのスタンプ（QR＋位置） */
+/* 施設の画面：ふだんのスタンプ（位置情報）と、対象キャンペーンのスタンプ（QR） */
 function openFacility(fid, opt={}){
   const f=S.F[fid]; if(!f) return;
   const now=Date.now(), fs=firstStamp(f.id), d=S.pos?distM(S.pos,f):null;
@@ -804,7 +804,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   if(!("geolocation" in navigator)) S.demo=true;
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
   const q=readQRParam();
-  if(q){ go("home"); const r=acceptQR(q); if(r){ render(); if(!S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)) openFacility(r.f.id); else toast("このキャンペーンで、この施設のスタンプはもう押しています"); } }
+  if(q){ go("home"); const r=acceptQR(q); if(r){ render(); if(!S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)){ if(!needsGPS(r.c.id)&&prejudge(r.f,r.c.id,Date.now()).ok) tryStamp(r.f.id,r.c.id); else openFacility(r.f.id); } else toast("このキャンペーンで、この施設のスタンプはもう押しています"); } }
   else route();
 })();
 </script>

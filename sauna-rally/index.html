@@ -157,6 +157,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .kv{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 16px 4px;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .kv::-webkit-scrollbar{display:none}
 .kv-card{flex:0 0 88%;scroll-snap-align:center;appearance:none;border:0;padding:0;cursor:pointer;border-radius:16px;overflow:hidden;position:relative;aspect-ratio:2/1;color:#fff;text-align:left;box-shadow:0 4px 14px rgba(13,43,107,.18)}
+.kv-card.img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .kv-card .deco{position:absolute;inset:0;pointer-events:none}
 .kv-card .in{position:absolute;inset:0;display:flex;flex-direction:column;padding:14px 16px 0}
 .kv-card .kk{font-size:11px;font-weight:700;letter-spacing:.06em;opacity:.92}
@@ -574,6 +575,7 @@ function kvCardHTML(c,tag){
   const b=c.banner||{}, ph=phase(c,Date.now());
   const st=ph==="open"?`<span class="st">開催中</span>`:ph==="before"?`<span class="st">${fmtMD(c.start)}スタート</span>`:`<span class="st off">終了</span>`;
   const deco=`<svg class="deco" viewBox="0 0 200 100" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="${b.accent||"#fff"}" stroke-width="2.2" stroke-linecap="round" opacity=".55"><path d="M150 70c-6-8 6-12 0-20s6-12 0-20"/><path d="M165 74c-6-8 6-12 0-20s6-12 0-20"/><path d="M180 70c-6-8 6-12 0-20s6-12 0-20"/></g><circle cx="186" cy="12" r="30" fill="${b.accent||"#fff"}" opacity=".12"/><circle cx="8" cy="96" r="26" fill="#fff" opacity=".08"/></svg>`;
+  if(b.image) return `<${tag} class="kv-card img ${ph==="after"?"ended":""}" ${tag==="button"?`data-camp="${c.id}"`:""} style="background:${b.bg||"var(--navy)"}" aria-label="${esc(c.name)}（${fmtYMD(c.start)}〜${fmtYMD(c.end)}）"><img src="${esc(b.image)}" alt="" loading="lazy">${st}</${tag}>`;
   return `<${tag} class="kv-card ${ph==="after"?"ended":""}" ${tag==="button"?`data-camp="${c.id}"`:""} style="background:${b.bg||"var(--navy)"};color:${b.ink||"#fff"}" aria-label="${esc(c.name)}">${deco}${st}
     <span class="in"><span class="kk">${esc(b.kicker||c.organizer||"サウコレ！")}</span><span class="tt">${esc(c.name)}</span>
     <span class="dt"><span class="num">${fmtYMD(c.start)} → ${fmtYMD(c.end)}</span><span>対象${campFacilities(c).length}施設</span></span></span></${tag}>`;

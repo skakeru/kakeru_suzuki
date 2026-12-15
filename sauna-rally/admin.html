@@ -50,7 +50,13 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;user-select:all;word
 .form input,.form select,.form textarea{width:100%}
 textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-height:70px}
 .sec{grid-column:1/-1;font-weight:700;color:var(--navy);border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
-.tierrow{display:grid;grid-template-columns:90px 1fr 170px 110px 40px;gap:8px;align-items:center;margin-bottom:6px}
+.tierrow{display:grid;grid-template-columns:64px 90px 1fr 170px 110px 40px;gap:8px;align-items:center;margin-bottom:6px}
+.tierimg{width:64px;height:64px;border-radius:10px;border:1px dashed var(--line);background:#F7F9FC center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);cursor:pointer;text-align:center;line-height:1.3;position:relative;overflow:hidden}
+.tierimg input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.qrow{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:1fr 160px 90px 40px;gap:8px;align-items:start}
+.qrow textarea{min-height:60px}
+.qrow .opts{grid-column:1/-1}
+.csvres{font-size:12px;margin-top:6px;padding:8px 10px;border-radius:8px;background:#E4F5FD;white-space:pre-wrap}
 .facbox{border:1px solid var(--line);border-radius:10px;max-height:340px;overflow:auto;padding:6px 10px}
 .facbox label{display:flex;gap:8px;align-items:center;justify-content:flex-start;font-size:13px;color:var(--ink);padding:3px 0;margin:0}
 .form .facbox input{width:auto;flex:none}
@@ -58,7 +64,7 @@ textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radiu
 .kvprev{width:320px;max-width:100%;aspect-ratio:2/1;border-radius:12px;background:var(--navy) center/cover;display:flex;align-items:flex-end;padding:10px;color:#fff;font-weight:700}
 .chk{display:flex!important;gap:8px;align-items:center;font-size:14px!important;color:var(--ink)!important}
 .chk input{width:auto}
-@media (max-width:700px){.form{grid-template-columns:1fr}.tierrow{grid-template-columns:70px 1fr;}}
+@media (max-width:700px){.form{grid-template-columns:1fr}.tierrow{grid-template-columns:64px 1fr;}.qrow{grid-template-columns:1fr}}
 </style>
 <script src="config.js" onerror="void 0"></script>
 <script src="admin-facilities.js"></script>
@@ -106,7 +112,7 @@ function route(){
   const [t,id]=location.hash.slice(1).split("/");
   A.tab=["dash","camp","fac","entries","members"].includes(t)?t:"dash";
   document.querySelectorAll("#tabs a[data-tab]").forEach(a=>a.classList.toggle("on",a.dataset.tab===A.tab));
-  if(A.tab==="camp"){ A.edit=id?(id==="new"?newCamp():structuredClone(A.allCamps.find(c=>c.id===id)||newCamp())):null; return drawCamps(); }
+  if(A.tab==="camp"){ A.facCSVmsg=""; A.edit=id?(id==="new"?newCamp():structuredClone(A.allCamps.find(c=>c.id===id)||newCamp())):null; return drawCamps(); }
   if(A.tab==="fac") return FAC.route(id);
   if(A.tab==="members") return drawMembers();
   if(A.tab==="dash") return drawDash();   // admin-dashboard.js
@@ -116,7 +122,7 @@ window.addEventListener("hashchange",route);
 async function loadCamps(){
   const {data,error}=await A.client.rpc("campaign_list",{p_all:true});
   if(error) alertBox("キャンペーンを読み込めませんでした："+error.message);
-  A.allCamps=data||[];
+  A.allCamps=(data||[]).map(c=>{ const im=c.tierImages||{}; (c.tiers||[]).forEach(t=>{ t.image=im[t.n]||""; }); c.survey=c.survey||[]; return c; });
   A.campaigns=A.allCamps.filter(c=>c.apply!==false&&(c.tiers||[]).some(t=>t.kind!=="handout"));
   if(!A.campaigns.find(c=>c.id===A.cid)) A.cid=new URLSearchParams(location.search).get("c")||(A.campaigns[0]&&A.campaigns[0].id)||"";
 }
@@ -126,7 +132,8 @@ function drawMembers(){ $("#main").innerHTML=membersHTML(); }
 const JST=iso=>{ if(!iso) return ""; const d=new Date(Date.parse(iso)+9*3600e3); return d.toISOString().slice(0,19); };   // 入力欄（日本時間）
 const ISO=v=>v?(v.length===16?v+":00":v)+"+09:00":null;
 const ymd=iso=>iso?new Date(Date.parse(iso)+9*3600e3).toISOString().slice(0,10).replace(/-/g,"/"):"";
-function newCamp(){ return {id:"",name:"",nameNote:"",organizer:"",summary:"",stampLabel:"",start:"",end:"",checkin:"qr+gps",radius:1000,cardSlots:10,facilities:[],tiers:[{n:3,label:"",kind:"handout"}],tiersNote:"",apply:true,applyUntil:"",banner:{bg:"linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",ink:"#FFFFFF",accent:"#F4D27A",kicker:"",image:""},published:false,sort:(A.allCamps||[]).length,_new:true}; }
+const HOWTO_DEFAULT="対象施設の受付にある施設別QRを読み取ると、スタンプが貯まります（1施設につき1個）。";
+function newCamp(){ return {id:"",name:"",nameNote:"",organizer:"",summary:"",stampLabel:"",start:"",end:"",checkin:"qr+gps",radius:1000,cardSlots:10,facilities:[],tiers:[{n:1,label:"",kind:"handout",image:""}],tiersNote:"",survey:[],howto:"",apply:true,applyUntil:"",banner:{bg:"linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",ink:"#FFFFFF",accent:"#F4D27A",kicker:"",image:""},published:false,sort:(A.allCamps||[]).length,_new:true}; }
 function phaseLabel(c){ const n=Date.now(); return n<Date.parse(c.start)?"開始前":n>Date.parse(c.end)?"終了":"開催中"; }
 function imgURL(u){ return !u?"":/^https?:/.test(u)?u:u; }
 function drawCamps(){
@@ -162,7 +169,7 @@ function drawEditor(){
     <div><label>表示の順番（小さいほど先）</label><input type="number" data-k="sort" value="${v(c.sort)}"></div>
 
     <div class="sec">スタンプの押し方</div>
-    <div><label>押し方</label><select data-k="checkin"><option value="qr+gps" ${c.checkin!=="qr"?"selected":""}>QRコード＋位置情報（おすすめ）</option><option value="qr" ${c.checkin==="qr"?"selected":""}>QRコードだけ</option></select></div>
+    <div><label>押し方</label><select data-k="checkin"><option value="qr+gps" ${c.checkin!=="qr"?"selected":""}>QRコード＋位置情報（おすすめ）</option><option value="qr" ${c.checkin==="qr"?"selected":""}>QRコードだけ（位置情報を使わない。テスト時など）</option></select></div>
     <div><label>位置情報の範囲（m。QRを遠くから使わせないため）</label><input type="number" data-k="radius" min="100" step="100" value="${v(c.radius)}" ${c.checkin==="qr"?"disabled":""}></div>
     <div><label>スタンプカードの枠の数</label><input type="number" data-k="cardSlots" min="1" value="${v(c.cardSlots)}"></div>
     <div><label>スタンプに入れる英字（任意）</label><input data-k="stampLabel" value="${v(c.stampLabel)}" placeholder="例：UNJO SEIMIN"></div>
@@ -171,18 +178,34 @@ function drawEditor(){
     <div class="full"><label class="chk"><input type="checkbox" id="facAll" ${all?"checked":""}> 全部の施設を対象にする</label>
       <div class="row" style="margin:8px 0"><input id="facQ" placeholder="施設名・都道府県で探す" value="${v(A.facQ)}" style="width:260px" ${all?"disabled":""}>
         <button class="btn line" id="facBS" ${all?"disabled":""}>ブレインスリープ設置施設をすべて選ぶ</button><button class="btn line" id="facNone" ${all?"disabled":""}>選択をすべて外す</button></div>
+      <div class="row" style="margin:0 0 8px"><label class="btn line" style="margin:0;color:var(--navy);font-size:14px;${all?"opacity:.5;pointer-events:none":""}">CSVで選ぶ<input type="file" id="facCSV" accept=".csv,.txt,text/csv" hidden></label>
+        <label class="chk" style="font-size:12px!important"><input type="checkbox" id="facCSVreplace"> いまの選択を外してから選ぶ</label>
+        <button class="btn line" id="facCSVout">選んだ施設をCSVで書き出す</button><a href="#" id="facCSVtpl" class="small">CSVのひな形（全施設の一覧）</a></div>
+      ${A.facCSVmsg?`<div class="csvres">${esc(A.facCSVmsg)}</div>`:""}
       <div class="facbox" id="facbox">${facListHTML(c)}</div>
-      <p class="small muted" style="margin:6px 0 0">「位置確認中」の施設は、位置を確かめるまでスタンプを押せません。</p></div>
+      <p class="small muted" style="margin:6px 0 0">「位置確認中」の施設は、位置を確かめるまでスタンプを押せません。CSVは、施設ID（例：f001）か施設名の列があれば読み込めます（どの列でもよく、1行目の見出しは無視します）。</p></div>
 
     <div class="sec">特典</div>
-    <div class="full"><div class="tierrow small muted"><span>必要な数</span><span>特典の名前</span><span>渡し方</span><span>当選数（抽選）</span><span></span></div>
-      ${(c.tiers||[]).map((t,i)=>`<div class="tierrow"><input type="number" min="1" data-t="${i}" data-tk="n" value="${v(t.n)}"><input data-t="${i}" data-tk="label" value="${v(t.label)}" placeholder="例：オリジナルステッカー">
+    <div class="full"><div class="tierrow small muted"><span>写真</span><span>必要な数</span><span>特典の名前</span><span>渡し方</span><span>当選数（抽選）</span><span></span></div>
+      ${(c.tiers||[]).map((t,i)=>`<div class="tierrow"><label class="tierimg" title="特典の写真（正方形がおすすめ）" style="${t.image?`background-image:url('${esc(t.image)}')`:""}">${t.image?"":"写真を<br>選ぶ"}<input type="file" accept="image/*" data-timg="${i}"></label><input type="number" min="1" data-t="${i}" data-tk="n" value="${v(t.n)}"><input data-t="${i}" data-tk="label" value="${v(t.label)}" placeholder="例：オリジナルステッカー">
         <select data-t="${i}" data-tk="kind"><option value="handout" ${t.kind==="handout"?"selected":""}>受付で手渡し</option><option value="gift" ${t.kind==="gift"?"selected":""}>応募した全員に発送</option><option value="lottery" ${t.kind==="lottery"?"selected":""}>応募から抽選</option></select>
         <input type="number" min="0" data-t="${i}" data-tk="winners" value="${v(t.winners)}" ${t.kind!=="lottery"?"disabled":""}><button class="btn line" data-tdel="${i}" title="この特典を消す">×</button></div>`).join("")}
-      <button class="btn line" id="tAdd">＋ 特典を足す</button></div>
+      <div class="row"><button class="btn line" id="tAdd">＋ 特典を足す</button>${(c.tiers||[]).some(t=>t.image)?`<button class="btn line" id="tImgClear">写真をすべて外す</button>`:""}</div>
+      <p class="small muted" style="margin:6px 0 0">写真はキャンペーン画面に特典の一覧として出ます（何がもらえるか一目で分かるように）。正方形・800px程度がおすすめ。</p></div>
     <div class="full"><label>特典の注意書き（任意）</label><textarea data-k="tiersNote">${v(c.tiersNote)}</textarea></div>
     <div><label class="chk"><input type="checkbox" data-k="apply" ${c.apply!==false?"checked":""}> このアプリで景品の応募を受け付ける</label></div>
     <div><label>応募の締め切り（空欄なら終了日時）</label><input type="datetime-local" step="1" data-k="applyUntil" value="${JST(c.applyUntil)}"></div>
+
+    <div class="full"><label>参加方法の案内（キャンペーン画面の上部に出ます。空欄なら標準の文）</label><textarea data-k="howto" placeholder="${esc(HOWTO_DEFAULT)}">${v(c.howto)}</textarea></div>
+
+    <div class="sec">応募時のアンケート（任意）</div>
+    <div class="full"><p class="small muted" style="margin:0 0 8px">景品に応募するときに答えてもらう設問です（同じキャンペーンでは最初の応募のときだけ聞きます）。回答は「景品の応募」タブの集計とCSVで見られます。</p>
+      ${(c.survey||[]).map((q,i)=>`<div class="qrow"><div><label>設問 ${i+1}</label><input data-q="${i}" data-qk="q" value="${v(q.q)}" placeholder="例：このキャンペーンを何で知りましたか？"></div>
+        <div><label>答え方</label><select data-q="${i}" data-qk="type"><option value="one" ${q.type==="one"?"selected":""}>1つ選ぶ</option><option value="multi" ${q.type==="multi"?"selected":""}>いくつでも選ぶ</option><option value="text" ${q.type==="text"?"selected":""}>自由に書く</option></select></div>
+        <div><label class="chk" style="margin-top:22px"><input type="checkbox" data-q="${i}" data-qk="required" ${q.required?"checked":""}> 必須</label></div>
+        <button class="btn line" data-qdel="${i}" title="この設問を消す" style="margin-top:20px">×</button>
+        ${q.type==="text"?"":`<div class="opts"><label>選択肢（1行に1つ）</label><textarea data-q="${i}" data-qk="options" placeholder="Instagram\n施設のポスター\n友人・知人\nその他">${v((q.options||[]).join("\n"))}</textarea></div>`}</div>`).join("")}
+      <div class="row"><button class="btn line" id="qAdd">＋ 設問を足す</button>${(c.survey||[]).length?"":`<button class="btn line" id="qSample">例を入れる（何で知ったか・よかったところ）</button>`}</div></div>
 
     <div class="sec">バナー（トップのカルーセルとキャンペーン画面）</div>
     <div class="full row" style="align-items:flex-start"><div class="kvprev" id="kvprev" style="background:${b.image?`url('${esc(imgURL(b.image))}') center/cover`:esc(b.bg||"var(--navy)")};color:${esc(b.ink||"#fff")}">${b.image?"":esc(c.name||"キャンペーン名")}</div>
@@ -206,6 +229,8 @@ function readForm(){
     else c[k]=el.value.trim();
   });
   document.querySelectorAll("#cform [data-b]").forEach(el=>{ c.banner[el.dataset.b]=el.value.trim(); });
+  document.querySelectorAll("#cform [data-q]").forEach(el=>{ const q=c.survey[+el.dataset.q], k=el.dataset.qk;
+    if(k==="required") q.required=el.checked; else if(k==="options") q.options=el.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean); else q[k]=el.value.trim(); });
   document.querySelectorAll("#cform [data-t]").forEach(el=>{ const t=c.tiers[+el.dataset.t]; const k=el.dataset.tk; t[k]=el.type==="number"?(el.value===""?null:+el.value):el.value.trim(); });
 }
 const CERR={bad_id:"IDは小文字の英数字とハイフンで入れてください",need_name:"キャンペーン名を入れてください",bad_period:"開始と終了の日時を確かめてください",bad_tiers:"特典の「必要な数」「名前」を確かめてください（同じ数は2つ置けません）",tier_has_entries:"応募がある特典は消せません",in_use:"スタンプや応募があるキャンペーンは消せません。「アプリに公開する」を外して下書きにしてください",not_admin:"運営メンバーではありません"};
@@ -213,9 +238,13 @@ async function saveCamp(){
   readForm(); const c=A.edit;
   if(c.checkin==="qr") c.radius=c.radius||1000;
   c.tiers=(c.tiers||[]).filter(t=>t.label).sort((a,b)=>a.n-b.n);
+  c.survey=(c.survey||[]).filter(q=>q.q).map((q,i)=>({id:q.id||"q"+Date.now().toString(36)+i,q:q.q,type:q.type||"one",required:!!q.required,...(q.type==="text"?{}:{options:q.options||[]})}));
+  if(c.survey.some(q=>q.type!=="text"&&!q.options.length)){ alertBox("選ぶ形式の設問には、選択肢を1つ以上入れてください"); window.scrollTo(0,0); return; }
   for(const t of c.tiers) if(t.kind!=="lottery") delete t.winners;
   if(c.banner&&!c.banner.image) delete c.banner.image;
   const p={...c}; delete p._new;
+  p.tierImages=Object.fromEntries(c.tiers.filter(t=>t.image).map(t=>[t.n,t.image]));
+  p.tiers=c.tiers.map(({image,...t})=>t);
   const {data,error}=await A.client.rpc("admin_save_campaign",{p});
   if(error||!data||!data.ok){ alertBox(error?error.message:(CERR[data&&data.code]||data&&data.code||"保存できませんでした")+(data&&data.n?`（${data.n}個の特典）`:"")); window.scrollTo(0,0); return; }
   await loadCamps(); alertBox("保存しました。アプリに反映されています"); location.hash="#camp";
@@ -230,6 +259,58 @@ async function uploadKV(file){
   if(error){ alertBox("画像を送れませんでした："+error.message); return; }
   readForm(); A.edit.banner.image=A.client.storage.from("campaign-images").getPublicUrl(path).data.publicUrl; drawEditor();
 }
+async function uploadTierImg(i,file){
+  // 800px角に収まるJPEGにして campaign-images に置く
+  const img=await createImageBitmap(file); const r=Math.min(1,800/Math.max(img.width,img.height)), w=Math.round(img.width*r), h=Math.round(img.height*r);
+  const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(img,0,0,w,h);
+  const blob=await new Promise(res=>cv.toBlob(res,"image/jpeg",0.86));
+  const id=(A.edit.id||"new").replace(/[^a-z0-9-]/g,"")||"camp", path=`tier/${id}-${Date.now()}.jpg`;
+  const {error}=await A.client.storage.from("campaign-images").upload(path,blob,{contentType:"image/jpeg",upsert:true});
+  if(error){ alertBox("写真を送れませんでした："+error.message); return; }
+  readForm(); A.edit.tiers[i].image=A.client.storage.from("campaign-images").getPublicUrl(path).data.publicUrl; drawEditor();
+}
+/* 対象施設をCSVで選ぶ：どの列でも、施設ID（f123）か施設名に一致するセルを拾う */
+const normName=s=>String(s||"").normalize("NFKC").replace(/[\s　・･\-－ー]/g,"").toLowerCase();
+function parseCSV(text){
+  const rows=[]; let row=[], cur="", q=false;
+  for(let i=0;i<text.length;i++){ const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=ch; }
+    else if(ch==='"') q=true; else if(ch===","||ch==="\t"){ row.push(cur); cur=""; } else if(ch==="\n"||ch==="\r"){ if(ch==="\r"&&text[i+1]==="\n") i++; row.push(cur); rows.push(row); row=[]; cur=""; } else cur+=ch; }
+  if(cur||row.length){ row.push(cur); rows.push(row); }
+  return rows.map(r=>r.map(x=>x.trim())).filter(r=>r.some(Boolean));
+}
+async function importFacCSV(file){
+  readForm();
+  let text=await file.text(); if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
+  if(/\uFFFD/.test(text)){ const buf=await file.arrayBuffer(); try{ text=new TextDecoder("shift_jis").decode(buf); }catch(e){} }   // ExcelのShift_JIS
+  const byId=new Map(A.facilities.map(f=>[f.id.toLowerCase(),f])), byName=new Map();
+  for(const f of A.facilities){ for(const k of [f.name,f.short]) if(k&&!byName.has(normName(k))) byName.set(normName(k),f); }
+  const hit=new Set(), miss=[];
+  for(const r of parseCSV(text)){
+    let f=null;
+    for(const cell of r){ const id=cell.toLowerCase(); if(byId.has(id)){ f=byId.get(id); break; } }
+    if(!f) for(const cell of r){ const k=normName(cell); if(k&&byName.has(k)){ f=byName.get(k); break; } }
+    if(f) hit.add(f.id); else if(r.join("")) miss.push(r.filter(Boolean).slice(0,2).join(" / "));
+  }
+  const base=$("#facCSVreplace")&&$("#facCSVreplace").checked?[]:(A.edit.facilities==="all"?[]:A.edit.facilities||[]);
+  const before=new Set(base); const s=new Set(base); hit.forEach(id=>s.add(id));
+  A.edit.facilities=[...s];
+  const added=[...hit].filter(id=>!before.has(id)).length;
+  const head=miss.length&&/施設|名|id/i.test(miss[0])?miss.slice(1):miss;
+  A.facCSVmsg=`CSVから ${hit.size}施設 が見つかりました（新しく選んだのは ${added}施設、いま選んでいるのは ${A.edit.facilities.length}施設）。`+(head.length?`\n見つからなかった行（${head.length}行）：${head.slice(0,30).join("、")}${head.length>30?" ほか":""}\n施設名が違うか、まだ施設タブに登録されていない施設です。`:"")+"\n保存するまでは反映されません。";
+  drawEditor();
+}
+function facCSVdownload(all){
+  const sel=new Set(A.edit.facilities==="all"?A.facilities.map(f=>f.id):A.edit.facilities||[]);
+  const list=all?A.facilities:A.facilities.filter(f=>sel.has(f.id));
+  const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
+  const lines=[["施設ID","施設名","都道府県","市区町村","BS設置","対象"],...list.map(f=>[f.id,f.name,f.pref,f.city,(f.source||[]).includes("bs")?"○":"",sel.has(f.id)?"○":""])].map(r=>r.map(q).join(","));
+  const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=`${all?"施設一覧":"対象施設_"+(A.edit.id||"new")}_${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const SURVEY_SAMPLE=[{q:"このキャンペーンを何で知りましたか？",type:"multi",required:true,options:["施設のポスター・POP","施設のスタッフ","サウコレ！のInstagram","ブレインスリープのSNS・サイト","友人・知人","その他"]},
+  {q:"よかったところを教えてください",type:"multi",required:false,options:["景品","いろいろな施設を回れた","スタンプを集めるのが楽しい","ブレインスリープ製品を試せた","その他"]},
+  {q:"ご意見・ご感想（自由記述）",type:"text",required:false}];
 async function loadMembers(){ const {data}=await A.client.rpc("admin_member_list"); A.members=data||[]; }
 function membersHTML(){
   const owner=A.role==="owner";
@@ -280,17 +361,31 @@ function draw(){
       <p class="small muted" style="margin:8px 0 0">抽選すると、選ばれた応募は「当選」、残りは「落選」になり、応募者のアプリにも表示されます。締め切りのあとに行ってください。やり直すと当選・落選が「応募済み」に戻ります（発送済みは戻りません）。</p>`
     :`<p class="small muted" style="margin:0">全員プレゼントです。発送したら各行の「発送済み」を押してください。</p>`}</div>`
    :`<div class="card small muted">抽選するときは、上の「特典」で抽選の特典を選んでください。</div>`}
+  ${surveyHTML(c)}
   <div class="card tbl"><table><thead><tr><th>No.</th><th>応募日時</th><th>特典</th><th>状態</th><th>お名前</th><th>フリガナ</th><th>〒</th><th>住所</th><th>建物</th><th>電話</th><th>メール</th><th>スタンプ</th><th>メモ</th><th></th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td>${r.id}</td><td>${esc(fmt(r.applied_at))}</td><td>${r.tier_n}個 ${esc((tiers.find(x=>x.n===r.tier_n)||{}).label||"")}</td>
     <td class="st ${r.status}">${ST[r.status]||esc(r.status)}</td><td>${esc(r.full_name)}</td><td>${esc(r.full_name_kana)}</td><td>${esc(r.postal_code)}</td><td class="addr">${esc((r.prefecture||"")+r.address)}</td><td>${esc(r.building)}</td><td>${esc(r.phone)}</td><td>${esc(r.email)}</td><td>${r.stamps_count}</td><td>${esc(r.note)}</td>
     <td>${(r.status==="won"||(r.kind==="gift"&&r.status==="applied"))?`<button class="btn line" data-set="${r.id}|shipped">発送済み</button> `:""}${r.status!=="canceled"&&r.status!=="shipped"?`<button class="btn line" data-set="${r.id}|canceled">取り消し</button> `:""}<button class="btn line" data-note="${r.id}">メモ</button></td></tr>`).join("")||`<tr><td colspan="14" class="muted">応募はまだありません。</td></tr>`}
   </tbody></table></div>`;
 }
+/* アンケートの集計（キャンペーン設定の survey と、応募の survey 列） */
+const ans=(r,q)=>{ const v=r.survey&&r.survey[q.id]; return Array.isArray(v)?v.join(" / "):(v??""); };
+function surveyHTML(c){
+  const qs=c.survey||[]; if(!qs.length) return "";
+  const rs=A.rows.filter(r=>r.survey&&r.status!=="canceled");
+  return `<div class="card"><h2>応募時のアンケート（回答 ${rs.length}人）</h2><div class="dash-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">
+    ${qs.map(q=>{
+      if(q.type==="text"){ const xs=rs.map(r=>ans(r,q)).filter(Boolean); return `<div><b class="small">${esc(q.q)}</b><div class="small" style="max-height:180px;overflow:auto;margin-top:4px">${xs.slice(-50).reverse().map(x=>`<div style="border-bottom:1px dashed var(--line);padding:3px 0">${esc(x)}</div>`).join("")||'<span class="muted">まだありません</span>'}</div></div>`; }
+      const cnt={}; for(const r of rs){ const v=r.survey[q.id]; for(const x of (Array.isArray(v)?v:v?[v]:[])) cnt[x]=(cnt[x]||0)+1; }
+      const opts=[...new Set([...(q.options||[]),...Object.keys(cnt)])], max=Math.max(1,...Object.values(cnt));
+      return `<div><b class="small">${esc(q.q)}</b>${q.type==="multi"?'<span class="muted small">（複数回答）</span>':""}<table style="margin-top:4px">${opts.map(o=>`<tr><td style="white-space:normal">${esc(o)}</td><td style="width:40%"><div style="height:8px;background:var(--bg);border-radius:4px"><div style="height:8px;border-radius:4px;background:var(--navy);width:${(cnt[o]||0)/max*100}%"></div></div></td><td style="text-align:right"><b>${cnt[o]||0}</b></td></tr>`).join("")}</table></div>`;
+    }).join("")}</div><p class="small muted" style="margin:8px 0 0">アンケートは各応募者の最初の応募のときだけ聞きます。回答はCSVの右側の列にも入ります。</p></div>`;
+}
 function csv(){
   const c=camp(), rows=view(), label=n=>((c.tiers.find(x=>x.n===n)||{}).label||"");
-  const head=["No.","キャンペーン","特典","種類","状態","お名前","フリガナ","郵便番号","都道府県","市区町村・番地","建物名・部屋番号","電話","メール","応募時のスタンプ数","応募日時","抽選日時","発送日時","メモ"];
+  const head=["No.","キャンペーン","特典","種類","状態","お名前","フリガナ","郵便番号","都道府県","市区町村・番地","建物名・部屋番号","電話","メール","応募時のスタンプ数","応募日時","抽選日時","発送日時","メモ",...(c.survey||[]).map(q=>"アンケート："+q.q)];
   const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
-  const lines=[head,...rows.map(r=>[r.id,c.name,`${r.tier_n}個 ${label(r.tier_n)}`,r.kind==="lottery"?"抽選":"全員",ST[r.status]||r.status,r.full_name,r.full_name_kana,r.postal_code,r.prefecture,r.address,r.building,r.phone,r.email,r.stamps_count,fmt(r.applied_at),fmt(r.drawn_at),fmt(r.shipped_at),r.note])].map(a=>a.map(q).join(","));
+  const lines=[head,...rows.map(r=>[r.id,c.name,`${r.tier_n}個 ${label(r.tier_n)}`,r.kind==="lottery"?"抽選":"全員",ST[r.status]||r.status,r.full_name,r.full_name_kana,r.postal_code,r.prefecture,r.address,r.building,r.phone,r.email,r.stamps_count,fmt(r.applied_at),fmt(r.drawn_at),fmt(r.shipped_at),r.note,...(c.survey||[]).map(q=>ans(r,q))])].map(a=>a.map(q).join(","));
   const blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv"}); // Excelで文字化けしないようBOM付きUTF-8
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download=`応募_${c.id}${A.tier==="all"?"":"_"+A.tier+"個"}${A.status==="all"?"":"_"+ST[A.status]}_${new Date().toISOString().slice(0,10)}.csv`;
@@ -302,6 +397,9 @@ function alertBox(m){ const d=document.createElement("div"); d.className="card m
 document.addEventListener("change",e=>{
   if(A.tab==="camp"&&A.edit){
     if(e.target.id==="kvFile"&&e.target.files[0]) return uploadKV(e.target.files[0]);
+    if(e.target.dataset.timg!==undefined&&e.target.files[0]) return uploadTierImg(+e.target.dataset.timg,e.target.files[0]);
+    if(e.target.id==="facCSV"&&e.target.files[0]) return importFacCSV(e.target.files[0]);
+    if(e.target.dataset.qk==="type"){ readForm(); return drawEditor(); }
     if(e.target.id==="facAll"){ readForm(); A.edit.facilities=e.target.checked?"all":[]; return drawEditor(); }
     if(e.target.dataset.fac){ const s=new Set(A.edit.facilities); e.target.checked?s.add(e.target.dataset.fac):s.delete(e.target.dataset.fac); A.edit.facilities=[...s]; return; }
     if(e.target.dataset.tk==="kind"||e.target.dataset.k==="checkin"){ readForm(); return drawEditor(); }
@@ -313,6 +411,7 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("input",e=>{ if(e.target.id==="facQ"){ A.facQ=e.target.value; $("#facbox").innerHTML=facListHTML(A.edit); } });
 document.addEventListener("click",async e=>{
+  if(e.target.id==="facCSVtpl"){ e.preventDefault(); readForm(); return facCSVdownload(true); }
   const t=e.target.closest("button"); if(!t) return;
   if(A.tab==="camp"&&A.edit){
     if(t.id==="cSave"){ t.disabled=true; await saveCamp(); t.disabled=false; return; }
@@ -321,6 +420,11 @@ document.addEventListener("click",async e=>{
     if(t.id==="facBS"){ readForm(); const s=new Set(A.edit.facilities); A.facilities.filter(f=>(f.source||[]).includes("bs")).forEach(f=>s.add(f.id)); A.edit.facilities=[...s]; return drawEditor(); }
     if(t.id==="facNone"){ readForm(); A.edit.facilities=[]; return drawEditor(); }
     if(t.id==="kvClear"){ readForm(); A.edit.banner.image=""; return drawEditor(); }
+    if(t.id==="tImgClear"){ readForm(); A.edit.tiers.forEach(x=>x.image=""); return drawEditor(); }
+    if(t.id==="qAdd"){ readForm(); A.edit.survey=A.edit.survey||[]; A.edit.survey.push({q:"",type:"one",required:false,options:[]}); return drawEditor(); }
+    if(t.id==="qSample"){ readForm(); A.edit.survey=structuredClone(SURVEY_SAMPLE); return drawEditor(); }
+    if(t.dataset.qdel){ readForm(); A.edit.survey.splice(+t.dataset.qdel,1); return drawEditor(); }
+    if(t.id==="facCSVout"){ readForm(); return facCSVdownload(false); }
     if(t.id==="cDel"){ if(!confirm(`「${A.edit.name}」を消しますか？元に戻せません。`)) return; const r=await A.client.rpc("admin_delete_campaign",{p_id:A.edit.id}); const d=r.data||{}; if(r.error||!d.ok){ alertBox(r.error?r.error.message:(CERR[d.code]||d.code)); return; } await loadCamps(); alertBox("消しました"); location.hash="#camp"; return; }
   }
   if(t.id==="reload") return load();

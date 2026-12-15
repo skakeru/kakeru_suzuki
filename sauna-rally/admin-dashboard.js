@@ -2,7 +2,7 @@
    集計は Supabase の RPC admin_dashboard(p_days)（運営だけ・件数だけ）。個人情報は扱わない。
    データがまだ少ないうちは「サンプルを表示」で見た目を確かめられる（画面に「サンプル」と出す）。 */
 (function(){
-const D={days:30,sample:false,metric:"stamps",data:null,err:""};
+const D={days:30,sample:false,metric:"stamps",data:null,err:"",camp:"",cdata:null,cmetric:"stamps",cq:"",cpref:""};
 const RES={ok:"押せた",already:"押印済み",too_far:"施設から遠い",low_accuracy:"位置の精度が低い",too_fast:"移動が速すぎる",daily_limit:"1日の上限",
   bad_qr:"QRが違う",need_qr:"QRが必要",not_in_campaign:"キャンペーン対象外",out_of_period:"期間外",unknown_facility:"施設が不明"};
 const METRIC={stamps:"押印数",stampers:"押した人",new_participants:"新しい参加者",new_users:"新しいアカウント"};
@@ -42,6 +42,7 @@ function tip(){ let t=document.getElementById("dashTip"); if(!t){ t=document.cre
 
 async function load(){
   D.err="";
+  if(D.camp) return loadCamp();
   if(D.sample){ D.data=sample(D.days); return; }
   const {data,error}=await A.client.rpc("admin_dashboard",{p_days:D.days});
   if(error){ D.data=null; D.err=/admin_dashboard/.test(error.message)?"集計用の関数（admin_dashboard）がまだ本番に入っていません。supabase/migrations/2026-12-05-admin-dashboard.sql を実行してください。":error.message; return; }
@@ -58,12 +59,14 @@ window.drawDash=async function(){
 function render(){
   const x=D.data;
   const head=`<div class="card"><div class="row" style="justify-content:space-between">
-    <div><h2 style="margin:0">ダッシュボード</h2><div class="small muted">${x?`集計：${fmt(x.generated_at)}（日本時間・日ごとの値は直近${x.days}日）`:""}</div></div>
+    <div><h2 style="margin:0">ダッシュボード</h2><div class="small muted">${D.camp?(D.cdata?`集計：${fmt(D.cdata.generated_at)}（日本時間・キャンペーンの開始日から）`:""):x?`集計：${fmt(x.generated_at)}（日本時間・日ごとの値は直近${x.days}日）`:""}</div></div>
     <div class="row" style="gap:8px;align-items:center">
-      <div class="dash-seg" role="group" aria-label="期間">${[7,30,90].map(d=>`<button data-dash-days="${d}" class="${D.days===d?"on":""}">${d}日</button>`).join("")}</div>
+      <select id="dashCamp" aria-label="キャンペーン"><option value="">全体（すべてのスタンプ）</option>${(A.allCamps||[]).map(c=>`<option value="${esc(c.id)}" ${c.id===D.camp?"selected":""}>キャンペーン：${esc(c.name)}</option>`).join("")}</select>
+      ${D.camp?"":`<div class="dash-seg" role="group" aria-label="期間">${[7,30,90].map(d=>`<button data-dash-days="${d}" class="${D.days===d?"on":""}">${d}日</button>`).join("")}</div>`}
       <label class="chk" style="margin:0"><input type="checkbox" id="dashSample" ${D.sample?"checked":""}> サンプルを表示</label>
       <button class="btn line" id="dashReload">更新</button>
     </div></div></div>`;
+  if(D.camp){ $("#main").innerHTML=head+(D.sample?`<div class="dash-sample">サンプルデータを表示しています（本番の数字ではありません）。</div>`:"")+campDetail(); bindTips(); return; }
   if(!x){ $("#main").innerHTML=head+`<div class="card msg">${esc(D.err||"読み込めませんでした")}</div>`; return; }
   const u=x.users||{}, p=x.participants||{}, s=x.stamps||{};
   const kpi=(k,v,unit,sub)=>`<div class="dash-kpi"><div class="k">${k}</div><div class="v">${v}<small>${unit}</small></div><div class="s">${sub}</div></div>`;
@@ -81,7 +84,7 @@ function render(){
     <div class="dash-seg" role="group" aria-label="指標">${Object.entries(METRIC).map(([k,l])=>`<button data-dash-metric="${k}" class="${D.metric===k?"on":""}">${l}</button>`).join("")}</div></div>
     ${dailyChart(x.daily||[])}</div>
   <div class="dash-grid">
-    <div class="card"><h2>キャンペーン別</h2>${campTable(x.campaigns||[])}</div>
+    <div class="card"><h2>キャンペーン別</h2>${campTable(x.campaigns||[])}<p class="small muted" style="margin:6px 0 0">キャンペーン名を押すと、日別・施設別の内訳を見られます。</p></div>
     <div class="card"><h2>1人が押したスタンプの数</h2>${buckets(x.buckets||{},p.total)}
       <h2 style="margin-top:18px">押印の試行（直近${x.days}日・不合格を含む）</h2>${attempts(x.attempts||{})}</div>
     <div class="card"><h2>よく押された施設（上位20）</h2>${hbars((x.top_facilities||[]).map(f=>({name:f.name,sub:f.pref||"",v:f.stamps,tip:`${f.name}（${f.pref||""}）：${n(f.stamps)}個・${n(f.users)}人`})),"個")}</div>
@@ -127,7 +130,7 @@ function attempts(a){
 function campTable(cs){
   if(!cs.length) return `<p class="muted">キャンペーンがありません</p>`;
   return `<div class="tbl"><table><thead><tr><th>キャンペーン</th><th>期間</th><th class="dash-num">施設</th><th class="dash-num">参加者</th><th class="dash-num">押印</th><th class="dash-num">応募</th><th class="dash-num">当選</th></tr></thead><tbody>
-    ${cs.map(c=>`<tr><td><a href="#camp/${encodeURIComponent(c.id)}">${esc(c.name)}</a>${c.published?"":` <span class="pill draft">下書き</span>`}</td><td>${esc(c.start.replace(/-/g,"/"))}〜${esc(c.end.slice(5).replace("-","/"))}</td>
+    ${cs.map(c=>`<tr><td><a href="#dash" data-dash-camp="${esc(c.id)}">${esc(c.name)}</a>${c.published?"":` <span class="pill draft">下書き</span>`}</td><td>${esc(c.start.replace(/-/g,"/"))}〜${esc(c.end.slice(5).replace("-","/"))}</td>
       <td class="dash-num">${n(c.facilities)}</td><td class="dash-num"><b>${n(c.participants)}</b></td><td class="dash-num">${n(c.stamps)}</td><td class="dash-num">${n(c.entries)}</td><td class="dash-num">${n(c.won)}</td></tr>`).join("")}
   </tbody></table></div>`;
 }
@@ -151,15 +154,97 @@ function bindTips(){
 
 document.addEventListener("click",async e=>{
   if(A.tab!=="dash") return;
-  const b=e.target.closest("[data-dash-days],[data-dash-metric],#dashReload"); if(!b) return;
+  const b=e.target.closest("[data-dash-days],[data-dash-metric],[data-dash-cmetric],[data-dash-camp],[data-dash-csv],#dashReload"); if(!b) return;
+  if(b.dataset.dashCamp){ e.preventDefault(); D.camp=b.dataset.dashCamp; window.scrollTo(0,0); $("#main").innerHTML=`<div class="card">集計しています…</div>`; await load(); render(); return; }
+  if(b.dataset.dashCmetric){ D.cmetric=b.dataset.dashCmetric; render(); return; }
+  if(b.dataset.dashCsv) return campCSV(b.dataset.dashCsv);
   if(b.dataset.dashMetric){ D.metric=b.dataset.dashMetric; render(); return; }
   if(b.dataset.dashDays) D.days=+b.dataset.dashDays;
   tip().style.display="none"; await load(); render();
 });
 document.addEventListener("change",async e=>{
-  if(A.tab!=="dash"||e.target.id!=="dashSample") return;
+  if(A.tab!=="dash") return;
+  if(e.target.id==="dashCamp"){ D.camp=e.target.value; $("#main").innerHTML=`<div class="card">集計しています…</div>`; await load(); render(); return; }
+  if(e.target.id==="dashCpref"){ D.cpref=e.target.value; const el=$("#dashCfac"); if(el) el.innerHTML=campFacRows(); return; }
+  if(e.target.id!=="dashSample") return;
   D.sample=e.target.checked; await load(); render();
 });
+
+document.addEventListener("input",e=>{
+  if(A.tab!=="dash"||e.target.id!=="dashCq") return;
+  D.cq=e.target.value; const el=$("#dashCfac"); if(el) el.innerHTML=campFacRows();
+});
+
+/* ---- キャンペーン別の内訳（RPC admin_campaign_stats）：日別・施設別・特典の到達/受け取り/応募、CSV ---- */
+async function loadCamp(){
+  D.cdata=null;
+  if(D.sample){ D.cdata=campSample(D.camp); return; }
+  const {data,error}=await A.client.rpc("admin_campaign_stats",{p_campaign:D.camp});
+  if(error){ D.err=/admin_campaign_stats/.test(error.message)?"キャンペーン別の集計（admin_campaign_stats）がまだ本番に入っていません。supabase/migrations/2026-12-15-bs-feedback.sql を実行してください。":error.message; return; }
+  if(!data){ D.err="運営メンバーだけが見られます。"; return; }
+  if(data.error){ D.err="キャンペーンが見つかりませんでした。"; return; }
+  D.cdata=data;
+}
+const CMETRIC={stamps:"押印数",participants:"押した人（ユニーク）",new_participants:"新しい参加者"};
+const KIND={handout:"受付で手渡し",gift:"全員に発送",lottery:"抽選"};
+function campDetail(){
+  const x=D.cdata;
+  if(!x) return `<div class="card msg">${esc(D.err||"読み込めませんでした")}</div>`;
+  const t=x.totals||{}, kpi=(k,v,unit,sub)=>`<div class="dash-kpi"><div class="k">${k}</div><div class="v">${v}<small>${unit}</small></div><div class="s">${sub}</div></div>`;
+  const saved=D.metric; D.metric=D.cmetric;
+  const chart=dailyChart((x.daily||[]).map(r=>({...r,stampers:r.participants,new_users:0})));
+  D.metric=saved;
+  const prefs=[...new Set((x.facilities||[]).map(f=>f.pref||"不明"))];
+  return `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(x.name)}</h2><div class="small muted">${esc(x.start.replace(/-/g,"/"))}〜${esc(x.end.replace(/-/g,"/"))}</div></div>
+    <div class="row" style="gap:6px"><button class="btn line" data-dash-csv="daily">日別CSV</button><button class="btn line" data-dash-csv="fac">施設別CSV</button><button class="btn line" data-dash-csv="perks">ステッカー受け取りCSV</button></div></div>
+    <p class="small muted" style="margin:6px 0 0">押印数・参加者数のCSVです（個人情報は入りません）。応募者の一覧は「景品の応募」タブのCSVで出せます。</p></div>
+  <div class="dash-kpis">
+    ${kpi("押印数",n(t.stamps),"個","このキャンペーンで押されたスタンプ")}
+    ${kpi("ユニーク参加者",n(t.participants),"人",`ログイン済み ${n(t.signed_in)}人`)}
+    ${kpi("押された施設",n(t.stamped_facilities),"施設",`対象${n(t.facilities)}施設の ${pct(t.stamped_facilities,t.facilities)}`)}
+    ${kpi("1人あたり",t.participants?(t.stamps/t.participants).toFixed(1):"–","個","参加者1人の平均")}
+  </div>
+  <div class="card"><h2>特典</h2><div class="tbl"><table><thead><tr><th>必要な数</th><th>特典</th><th>渡し方</th><th class="dash-num">達成した人</th><th class="dash-num">受け取り済み</th><th class="dash-num">応募</th><th class="dash-num">当選</th></tr></thead><tbody>
+    ${(x.tiers||[]).map(r=>`<tr><td>${r.n}個</td><td>${esc(r.label)}</td><td>${KIND[r.kind]||esc(r.kind)}</td><td class="dash-num"><b>${n(r.reached)}</b></td><td class="dash-num">${r.kind==="handout"?n(r.perks):"–"}</td><td class="dash-num">${r.kind==="handout"?"–":n(r.entries)}</td><td class="dash-num">${r.kind==="lottery"?n(r.won):"–"}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">特典がありません</td></tr>`}
+  </tbody></table></div><p class="small muted" style="margin:6px 0 0">「受け取り済み」は、受付で参加者の画面の「受け渡し済みにする」が押された数です。</p></div>
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">日別：${CMETRIC[D.cmetric]}</h2>
+    <div class="dash-seg" role="group" aria-label="指標">${Object.entries(CMETRIC).map(([k,l])=>`<button data-dash-cmetric="${k}" class="${D.cmetric===k?"on":""}">${l}</button>`).join("")}</div></div>${chart}</div>
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">施設別（対象${n((x.facilities||[]).length)}施設）</h2>
+    <div class="row" style="gap:6px"><select id="dashCpref"><option value="">すべての都道府県</option>${prefs.map(p=>`<option ${p===D.cpref?"selected":""}>${esc(p)}</option>`).join("")}</select><input id="dashCq" placeholder="施設名で探す" value="${esc(D.cq)}" style="width:200px"></div></div>
+    <div class="tbl" style="max-height:560px"><table><thead><tr><th>施設</th><th>都道府県</th><th class="dash-num">押印</th><th></th><th class="dash-num">押した人</th><th class="dash-num">受け取り</th></tr></thead><tbody id="dashCfac">${campFacRows()}</tbody></table></div></div>`;
+}
+function campFacRows(){
+  const fs=(D.cdata&&D.cdata.facilities)||[], q=D.cq.trim(), max=Math.max(1,...fs.map(f=>f.stamps));
+  const rows=fs.filter(f=>(!D.cpref||(f.pref||"不明")===D.cpref)&&(!q||(f.name+(f.city||"")).includes(q)));
+  return rows.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.pref||"")}${esc(f.city||"")}</td><td class="dash-num"><b>${n(f.stamps)}</b></td><td style="width:25%"><div class="dash-hb" style="display:block"><div class="tr"><i style="width:${f.stamps/max*100}%"></i></div></div></td><td class="dash-num">${n(f.participants)}</td><td class="dash-num">${n(f.perks)}</td></tr>`).join("")||`<tr><td colspan="6" class="muted">当てはまる施設はありません</td></tr>`;
+}
+function dl(name,rows){
+  const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
+  const blob=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"});   // Excelで文字化けしないようBOM付き
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function campCSV(kind){
+  const x=D.cdata; if(!x) return; const day=new Date().toISOString().slice(0,10);
+  if(kind==="daily") return dl(`日別_${x.id}_${day}.csv`,[["日付","押印数","押した人（ユニーク）","新しい参加者"],...(x.daily||[]).map(r=>[r.d,r.stamps,r.participants,r.new_participants]),["合計",x.totals.stamps,x.totals.participants+"（期間のユニーク）",""]]);
+  if(kind==="fac") return dl(`施設別_${x.id}_${day}.csv`,[["施設ID","施設名","都道府県","市区町村","押印数","押した人（ユニーク）","ステッカー等の受け取り"],...(x.facilities||[]).map(f=>[f.id,f.name,f.pref,f.city,f.stamps,f.participants,f.perks])]);
+  if(kind==="perks"){
+    if(D.sample) return alertBox("サンプルでは出せません");
+    const {data,error}=await A.client.rpc("admin_perk_list",{p_campaign:x.id});
+    if(error) return alertBox("読み込めませんでした："+error.message);
+    const lab=Object.fromEntries((x.tiers||[]).map(t=>[t.n,t.label]));
+    return dl(`受け取り_${x.id}_${day}.csv`,[["受け取り日時","特典","施設ID","施設名","都道府県","参加者（番号）"],...(data||[]).map(r=>[fmt(r.received_at),`${r.tier_n}個 ${lab[r.tier_n]||""}`,r.facility_id,r.facility,r.pref,r.user])]);
+  }
+}
+function campSample(id){
+  const c=(A.allCamps||[]).find(x=>x.id===id)||{}; let seed=11; const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+  const ids=c.facilities==="all"?(A.facilities||[]).map(f=>f.id):(c.facilities||[]);
+  const facs=(A.facilities||[]).filter(f=>ids.includes(f.id)).map(f=>{const st=Math.round(rnd()*rnd()*60); return {id:f.id,name:f.name,pref:f.pref,city:f.city,stamps:st,participants:Math.round(st*.95),perks:Math.round(st*.25)};}).sort((a,b)=>b.stamps-a.stamps);
+  const daily=[]; const s0=Date.parse(c.start||new Date()); for(let i=0;i<30;i++){ const st=Math.round(20+rnd()*40); daily.push({d:new Date(s0+i*864e5+9*3600e3).toISOString().slice(0,10),stamps:st,participants:Math.round(st*.8),new_participants:Math.round(st*.35)}); }
+  const tot=facs.reduce((a,f)=>a+f.stamps,0), part=Math.round(tot/2.7);
+  return {generated_at:new Date().toISOString(),id,name:c.name||id,start:(c.start||"").slice(0,10),end:(c.end||"").slice(0,10),
+    totals:{stamps:tot,participants:part,signed_in:Math.round(part*.4),stamped_facilities:facs.filter(f=>f.stamps).length,facilities:facs.length},
+    daily,facilities:facs,tiers:(c.tiers||[]).map(t=>({n:t.n,label:t.label,kind:t.kind,reached:Math.round(part/Math.sqrt(t.n)),perks:t.kind==="handout"?Math.round(part*.7):0,entries:t.kind==="handout"?0:Math.round(part/t.n),won:t.kind==="lottery"?(t.winners||0):0}))};
+}
 
 /* サンプル：実在の施設名・キャンペーン名を使い、数字だけ作る（決まった乱数なので毎回同じ） */
 function sample(days){

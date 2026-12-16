@@ -1117,7 +1117,7 @@ function renderCamp(){
     <p class="small muted" style="margin:6px 0 0">${esc(c.summary||"")}<br>${fmtJP(c.start)}〜${fmtJP(c.end)}・対象${fl.length}施設</p>
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:12px">
       <div class="count"><b class="num">${n}</b><span>個</span></div>
-      <div class="small muted" style="text-align:right">${next?`あと<b class="num" style="color:var(--navy);font-size:16px">${next.n-n}</b>個で<br>${esc(next.label)}${next.kind==="lottery"?"の抽選":next.kind==="gift"?"（全員）":""}`:"コンプリート！"}</div>
+      <div class="small muted" style="text-align:right">${next?`あと<b class="num" style="color:var(--navy);font-size:16px">${next.n-n}</b>個で<br>${esc(next.label)}${next.kind==="lottery"?"の抽選":next.kind==="gift"?"（全員）":""}`:n>=fl.length?"コンプリート！":`特典はすべて達成！<br>全${fl.length}施設まで あと<b class="num" style="color:var(--navy);font-size:16px">${fl.length-n}</b>個`}</div>
     </div>
     <div class="bar"><i style="width:${Math.min(100,n/max*100).toFixed(1)}%"></i></div>
     <div class="scard" aria-label="キャンペーンのスタンプカード">${cells}</div>

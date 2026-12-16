@@ -56,7 +56,7 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 - 地図は、現在地があれば半径5km（5施設未満なら5施設入るまで広げる）を最初に表示
 - スタンプ帳は地方で絞り込み、都道府県ごとに表示（`facilities.json` の `pref`）。紹介投稿のURLは `ig`（Instagram API連携シートの投稿URL）
 - `campaigns.json` … キャンペーン（名称・期間・押し方・対象施設 "all" か施設IDの配列・特典の段階）。雲上整眠はブレインスリープ設置の99施設（f001〜f099）だけが対象
-- `qr-keys.json` … 施設ごとのQRの鍵（ブラウザ内モード用。本番はSupabaseの `facility_keys` だけに置き、公開しない）
+- QRの鍵：Supabaseの `facility_keys` だけに置く（公開しない）。`qr-keys.json` は 2026-12-16 に削除し、本番の鍵は `supabase/migrations/2026-12-16-rotate-qr-keys.sql` で作り直した（確定版QRはそのあとに `qr.html` で出す。このSQLは流すたびに鍵が変わるので、確定後は流さない）
 - `qr.html` … QR POPの印刷用ページ（A4に6枚）
 - `admin.html` … スタンプラリー設定ページ（キャンペーン・施設の編集・景品の応募・運営メンバー）。施設タブは `admin-facilities.js`
 - `supabase/schema.sql` … サーバー側の押印判定（テーブル・RLS・`stamp_checkin` 関数）
@@ -148,7 +148,7 @@ https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（または
 - 特典の段階と内容（いまは例：3個ステッカー手渡し／10・20・30個は抽選）、当選数、応募の締め切り（いまは終了日と同じ4/30）
 - キャンペーンの名称（仮称）
 - Supabaseに以前の schema.sql を入れていたら、stamps テーブルを作り直す（列と一意制約が変わった）
-- 本番公開前に `qr-keys.json` を公開ページから外し、鍵はSupabaseだけに置く
+- ~~本番公開前に `qr-keys.json` を公開ページから外し、鍵はSupabaseだけに置く~~（2026-12-16 済み）
 - 利用者からの施設追加の申請、試行ログの確認画面
 
 ## 施設の追加（サウコレ！紹介施設）

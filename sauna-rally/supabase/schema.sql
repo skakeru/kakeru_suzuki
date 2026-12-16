@@ -154,7 +154,8 @@ begin
       select 1 from campaigns c where c.id = p_campaign
         and (c.facilities_all or exists (select 1 from campaign_facilities cf where cf.campaign_id = c.id and cf.facility_id = p_facility))) then
     v_res := 'not_in_campaign';
-  elsif p_campaign is not null and (select now() < starts_at or now() > ends_at from campaigns where id = p_campaign) then
+  elsif p_campaign is not null and (select (now() < starts_at and not public.is_admin()) or now() > ends_at from campaigns where id = p_campaign) then
+    -- 開始前でも、運営メンバー（is_admin）はテストで押せる。テスト分は admin_clear_test_stamps で消す
     v_res := 'out_of_period';
   elsif p_campaign is not null and exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility and campaign_id = p_campaign) then
     v_res := 'already';
@@ -1143,3 +1144,28 @@ end;
 $$;
 revoke all on function public.admin_campaign_stats(text) from public, anon;
 grant execute on function public.admin_campaign_stats(text) to authenticated;
+
+-- 運営：開始前に押したテストのスタンプ（と受け取り記録・試行ログ）を消す
+create or replace function public.admin_clear_test_stamps(p_campaign text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_start timestamptz;
+  v_s integer; v_p integer;
+begin
+  if not is_admin() then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
+  select starts_at into v_start from campaigns where id = p_campaign;
+  if v_start is null then return jsonb_build_object('ok', false, 'code', 'unknown_campaign'); end if;
+  delete from stamps where campaign_id = p_campaign and stamped_at < v_start;
+  get diagnostics v_s = row_count;
+  delete from perk_receipts where campaign_id = p_campaign and received_at < v_start;
+  get diagnostics v_p = row_count;
+  delete from checkin_attempts where campaign_id = p_campaign and at < v_start;
+  return jsonb_build_object('ok', true, 'stamps', v_s, 'perks', v_p);
+end;
+$$;
+revoke all on function public.admin_clear_test_stamps(text) from public, anon;
+grant execute on function public.admin_clear_test_stamps(text) to authenticated;

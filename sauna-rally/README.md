@@ -178,3 +178,4 @@ https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（または
 - キャンペーン別の内訳：ダッシュボード上部でキャンペーンを選ぶ（RPC `admin_campaign_stats`）。日別・施設別・特典の到達/受け取り/応募、日別CSV・施設別CSV・受け取りCSV（個人情報なし）。
 - 位置確認をOFFにしてテストするとき：キャンペーンの「押し方」を「QRコードだけ」にする（既存機能）。
 - 本番DBへの反映：`supabase/migrations/2026-12-15-bs-feedback.sql` を SQL Editor で1回実行（何度流しても同じ）。実行前でもアプリと設定ページは動く（新機能だけが使えない）。
+- 開始前のテスト（2026-12-16）：運営メンバー（設定ページの「運営メンバー」のGoogleアカウント）でアプリにログインすると、開始前でもキャンペーンのスタンプを押せる（`stamp_checkin` が `is_admin()` なら開始前を許す）。テスト分は設定ページのキャンペーン編集「開始前に押したテストのスタンプを消す」（`admin_clear_test_stamps`）で消す。QRを読み取った直後の画面では、ふだんのスタンプ（位置情報）の判定を出さない。本番DBは `supabase/migrations/2026-12-16-campaign-test-before-start.sql`。

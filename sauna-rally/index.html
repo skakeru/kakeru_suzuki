@@ -33,7 +33,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 /* header */
 .top{background:var(--navy);color:#fff;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:10px}
 .wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.brand{display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .logo{height:44px;width:44px;object-fit:contain;display:block;flex:none}
 .wordmark{display:inline-flex;align-items:center;justify-content:center;background:#fff;color:var(--navy);font-weight:900;font-size:20px;letter-spacing:.02em;padding:4px 14px;border-radius:14px;white-space:nowrap;border:3px solid var(--navy-ink);box-shadow:3px 3px 0 var(--sky);transform:rotate(-4deg);position:relative}
 .wordmark::after{content:"";position:absolute;left:14px;bottom:-9px;border:6px solid transparent;border-top-color:#fff;border-left-color:#fff}
@@ -310,14 +310,14 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 
 <header class="top">
   <div class="wrap">
-    <div class="brand">
+    <a class="brand" href="#home" data-view="home" aria-label="サウナコレクションスタンプラリー トップへ">
       <img class="logo" id="logo" alt="サウコレ！" src="https://sauna-collection.vercel.app/saucolle_icon.png" onerror="this.hidden=true;document.getElementById('wordmark').hidden=false">
       <span class="wordmark" id="wordmark" hidden>サウコレ!</span>
       <div class="brand-sub">
         <span class="brand-title">サウナコレクションスタンプラリー</span>
       </div>
       <span class="demo-chip" id="demoChip" hidden>デモ中</span>
-    </div>
+    </a>
   </div>
 </header>
 
@@ -1303,7 +1303,7 @@ function route(){
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
   if(!t) return;
-  if(t.dataset.view) return go(t.dataset.view);
+  if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
   if(t.dataset.open) return openFacility(t.dataset.open);
   if(t.dataset.scan!==undefined) return openScanner();

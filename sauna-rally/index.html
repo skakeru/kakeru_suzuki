@@ -79,6 +79,8 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .btn[disabled]{background:#E6EBF2;color:#9AA7BA;cursor:not-allowed}
 .btn-block{width:100%}
 .btn-stamp{font-size:17px;padding:15px 18px;border-radius:14px}
+.btn-scan{background:#E5313E;color:#fff;box-shadow:0 4px 12px rgba(229,49,62,.35)}
+.btn-scan:hover{background:#C9232F}
 
 /* facility rows */
 .rows{display:flex;flex-direction:column}
@@ -1112,7 +1114,7 @@ function renderCamp(){
   <div class="camp-kv">${kvCardHTML(c,"div")}</div>
   ${banner}
   ${ph!=="after"?`<div class="howto"><span>${icoQR}</span><span>${esc(c.howto||HOWTO_DEFAULT)}<small>会場のポスターのQRは、この案内ページを開くためのものです。スタンプは押せません。</small></span></div>`:""}
-  ${ph!=="after"||S.demo?`<button class="btn btn-primary btn-stamp btn-block" data-scan="${c.id}"><span style="display:inline-flex;width:22px;height:22px">${icoQR}</span>QRコードを読み取る</button>`:""}
+  ${ph!=="after"||S.demo?`<button class="btn btn-scan btn-stamp btn-block" data-scan="${c.id}"><span style="display:inline-flex;width:22px;height:22px">${icoQR}</span>QRコードを読み取る</button>`:""}
   <div class="card">
     <div class="eyebrow" style="color:var(--muted)">CAMPAIGN${c.organizer?"・"+esc(c.organizer):""}</div>
     <div class="rally-name" style="margin-top:2px">${esc(c.name)}${esc(c.nameNote||"")}</div>

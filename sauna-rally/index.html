@@ -187,6 +187,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .kv-wrap{margin:0 -16px}
 .kv{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 16px 4px;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .kv::-webkit-scrollbar{display:none}
+.kv.one{justify-content:center}  /* キャンペーンが1つだけのときは真ん中に */
 .kv-card{flex:0 0 88%;scroll-snap-align:center;appearance:none;border:0;padding:0;cursor:pointer;border-radius:16px;overflow:hidden;position:relative;aspect-ratio:2/1;color:#fff;text-align:left;box-shadow:0 4px 14px rgba(13,43,107,.18)}
 .kv-card.img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .kv-card .deco{position:absolute;inset:0;pointer-events:none}
@@ -999,7 +1000,7 @@ function kvHTML(){
   const now=Date.now(), rank={open:0,before:1,after:2};
   const list=S.campaigns.slice().sort((a,b)=>rank[phase(a,now)]-rank[phase(b,now)]||Date.parse(a.start)-Date.parse(b.start));
   if(!list.length) return "";
-  return `<section aria-label="キャンペーン"><div class="sec-h">${icoFlag}キャンペーン</div><div class="kv-wrap"><div class="kv" id="kv">${list.map(c=>kvCardHTML(c,"button")).join("")}</div></div>
+  return `<section aria-label="キャンペーン"><div class="sec-h">${icoFlag}キャンペーン</div><div class="kv-wrap"><div class="kv${list.length===1?" one":""}" id="kv">${list.map(c=>kvCardHTML(c,"button")).join("")}</div></div>
     ${list.length>1?`<div class="kv-dots" id="kvDots">${list.map((c,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`:""}</section>`;
 }
 let kvTimer=null;

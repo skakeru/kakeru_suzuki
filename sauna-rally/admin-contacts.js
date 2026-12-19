@@ -21,7 +21,7 @@ const CONTACTS = (() => {
       ${C.err ? `<p class="small" style="color:#B3261E">読み込めませんでした：${esc(C.err)}（本番SQL 2026-12-20-contacts.sql が入っているか確認）</p>` : ""}
       ${rs.length ? rs.map(r => `<div class="ct" style="border-top:1px solid #E3E8F0;padding:12px 0">
         <div class="row" style="justify-content:space-between;gap:8px"><b>${esc(CAT[r.category] || r.category)}</b><span class="small muted">No.${r.id}・${fmt(r.created_at)}</span></div>
-        <div class="small" style="margin:4px 0">${esc(r.name || "（お名前なし）")}・<a href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Re: サウナコレクションスタンプラリーへのお問い合わせ（No." + r.id + "）")}">${esc(r.email)}</a>${r.user_id ? `・<span class="muted">ID ${esc(r.user_id.slice(0, 8))}</span>` : ""}</div>
+        <div class="small" style="margin:4px 0">${esc(r.name || "（お名前なし）")}・<a href="mailto:${esc(encodeURIComponent(r.email))}?subject=${encodeURIComponent("Re: サウナコレクションスタンプラリーへのお問い合わせ（No." + r.id + "）")}">${esc(r.email)}</a>${r.user_id ? `・<span class="muted">ID ${esc(r.user_id.slice(0, 8))}</span>` : ""}</div>
         <div style="white-space:pre-wrap;background:#F5F7FA;border-radius:8px;padding:8px 10px;font-size:14px">${esc(r.body)}</div>
         <div class="row" style="margin-top:6px;gap:6px"><select data-ctst="${r.id}">${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${r.status === k ? "selected" : ""}>${l}</option>`).join("")}</select>
           <input data-ctnote="${r.id}" value="${esc(r.note || "")}" placeholder="メモ（運営だけ）" style="flex:1;min-width:160px"><button class="btn line" data-ctsave="${r.id}">保存</button></div></div>`).join("")

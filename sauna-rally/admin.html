@@ -41,6 +41,9 @@ table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
 th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{background:#F7F9FC;position:sticky;top:0;color:var(--muted);font-weight:700}
 td.addr{white-space:normal;min-width:220px}
+.flag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin:1px 2px 1px 0;white-space:nowrap;background:#FDECEA;color:#B3261E}
+.flag.dup{background:#FFF4D6;color:#7A5300} .flag.gray{background:#EEF1F5;color:#5A6472}
+tr.dupRow td{background:#FFFBEF} .susp td{vertical-align:top} .susp td:nth-child(4){min-width:220px;max-width:340px;white-space:normal} .susp details{font-size:12px} .susp details table td{padding:2px 6px}
 .st{font-weight:700} .st.won,.st.shipped{color:var(--ok)} .st.lost,.st.canceled{color:var(--muted)}
 .muted{color:var(--muted)} .small{font-size:12px}
 code{background:var(--bg);padding:2px 6px;border-radius:6px;user-select:all;word-break:break-all}
@@ -77,6 +80,7 @@ textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radiu
 .chk input{width:auto}
 @media (max-width:700px){.form{grid-template-columns:1fr}.tierrow{grid-template-columns:64px 1fr;}.qrow{grid-template-columns:1fr}}
 </style>
+<script>if(window.top!==window.self){ document.documentElement.style.display="none"; try{ window.top.location=window.location.href; }catch(e){} }</script>
 <script src="config.js" onerror="void 0"></script>
 <script src="admin-facilities.js"></script>
 <script src="admin-dashboard.js" defer></script>
@@ -86,15 +90,16 @@ textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radiu
 <main id="main"><div class="card">読み込んでいます…</div></main>
 <script>
 const $=s=>document.querySelector(s);
+const cssURL=u=>String(u??"").replace(/['"()\\\s<>]/g,c=>"%"+c.charCodeAt(0).toString(16).padStart(2,"0"));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ST={applied:"応募済み",won:"当選",lost:"落選",shipped:"発送済み",canceled:"取り消し"};
-const A={client:null,user:null,role:null,members:[],campaigns:[],cid:"",tier:"all",status:"all",rows:[]};
+const A={client:null,user:null,role:null,members:[],campaigns:[],cid:"",tier:"all",status:"all",rows:[],dup:{},suspBy:{},susp:null,dupOnly:false};
 const fmt=t=>t?new Date(t).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
 
 async function start(){
   const c=window.SAUNA_RALLY_CONFIG;
   if(!c||!c.supabaseUrl){ $("#main").innerHTML=`<div class="card msg">サーバーの設定（config.js）がありません。</div>`; return; }
-  await new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+  await new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; s.integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5"; s.crossOrigin="anonymous"; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
   A.client=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   const {data:{session}}=await A.client.auth.getSession();
   const app=location.pathname.replace(/admin\.html$/,"")+"#my";
@@ -157,7 +162,7 @@ function drawCamps(){
   $("#main").innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">キャンペーン（${A.allCamps.length}件）</h2>${A.scoped?"":`<a class="btn" href="#camp/new" style="text-decoration:none">＋ 新しいキャンペーン</a>`}</div>
     <p class="small muted" style="margin:6px 0 12px">ここで保存した内容が、そのままアプリに出ます（下書きはアプリに出ません）。QRコードを置く施設を変えたら、「QR POP印刷」から印刷し直してください。</p>
     <div class="clist">${A.allCamps.map(c=>{ const b=c.banner||{}, nf=c.facilities==="all"?A.facilities.length:(c.facilities||[]).length;
-      return `<div class="citem"><div class="kv" style="background:${b.image?`url('${esc(imgURL(b.image))}') center/cover`:esc(b.bg||"var(--navy)")}">${b.image?"":esc(c.name)}</div>
+      return `<div class="citem"><div class="kv" style="background:${b.image?`url('${esc(cssURL(imgURL(b.image)))}') center/cover`:esc(b.bg||"var(--navy)")}">${b.image?"":esc(c.name)}</div>
       <div class="bd"><div><span class="pill ${c.published?"pub":"draft"}">${c.published?"公開中":"下書き"}</span> <span class="pill">${phaseLabel(c)}</span></div>
         <b>${esc(c.name)}${esc(c.nameNote||"")}</b><span class="small muted">${ymd(c.start)}〜${ymd(c.end)}・対象${nf}施設・特典${(c.tiers||[]).length}段階</span>
         <div style="margin-top:auto;padding-top:6px;display:flex;gap:6px"><a class="btn" href="#camp/${esc(c.id)}" style="text-decoration:none">編集</a><a class="btn line" href="qr.html?c=${esc(c.id)}" target="_blank" style="text-decoration:none">QR印刷</a></div></div></div>`; }).join("")}</div></div>`;
@@ -229,7 +234,7 @@ function drawEditor(){
       <div class="row"><button class="btn line" id="qAdd">＋ 設問を足す</button>${(c.survey||[]).length?"":`<button class="btn line" id="qSample">例を入れる（何で知ったか・よかったところ）</button>`}</div></div>
 
     <div class="sec">バナー（トップのカルーセルとキャンペーン画面）</div>
-    <div class="full row" style="align-items:flex-start"><div class="kvprev" id="kvprev" style="background:${b.image?`url('${esc(imgURL(b.image))}') center/cover`:esc(b.bg||"var(--navy)")};color:${esc(b.ink||"#fff")}">${b.image?"":esc(c.name||"キャンペーン名")}</div>
+    <div class="full row" style="align-items:flex-start"><div class="kvprev" id="kvprev" style="background:${b.image?`url('${esc(cssURL(imgURL(b.image)))}') center/cover`:esc(b.bg||"var(--navy)")};color:${esc(b.ink||"#fff")}">${b.image?"":esc(c.name||"キャンペーン名")}</div>
       <div><label>画像（横長2:1、1200×600がおすすめ）</label><input type="file" id="kvFile" accept="image/*"> ${b.image?`<button class="btn line" id="kvClear">画像を外す</button>`:""}
         <p class="small muted" style="margin:6px 0 0">画像がないときは、背景色の上に名前と期間を出します。</p></div></div>
     <div><label>画像がないときの小見出し</label><input data-b="kicker" value="${v(b.kicker)}" placeholder="例：ブレインスリープ × サウコレ！"></div>
@@ -326,7 +331,7 @@ async function importFacCSV(file){
 function facCSVdownload(all){
   const sel=new Set(A.edit.facilities==="all"?A.facilities.map(f=>f.id):A.edit.facilities||[]);
   const list=all?A.facilities:A.facilities.filter(f=>sel.has(f.id));
-  const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
+  const q=v=>{ let s=String(v??""); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };   // = + - @ で始まる値はExcelで数式にならないよう ' を付ける（CSVインジェクション対策）
   const lines=[["施設ID","施設名","都道府県","市区町村","BS設置","対象"],...list.map(f=>[f.id,f.name,f.pref,f.city,(f.source||[]).includes("bs")?"○":"",sel.has(f.id)?"○":""])].map(r=>r.map(q).join(","));
   const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download=`${all?"施設一覧":"対象施設_"+(A.edit.id||"new")}_${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
@@ -399,9 +404,62 @@ async function load(){
       A.rows.push(...data); if(data.length<1000) break;
     }
   }
+  A.dup=findDups(A.rows);
+  if(A.suspCid!==A.cid){ A.susp=null; A.suspBy={}; A.suspCid=A.cid; }
   draw();
 }
-function view(){ return A.rows.filter(r=>(A.tier==="all"||r.tier_n===+A.tier)&&(A.status==="all"||r.status===A.status)); }
+function view(){ return A.rows.filter(r=>(A.tier==="all"||r.tier_n===+A.tier)&&(A.status==="all"||r.status===A.status)&&(!A.dupOnly||A.dup[r.user_id])); }
+/* 同じ人の重複応募（2026-12-20）：同じキャンペーンで、別のアカウントなのに 電話・住所・お名前・メール のどれかが同じ応募をまとめる。
+   表記ゆれ（全角・半角、空白、ハイフン、丁目・番地）はならしてから比べる。取り消し済みも含める */
+function findDups(rows){
+  const nz=x=>String(x??"").normalize("NFKC").toLowerCase().replace(/[\s\u3000]/g,"");
+  const keyOf={ 電話:r=>String(r.phone||"").replace(/\D/g,""), 住所:r=>nz((r.prefecture||"")+(r.address||"")+(r.building||"")).replace(/[ー−–—‐―]/g,"-").replace(/丁目|番地|番|号/g,"-").replace(/-+/g,"-").replace(/-$/,""),
+    お名前:r=>nz(r.full_name), メール:r=>nz(r.email) };
+  const par={}, find=u=>par[u]===u?u:(par[u]=find(par[u])), why={};
+  for(const r of rows) par[r.user_id]=par[r.user_id]||r.user_id;
+  for(const [k,f] of Object.entries(keyOf)){ const first={};
+    for(const r of rows){ const v=f(r); if(!v||(k==="電話"&&v.length<10)) continue;
+      const u=first[v]; if(!u){ first[v]=r.user_id; continue; } if(u===r.user_id) continue;
+      par[find(r.user_id)]=find(u); (why[r.user_id]=why[r.user_id]||new Set()).add(k); (why[u]=why[u]||new Set()).add(k); } }
+  const groups={}; for(const u of Object.keys(why)) (groups[find(u)]=groups[find(u)]||[]).push(u);
+  const out={}; let g=0;
+  for(const us of Object.values(groups)){ if(us.length<2) continue; g++; const w=new Set(us.flatMap(u=>[...why[u]])); for(const u of us) out[u]={g,why:[...w].join("・"),n:us.length}; }
+  return out;
+}
+/* 怪しい押し方（RPC admin_suspicious）の見出し。数字はサーバー、しきい値と言葉はここ */
+function suspFlags(u){ const f=[];
+  if(u.exact_pos) f.push(["施設とまったく同じ位置で押した ×"+u.exact_pos,"位置の偽装の疑い"]);
+  if(u.same_acc) f.push(["位置の精度がいつも同じ","位置を偽装するアプリの疑い"]);
+  if(u.rapid) f.push(["20分以内に別の施設で押した ×"+u.rapid,"移動が早すぎる"]);
+  if(u.too_fast) f.push(["移動が速すぎて断られた ×"+u.too_fast,""]);
+  if(u.bad_qr) f.push(["違うQRで押そうとした ×"+u.bad_qr,"QRの偽造・使い回しの疑い"]);
+  if(u.no_location) f.push(["位置情報なしで押そうとした ×"+u.no_location,""]);
+  if(u.too_far>=2) f.push(["遠くから押そうとした ×"+u.too_far,"出回ったQRの疑い"]);
+  if(u.daily_limit) f.push(["1日の上限に達した ×"+u.daily_limit,""]);
+  return f; }
+const SUSP_RES={ok:"押せた",bad_qr:"違うQR",no_location:"位置なし",too_far:"遠い",too_fast:"移動が速すぎ",low_accuracy:"位置が粗い",daily_limit:"1日の上限",already:"押印済み",need_qr:"QRなし",out_of_period:"期間外",login_required:"未ログイン",not_in_campaign:"対象外の施設"};
+function suspHTML(){
+  if(!A.susp) return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">怪しい押し方のチェック</h2><button class="btn line" id="suspLoad">チェックする</button></div>
+    <p class="small muted" style="margin:6px 0 0">抽選の前に押してください。施設とまったく同じ位置・違うQR・短時間での移動など、不正の疑いがある参加者を一覧にします。</p></div>`;
+  if(A.susp.err) return `<div class="card msg">チェックできませんでした：${esc(A.susp.err)}</div>`;
+  const us=A.susp.users, hi=us.filter(u=>u.score>=6&&!u.staff).length;
+  return `<div class="card tbl susp"><div class="row" style="justify-content:space-between"><h2 style="margin:0">怪しい押し方のチェック（${us.length}人・うち要確認 ${hi}人）</h2><button class="btn line" id="suspLoad">もう一度チェック</button></div>
+  <p class="small muted" style="margin:6px 0 8px">疑いがあるだけで、不正と決まったわけではありません。気になる応募は下の一覧で「取り消し」にするか、メモを残してください。「運営メンバー」はテスト・デモの分です。</p>
+  ${us.length?`<table><thead><tr><th>判定</th><th>参加者</th><th>スタンプ</th><th>気になる点</th><th>応募</th><th>押した記録</th></tr></thead><tbody>
+  ${us.map(u=>`<tr><td>${u.staff?'<span class="flag gray">運営メンバー</span>':u.score>=6?'<span class="flag">要確認</span>':'<span class="flag gray">参考</span>'}</td>
+    <td>${esc((u.entries[0]||{}).name||"（応募なし）")}<div class="small muted">ID ${esc(u.user)}${u.anonymous?"・ログインなし":""}</div></td>
+    <td>${u.stamps}個<div class="small muted">1日最大 ${u.max_day}</div></td>
+    <td>${suspFlags(u).map(([a,b])=>`<span class="flag" title="${esc(b)}">${esc(a)}</span>`).join("")}</td>
+    <td>${u.entries.map(e=>`No.${e.id}（${e.tier}個・${ST[e.status]||esc(e.status)}）`).join("<br>")||"—"}</td>
+    <td><details><summary>${u.log.length}件</summary><table>${u.log.map(l=>`<tr><td>${esc(fmt(l.at))}</td><td>${esc(l.facility)}</td><td>${esc(SUSP_RES[l.result]||l.result)}</td><td>${l.distance_m!=null?l.distance_m+"m":""}${l.accuracy_m!=null?`（精度${l.accuracy_m}m）`:""}</td></tr>`).join("")}</table></details></td></tr>`).join("")}
+  </tbody></table>`:`<p class="small">気になる押し方は見つかりませんでした。</p>`}</div>`;
+}
+async function loadSusp(){
+  const {data,error}=await A.client.rpc("admin_suspicious",{p_campaign:A.cid});
+  A.susp=error?{err:/admin_suspicious/.test(error.message)?"本番DBに 2026-12-20-consent-suspicious.sql がまだ入っていません":error.message}:data&&data.ok?{users:data.users||[]}:{err:(data&&data.code)||"失敗しました"};
+  A.suspBy={}; for(const u of (A.susp.users||[])) if(!u.staff) A.suspBy[u.user_id]=u;
+  draw();
+}
 function draw(){
   if(A.tab!=="entries") return route();
   const c=camp();
@@ -417,7 +475,12 @@ function draw(){
     <button class="btn line" id="reload">再読み込み</button>
     <button class="btn" id="csv">CSVをダウンロード（${rows.length}件）</button>
   </div>
-  <div class="sum">${Object.entries(ST).map(([k,v])=>`<span>${v} <b>${cnt(k)}</b></span>`).join("")}<span>応募の締め切り <b>${esc(fmt(c.applyUntil||c.end))}</b></span></div></div>
+  <div class="sum">${Object.entries(ST).map(([k,v])=>`<span>${v} <b>${cnt(k)}</b></span>`).join("")}<span>応募の締め切り <b>${esc(fmt(c.applyUntil||c.end))}</b></span></div>
+  ${(()=>{ const us=Object.keys(A.dup||{}), gs=new Set(us.map(u=>A.dup[u].g)).size, n=A.rows.filter(r=>A.dup[r.user_id]).length;
+    return us.length?`<div class="row" style="margin-top:8px;gap:10px"><span class="flag dup">同じ人かもしれない応募 ${gs}組・${n}件</span><label class="chk small"><input type="checkbox" id="dupOnly" ${A.dupOnly?"checked":""}> それだけ表示</label>
+      <span class="small muted">別のアカウントで、電話・住所・お名前・メールのどれかが同じ応募です。同じ人なら1件を残して「取り消し」にしてください。</span></div>`
+      :`<p class="small muted" style="margin:8px 0 0">同じ人の重複応募（電話・住所・お名前・メールが同じ別アカウント）は見つかっていません。</p>`; })()}</div>
+  ${suspHTML()}
   ${t?`<div class="card"><h2>${t.n}個 ${esc(t.label)}（${lottery?"抽選":"全員プレゼント"}）</h2>
     ${lottery?`<div class="row"><div><label>当選数</label><input id="winners" type="number" min="0" value="${t.winners??""}" style="width:110px"></div>
       <button class="btn" id="draw" ${undrawn?"":"disabled"}>未抽選の${undrawn}件から抽選する</button>
@@ -426,10 +489,11 @@ function draw(){
     :`<p class="small muted" style="margin:0">全員プレゼントです。発送したら各行の「発送済み」を押してください。</p>`}</div>`
    :`<div class="card small muted">抽選するときは、上の「特典」で抽選の特典を選んでください。</div>`}
   ${surveyHTML(c)}
-  <div class="card tbl"><table><thead><tr><th>No.</th><th>応募日時</th><th>特典</th><th>状態</th><th>お名前</th><th>フリガナ</th><th>〒</th><th>住所</th><th>建物</th><th>電話</th><th>メール</th><th>スタンプ</th><th>メモ</th><th></th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td>${r.id}</td><td>${esc(fmt(r.applied_at))}</td><td>${r.tier_n}個 ${esc((tiers.find(x=>x.n===r.tier_n)||{}).label||"")}</td>
-    <td class="st ${r.status}">${ST[r.status]||esc(r.status)}</td><td>${esc(r.full_name)}</td><td>${esc(r.full_name_kana)}</td><td>${esc(r.postal_code)}</td><td class="addr">${esc((r.prefecture||"")+r.address)}</td><td>${esc(r.building)}</td><td>${esc(r.phone)}</td><td>${esc(r.email)}</td><td>${r.stamps_count}</td><td>${esc(r.note)}</td>
-    <td>${(r.status==="won"||(r.kind==="gift"&&r.status==="applied"))?`<button class="btn line" data-set="${r.id}|shipped">発送済み</button> `:""}${r.status!=="canceled"&&r.status!=="shipped"?`<button class="btn line" data-set="${r.id}|canceled">取り消し</button> `:""}<button class="btn line" data-note="${r.id}">メモ</button></td></tr>`).join("")||`<tr><td colspan="14" class="muted">応募はまだありません。</td></tr>`}
+  <div class="card tbl"><table><thead><tr><th>No.</th><th>応募日時</th><th>特典</th><th>状態</th><th>確認</th><th>お名前</th><th>フリガナ</th><th>〒</th><th>住所</th><th>建物</th><th>電話</th><th>メール</th><th>スタンプ</th><th>提供への同意</th><th>メモ</th><th></th></tr></thead><tbody>
+  ${rows.map(r=>{ const d=A.dup[r.user_id], sp=(A.suspBy||{})[r.user_id]; return `<tr class="${d?"dupRow":""}"><td>${r.id}</td><td>${esc(fmt(r.applied_at))}</td><td>${r.tier_n}個 ${esc((tiers.find(x=>x.n===r.tier_n)||{}).label||"")}</td>
+    <td class="st ${r.status}">${ST[r.status]||esc(r.status)}</td>
+    <td>${d?`<span class="flag dup" title="${d.n}件が同じ人かもしれません">重複${d.g}：${esc(d.why)}</span>`:""}${sp?`<span class="flag" title="${esc(suspFlags(sp).map(x=>x[0]).join("、"))}">押し方${sp.score>=6?"：要確認":"：参考"}</span>`:""}</td><td>${esc(r.full_name)}</td><td>${esc(r.full_name_kana)}</td><td>${esc(r.postal_code)}</td><td class="addr">${esc((r.prefecture||"")+r.address)}</td><td>${esc(r.building)}</td><td>${esc(r.phone)}</td><td>${esc(r.email)}</td><td>${r.stamps_count}</td><td class="small">${r.consent_at?`${esc(r.consent_share_to)}<br><span class="muted">${esc(fmt(r.consent_at))}</span>`:'<span class="muted">—</span>'}</td><td>${esc(r.note)}</td>
+    <td>${(r.status==="won"||(r.kind==="gift"&&r.status==="applied"))?`<button class="btn line" data-set="${r.id}|shipped">発送済み</button> `:""}${r.status!=="canceled"&&r.status!=="shipped"?`<button class="btn line" data-set="${r.id}|canceled">取り消し</button> `:""}<button class="btn line" data-note="${r.id}">メモ</button></td></tr>`; }).join("")||`<tr><td colspan="16" class="muted">応募はまだありません。</td></tr>`}
   </tbody></table></div>`;
 }
 /* アンケートの集計（キャンペーン設定の survey と、応募の survey 列） */
@@ -447,9 +511,9 @@ function surveyHTML(c){
 }
 function csv(){
   const c=camp(), rows=view(), label=n=>((c.tiers.find(x=>x.n===n)||{}).label||"");
-  const head=["No.","キャンペーン","特典","種類","状態","お名前","フリガナ","郵便番号","都道府県","市区町村・番地","建物名・部屋番号","電話","メール","応募時のスタンプ数","応募日時","抽選日時","発送日時","メモ",...(c.survey||[]).map(q=>"アンケート："+q.q)];
-  const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
-  const lines=[head,...rows.map(r=>[r.id,c.name,`${r.tier_n}個 ${label(r.tier_n)}`,r.kind==="lottery"?"抽選":"全員",ST[r.status]||r.status,r.full_name,r.full_name_kana,r.postal_code,r.prefecture,r.address,r.building,r.phone,r.email,r.stamps_count,fmt(r.applied_at),fmt(r.drawn_at),fmt(r.shipped_at),r.note,...(c.survey||[]).map(q=>ans(r,q))])].map(a=>a.map(q).join(","));
+  const head=["No.","キャンペーン","特典","種類","状態","お名前","フリガナ","郵便番号","都道府県","市区町村・番地","建物名・部屋番号","電話","メール","応募時のスタンプ数","応募日時","抽選日時","発送日時","メモ","提供先（同意）","同意日時","重複の疑い","押し方のチェック",...(c.survey||[]).map(q=>"アンケート："+q.q)];
+  const q=v=>{ let s=String(v??""); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };   // = + - @ で始まる値はExcelで数式にならないよう ' を付ける（CSVインジェクション対策）
+  const lines=[head,...rows.map(r=>[r.id,c.name,`${r.tier_n}個 ${label(r.tier_n)}`,r.kind==="lottery"?"抽選":"全員",ST[r.status]||r.status,r.full_name,r.full_name_kana,r.postal_code,r.prefecture,r.address,r.building,r.phone,r.email,r.stamps_count,fmt(r.applied_at),fmt(r.drawn_at),fmt(r.shipped_at),r.note,r.consent_share_to,fmt(r.consent_at),A.dup[r.user_id]?`重複${A.dup[r.user_id].g}（${A.dup[r.user_id].why}）`:"",(A.suspBy||{})[r.user_id]?suspFlags(A.suspBy[r.user_id]).map(x=>x[0]).join("／"):"",...(c.survey||[]).map(q=>ans(r,q))])].map(a=>a.map(q).join(","));
   const blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv"}); // Excelで文字化けしないようBOM付きUTF-8
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download=`応募_${c.id}${A.tier==="all"?"":"_"+A.tier+"個"}${A.status==="all"?"":"_"+ST[A.status]}_${new Date().toISOString().slice(0,10)}.csv`;
@@ -472,6 +536,7 @@ document.addEventListener("change",e=>{
   if(e.target.id==="cid"){ A.cid=e.target.value; A.tier="all"; load(); }
   if(e.target.id==="tier"){ A.tier=e.target.value; draw(); }
   if(e.target.id==="status"){ A.status=e.target.value; draw(); }
+  if(e.target.id==="dupOnly"){ A.dupOnly=e.target.checked; draw(); }
 });
 document.addEventListener("input",e=>{ if(e.target.id==="facQ"){ A.facQ=e.target.value; $("#facbox").innerHTML=facListHTML(A.edit); } });
 document.addEventListener("click",async e=>{
@@ -496,6 +561,7 @@ document.addEventListener("click",async e=>{
   }
   if(t.id==="reload") return load();
   if(t.id==="csv") return csv();
+  if(t.id==="suspLoad"){ t.disabled=true; t.textContent="チェックしています…"; return loadSusp(); }
   if(t.id==="draw"){
     const w=parseInt($("#winners").value,10);
     if(!(w>=0)){ alertBox("当選数を入れてください"); return; }

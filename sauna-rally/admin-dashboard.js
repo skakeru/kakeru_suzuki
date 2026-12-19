@@ -220,7 +220,7 @@ function campFacRows(){
   return rows.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.pref||"")}${esc(f.city||"")}</td><td class="dash-num"><b>${n(f.stamps)}</b></td><td style="width:25%"><div class="dash-hb" style="display:block"><div class="tr"><i style="width:${f.stamps/max*100}%"></i></div></div></td><td class="dash-num">${n(f.participants)}</td><td class="dash-num">${n(f.perks)}</td></tr>`).join("")||`<tr><td colspan="6" class="muted">当てはまる施設はありません</td></tr>`;
 }
 function dl(name,rows){
-  const q=v=>{ const s=String(v??""); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
+  const q=v=>{ let s=String(v??""); if(/^[=+\-@\t\r]/.test(s)) s="'"+s; return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };   // = + - @ で始まる値はExcelで数式にならないよう ' を付ける（CSVインジェクション対策）
   const blob=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"});   // Excelで文字化けしないようBOM付き
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }

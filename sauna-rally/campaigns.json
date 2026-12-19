@@ -114,27 +114,36 @@
     ],
     "tiers": [
       {
-        "n": 3,
-        "label": "オリジナルステッカー",
+        "n": 1,
+        "label": "雲上整眠ステッカー",
         "kind": "handout"
       },
       {
+        "n": 5,
+        "label": "TOTONOW×雲上整眠 コラボTシャツ（Lサイズ）",
+        "kind": "lottery",
+        "winners": 20
+      },
+      {
         "n": 10,
-        "label": "コラボTシャツ",
-        "kind": "lottery"
+        "label": "サ枕（単品）",
+        "kind": "lottery",
+        "winners": 10
       },
       {
         "n": 20,
-        "label": "サ枕",
-        "kind": "lottery"
+        "label": "ブレインスリープピロー（STANDARD／アクティブエア ホワイト）",
+        "kind": "lottery",
+        "winners": 5
       },
       {
         "n": 30,
-        "label": "マットレス",
-        "kind": "lottery"
+        "label": "雲上整眠セット（ブレインスリープピロー＆マットレスフロート）",
+        "kind": "lottery",
+        "winners": 1
       }
     ],
-    "tiersNote": "特典の内容と個数は調整中です（例）。応募が必要な特典は、条件の数に届くとこの画面から応募できます（LINEかGoogleでのログインと、プロフィールへのお届け先の登録が必要です）。",
+    "tiersNote": "ステッカーは1個目のスタンプで、施設の受付にてプレゼントします（なくなり次第終了）。5個以上の特典は抽選で、条件の数に届くとこの画面から応募できます（LINEかGoogleでのログインと、プロフィールへのお届け先の登録が必要です）。雲上整眠セットのマットレスはサイズを選べます。スタンプは1施設につき1個です。",
     "banner": {
       "bg": "linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",
       "ink": "#FFFFFF",
@@ -142,7 +151,14 @@
       "kicker": "ブレインスリープ × サウコレ！",
       "image": "img/kv/unjo-seimin-2027.jpg"
     },
-    "applyUntil": "2027-03-25T23:59:59+09:00"
+    "applyUntil": "2027-03-25T23:59:59+09:00",
+    "tierImages": {
+      "1": "img/tiers/unjo-seimin-2027-1.jpg",
+      "5": "img/tiers/unjo-seimin-2027-5.jpg",
+      "10": "img/tiers/unjo-seimin-2027-10.jpg",
+      "20": "img/tiers/unjo-seimin-2027-20.jpg",
+      "30": "img/tiers/unjo-seimin-2027-30.jpg"
+    }
   },
   {
     "id": "hoshino-sauna-collection",

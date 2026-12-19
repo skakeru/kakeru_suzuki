@@ -176,6 +176,12 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .form label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--navy-ink)}
 .form label .opt{font-weight:400;color:var(--muted)}
 .form label .req{font-weight:400;color:var(--warn);font-size:11px}
+.hist-more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--navy);padding:10px 0;text-align:center;border-top:1px solid var(--line);list-style:none}
+.hist-more summary::-webkit-details-marker{display:none}
+.hist-more[open] summary{display:none}
+.consent{margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:10px;font-size:12.5px;line-height:1.6}
+.consent label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.consent input{width:20px;height:20px;flex:none;margin-top:1px}
 .form input{font:inherit;font-weight:400;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);width:100%;box-sizing:border-box}
 .form input:focus{outline:2px solid var(--sky);border-color:var(--sky)}
 .form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1153,6 +1159,7 @@ async function startApply(cid,n){
       ${needSurvey(c)?`<div id="survey" style="margin:4px 0 0;padding-top:8px;border-top:1px solid var(--line)"><div class="small" style="font-weight:700;color:var(--navy)">アンケートにご協力ください</div>
         ${c.survey.map((q,i)=>`<div class="survey-q" data-sq="${i}"><div class="qt">${esc(q.q)}${q.required?' <span style="color:var(--warn)">＊必須</span>':""}${q.type==="multi"?' <span class="muted small">（いくつでも）</span>':""}</div>
           ${q.type==="text"?`<textarea maxlength="500"></textarea>`:(q.options||[]).map(o=>`<label><input type="${q.type==="multi"?"checkbox":"radio"}" name="sq${i}" value="${esc(o)}"> ${esc(o)}</label>`).join("")}</div>`).join("")}</div>`:""}
+      ${c.shareTo?`<div class="consent"><label><input type="checkbox" id="applyConsent"> <span>入力したお届け先（お名前・住所・電話番号・メールアドレス）と応募の内容を、景品の発送・当選のご連絡・キャンペーンの集計のために、株式会社HIDANE（運営）から<b>${esc(c.shareTo)}</b>に提供することに同意します。<a href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></span></label></div>`:""}
       <div id="applyErr" class="verdict ng" hidden style="margin-top:10px"></div>
       <button type="button" style="margin-top:10px" class="btn btn-primary btn-block" data-applydo="${cid}|${n}">${t.kind==="lottery"?"抽選に応募する":"応募する"}</button>`;
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="景品の応募"><div class="grab"></div>
@@ -1328,16 +1335,39 @@ function myStatsHTML(){
     ${camps.length?`<div class="rows" style="margin-top:10px">${camps.map(c=>`<button class="row" data-camp="${c.id}" style="grid-template-columns:1fr auto"><span style="min-width:0"><span class="nm">${esc(c.name)}</span><br><span class="meta">${fmtJP(c.start)}〜${fmtJP(c.end)}</span></span><span class="pill">${campStamps(c.id).length}個</span></button>`).join("")}</div>`:""}
     <div style="margin-top:10px"><button class="btn btn-line btn-block" data-view="book">スタンプ帳を見る</button></div></div>`;
 }
+/* マイページ：最近押したスタンプ（新しい順。10件まで出し、残りは「もっと見る」） */
+function myHistoryHTML(){
+  const list=[...S.stamps].filter(x=>S.F[x.fid]).sort((a,b)=>b.t-a.t);
+  const row=(x,i)=>{ const f=S.F[x.fid], c=x.cid?campById(x.cid):null;
+    return `<button class="row" data-open="${f.id}"><span class="mini">${stampSVG(f,{date:x.t,k:"h"+i})}</span>
+      <span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDate(x.t)} ${fmtTime(x.t)}${c?`・<span style="color:#8A5A08">${esc(c.name)}</span>`:""}${x.demo?"・デモ":""}</span></span><span></span></button>`; };
+  const head=list.slice(0,10), rest=list.slice(10);
+  return `<div class="card"><h2>最近押したスタンプ</h2>
+    ${list.length?`<div class="rows">${head.map(row).join("")}</div>
+      ${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map((x,i)=>row(x,i+10)).join("")}</div></details>`:""}`
+    :`<p class="small muted" style="margin:0">まだスタンプがありません。サウナに着いたら、施設の画面から押してみましょう。</p>`}</div>`;
+}
+/* マイページ：お問い合わせ（プライバシーポリシーの窓口と同じアドレス） */
+const CONTACT_MAIL="saunacolle9tion@gmail.com";
+function myContactHTML(){
+  const sub=encodeURIComponent("サウナコレクションスタンプラリーについて");
+  return `<div class="card"><h2>お問い合わせ</h2>
+    <p class="small muted" style="margin:0 0 10px">スタンプが押せない、景品のお届けについて、アカウントや記録の削除のご希望などは、メールでご連絡ください。</p>
+    <a class="btn btn-line btn-block" href="mailto:${CONTACT_MAIL}?subject=${sub}">メールで問い合わせる</a>
+    <p class="small muted" style="margin:8px 0 0;text-align:center">${CONTACT_MAIL}</p></div>`;
+}
 function renderMy(){
   $("#view-my").innerHTML=`
   ${profileCardHTML()}
   ${myStatsHTML()}
+  ${myHistoryHTML()}
   <div class="card"><h2>あそびかた</h2>
     <ul class="rule-list">
       <li><span class="k">1</span><span>サウナに着いたら、TOPや地図から施設を選んで<b>「スタンプを押す」</b>を押します。その場で現在地を確かめます。</span></li>
       <li><span class="k">2</span><span>施設から<b>半径${RULES.radius}m以内</b>なら押せます。施設ごとに1つ、スタンプ帳に集まります。</span></li>
       <li><span class="k">3</span><span><b>キャンペーン</b>の対象施設では、施設のQRコードを読み取って押すと、キャンペーンのスタンプになり、特典の対象になります。</span></li>
     </ul></div>
+  ${myContactHTML()}
   <p class="small muted" style="text-align:center;margin:4px 0 16px"><a href="privacy.html" style="color:inherit">プライバシーポリシー</a></p>
   ${/[?&#]demo=1/.test(location.href)||S.demo?`<div class="card"><h2>デモと記録</h2>
     <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
@@ -1444,6 +1474,7 @@ document.addEventListener("click",e=>{
     const fm=$("#applyForm"), er=$("#applyErr"), showErr=(m,el)=>{ er.hidden=false; er.textContent=m; if(el) el.focus(); };
     const ad=readAddrForm(fm); if(ad.err) return showErr(ad.err,ad.el);
     let sv=null; if(camp&&needSurvey(camp)){ const r=readSurvey(camp); if(r.err) return showErr(r.err); sv=r.v; }
+    const cs=$("#applyConsent"); if(cs&&!cs.checked) return showErr(`${camp.shareTo}への情報提供に同意いただくと応募できます。`,cs);
     er.hidden=true; const label=t.textContent; t.disabled=true; t.textContent="送信しています…";
     (async()=>{
       try{ await SERVER.saveProfile(ad.p); }

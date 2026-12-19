@@ -6,6 +6,10 @@
     "organizer": "ブレインスリープ",
     "summary": "ブレインスリープ「雲上整眠」のマットレス・ピローを置いているサウナをめぐるキャンペーン。集めた数に応じて特典があります。",
     "stampLabel": "UNJO SEIMIN",
+    "stampArt": {
+      "image": "img/campaign-stamps/unjo-seimin-2027.png",
+      "ink": "#23262C"
+    },
     "start": "2027-01-25T00:00:00+09:00",
     "end": "2027-03-25T23:59:59+09:00",
     "checkin": "qr+gps",

@@ -1075,6 +1075,7 @@ function renderHome(){
       <div class="val"><b class="num">${n}</b><span class="num">/ ${total} 施設</span></div></div>
     <div style="min-width:0"><div class="eyebrow" style="color:var(--muted)">サウナコレクション</div><div class="rally-name">全国のサウナをめぐってスタンプを集めよう</div>
       <div class="next">施設の近くで現在地を取得すると押せます。</div></div></div></div>
+  ${playHTML()}
   ${locHTML()}
   <div class="card"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.stamps.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2><div class="rows">${near}</div></div>`;
   if($("#kv")){ $("#kv").scrollLeft=kvx; $("#kv").dispatchEvent(new Event("scroll")); }
@@ -1198,20 +1199,28 @@ const HT_ARROW=`<svg class="ar" viewBox="0 0 14 14" fill="none" stroke="currentC
 const HT_ICON={
   qr:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="2.5"/><rect x="9" y="7" width="6" height="6" rx="1"/><rect x="17" y="7" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M17 15h2v2M23 15v6h-4M17 19v2" stroke-linecap="round"/><path d="M10 25h12" stroke-linecap="round"/></svg>`,
   scan:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="14" height="27" rx="3"/><path d="M14 26h4"/><path d="M12 9V7h2M20 7h2v2M12 17v2h2M22 17v2h-2"/><path d="M5 13h22" stroke="#F4D27A"/></svg>`,
+  pin:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 29s-9-8-9-15a9 9 0 0 1 18 0c0 7-9 15-9 15z"/><path d="M12.5 15.5q-1.3-1.5 0-3t0-3M16 15.5q-1.3-1.5 0-3t0-3M19.5 15.5q-1.3-1.5 0-3t0-3" stroke="#F4D27A"/></svg>`,
+  here:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2.5" width="16" height="27" rx="3"/><path d="M14 26h4"/><path d="M16 19s-4-3.6-4-6.6a4 4 0 0 1 8 0c0 3-4 6.6-4 6.6z" stroke="#F4D27A"/><circle cx="16" cy="12.4" r="1.2" fill="#F4D27A" stroke="none"/></svg>`,
+  book:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5c3.5-1.5 7.5-1.5 11 1v19c-3.5-2.5-7.5-2.5-11-1z"/><path d="M27 6.5c-3.5-1.5-7.5-1.5-11 1v19c3.5-2.5 7.5-2.5 11-1z"/><circle cx="21.5" cy="14" r="3.2" stroke="#F4D27A"/><circle cx="10.5" cy="14" r="3.2" stroke="#F4D27A" stroke-dasharray="2 1.6"/></svg>`,
   stamp:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="12" stroke="#F4D27A" stroke-dasharray="3 2.2"/><path d="M10.5 16.5l3.8 3.8 7.4-8"/></svg>`
 };
+/* 3ステップの図（steps：[アイコン, 見出し, 補足]。補足はHTML可・定数だけ渡す） */
+function stepsBox(title, steps, note){
+  return `<div class="howto" role="group" aria-label="${title}">
+    <div class="ht">${title}</div>
+    <div class="steps">${steps.map(([k,t,sub],i)=>`<div class="st"><div class="ic"><i>${i+1}</i>${HT_ICON[k]}</div><b>${t}</b><span>${sub}</span></div>`).join(HT_ARROW)}</div>
+    ${note?`<div class="nt">${note}</div>`:""}
+  </div>`;
+}
 function howtoHTML(c){
   const gps=c.checkin.includes("gps");
-  const st=(k,n,t,sub)=>`<div class="st"><div class="ic"><i>${n}</i>${HT_ICON[k]}</div><b>${t}</b><span>${sub}</span></div>`;
-  return `<div class="howto" role="group" aria-label="スタンプの押し方">
-    <div class="ht">スタンプの押し方</div>
-    <div class="steps">
-      ${st("qr",1,"施設の受付","QRコードを<br>探す")}${HT_ARROW}
-      ${st("scan",2,"読み取る",gps?"下のボタンか<br>カメラで（位置ON）":"下のボタンか<br>カメラで")}${HT_ARROW}
-      ${st("stamp",3,"スタンプGET","1施設1個<br>スタンプ帳にも")}
-    </div>
-    <div class="nt">${c.howto?esc(c.howto)+"<br>":""}※ 会場ポスターのQRは案内用です（スタンプは押せません）</div>
-  </div>`;
+  return stepsBox("スタンプの押し方",[["qr","施設の受付","QRコードを<br>探す"],["scan","読み取る",gps?"下のボタンか<br>カメラで（位置ON）":"下のボタンか<br>カメラで"],["stamp","スタンプGET","1施設1個<br>スタンプ帳にも"]],
+    `${c.howto?esc(c.howto)+"<br>":""}※ 会場ポスターのQRは案内用です（スタンプは押せません）`);
+}
+/* TOP：サウナコレクション（ふだんのスタンプ帳）の遊び方 */
+function playHTML(){
+  return stepsBox("遊び方",[["pin","サウナへ","地図で<br>施設を探す"],["here","近くで押す",`${RULES.radius}m以内で<br>現在地ON`],["book","スタンプ帳へ","1施設1個<br>全国制覇へ"]],
+    S.campaigns.some(c=>phase(c,Date.now())!=="after")?`キャンペーン対象の施設では、受付のQRでキャンペーンのスタンプも貯まります`:"");
 }
 function renderCamp(){
   const c=S.campId&&campById(S.campId);
@@ -1361,12 +1370,6 @@ function renderMy(){
   ${profileCardHTML()}
   ${myStatsHTML()}
   ${myHistoryHTML()}
-  <div class="card"><h2>あそびかた</h2>
-    <ul class="rule-list">
-      <li><span class="k">1</span><span>サウナに着いたら、TOPや地図から施設を選んで<b>「スタンプを押す」</b>を押します。その場で現在地を確かめます。</span></li>
-      <li><span class="k">2</span><span>施設から<b>半径${RULES.radius}m以内</b>なら押せます。施設ごとに1つ、スタンプ帳に集まります。</span></li>
-      <li><span class="k">3</span><span><b>キャンペーン</b>の対象施設では、施設のQRコードを読み取って押すと、キャンペーンのスタンプになり、特典の対象になります。</span></li>
-    </ul></div>
   ${myContactHTML()}
   <p class="small muted" style="text-align:center;margin:4px 0 16px"><a href="privacy.html" style="color:inherit">プライバシーポリシー</a></p>
   ${/[?&#]demo=1/.test(location.href)||S.demo?`<div class="card"><h2>デモと記録</h2>

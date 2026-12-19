@@ -132,7 +132,6 @@ function drawMembers(){ $("#main").innerHTML=membersHTML(); }
 const JST=iso=>{ if(!iso) return ""; const d=new Date(Date.parse(iso)+9*3600e3); return d.toISOString().slice(0,19); };   // 入力欄（日本時間）
 const ISO=v=>v?(v.length===16?v+":00":v)+"+09:00":null;
 const ymd=iso=>iso?new Date(Date.parse(iso)+9*3600e3).toISOString().slice(0,10).replace(/-/g,"/"):"";
-const HOWTO_DEFAULT="対象施設の受付にある施設別QRを読み取ると、スタンプが貯まります（1施設につき1個）。";
 function newCamp(){ return {id:"",name:"",nameNote:"",organizer:"",summary:"",stampLabel:"",start:"",end:"",checkin:"qr+gps",radius:1000,cardSlots:10,facilities:[],tiers:[{n:1,label:"",kind:"handout",image:""}],tiersNote:"",survey:[],howto:"",apply:true,applyUntil:"",banner:{bg:"linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",ink:"#FFFFFF",accent:"#F4D27A",kicker:"",image:""},published:false,sort:(A.allCamps||[]).length,_new:true}; }
 function phaseLabel(c){ const n=Date.now(); return n<Date.parse(c.start)?"開始前":n>Date.parse(c.end)?"終了":"開催中"; }
 function imgURL(u){ return !u?"":/^https?:/.test(u)?u:u; }
@@ -198,7 +197,7 @@ function drawEditor(){
     <div><label class="chk"><input type="checkbox" data-k="apply" ${c.apply!==false?"checked":""}> このアプリで景品の応募を受け付ける</label></div>
     <div><label>応募の締め切り（空欄なら終了日時）</label><input type="datetime-local" step="1" data-k="applyUntil" value="${JST(c.applyUntil)}"></div>
 
-    <div class="full"><label>参加方法の案内（キャンペーン画面の上部に出ます。空欄なら標準の文）</label><textarea data-k="howto" placeholder="${esc(HOWTO_DEFAULT)}">${v(c.howto)}</textarea></div>
+    <div class="full"><label>押し方の補足（キャンペーン画面上部の「スタンプの押し方」の図の下に小さく出ます。空欄なら出ません）</label><textarea data-k="howto" placeholder="例：QRコードは各施設のフロントにあります。">${v(c.howto)}</textarea></div>
 
     <div class="sec">応募時のアンケート（任意）</div>
     <div class="full"><p class="small muted" style="margin:0 0 8px">景品に応募するときに答えてもらう設問です（同じキャンペーンでは最初の応募のときだけ聞きます）。回答は「景品の応募」タブの集計とCSVで見られます。</p>

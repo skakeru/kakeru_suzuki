@@ -234,9 +234,17 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .perk.wait{background:#FFF4DF;color:#8A5A08;border:2px solid #F2C36B}
 .perk.done{background:var(--ok-soft);color:#0E6E53;border:2px solid #8FD6BC}
 .perk .pst{font-size:12px;font-weight:900;padding:2px 10px;border-radius:999px;background:#fff;white-space:nowrap}
-.howto{border-radius:14px;padding:12px 14px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;line-height:1.6;display:flex;gap:10px;align-items:flex-start}
-.howto svg{flex:none;width:22px;height:22px;margin-top:1px}
-.howto small{display:block;font-weight:500;opacity:.85;font-size:12px;margin-top:2px}
+.howto{border-radius:14px;padding:12px 10px 10px;background:var(--navy);color:#fff}
+.howto .ht{font-size:12px;font-weight:700;letter-spacing:.08em;opacity:.8;text-align:center;margin-bottom:8px}
+.howto .steps{display:flex;align-items:flex-start;justify-content:space-between;gap:2px}
+.howto .st{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.howto .ic{position:relative;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.13);display:flex;align-items:center;justify-content:center}
+.howto .ic svg{width:30px;height:30px}
+.howto .ic i{position:absolute;left:-3px;top:-3px;width:20px;height:20px;border-radius:50%;background:#F4D27A;color:var(--navy-ink);font:900 12px/20px system-ui,sans-serif;font-style:normal}
+.howto .st b{font-size:13px;line-height:1.3}
+.howto .st span{font-size:11px;opacity:.8;line-height:1.35}
+.howto .ar{flex:none;width:14px;margin-top:21px;opacity:.55}
+.howto .nt{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:11px;opacity:.85;line-height:1.5;text-align:center}
 .gifts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 @media (min-width:520px){.gifts{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .gift{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
@@ -430,7 +438,6 @@ function isSaucolle(f){ return Array.isArray(f.source)&&f.source.includes("sauco
 function campById(id){ return S.campaigns.find(c=>c.id===id); }
 /* キャンペーンの形をそろえる：特典の写真（config の tierImages）を各特典に、アンケート（survey）は配列に */
 function campNorm(c){ const im=c.tierImages||{}; return {cardSlots:30,...c,tiers:(c.tiers||[]).map(t=>({...t,image:t.image||im[t.n]||""})),survey:Array.isArray(c.survey)?c.survey:[]}; }
-const HOWTO_DEFAULT="対象施設の受付にある施設別QRを読み取ると、スタンプが貯まります（1施設につき1個）。";
 function perkAt(cid,n){ const k=cid+":"+n; return S.perksServer[k]||S.perks[k]||null; }
 function campFacilities(c){ return c.facilities==="all" ? S.facilities : S.facilities.filter(f=>c.facilities.includes(f.id)); }
 function inCamp(c,fid){ return c.facilities==="all" ? !!S.F[fid] : c.facilities.includes(fid); }
@@ -1132,6 +1139,26 @@ function adminDemoHTML(c){
     ${real!=="open"?`<button class="btn btn-line" id="previewToggle" style="min-height:32px;padding:4px 10px;font-size:12px">${PREVIEW?"本来の表示に戻す":"開催中の表示にする"}</button>`:""}
   </div>`;
 }
+/* キャンペーン画面上部：スタンプの押し方を3ステップの図で */
+const HT_ARROW=`<svg class="ar" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2l5 5-5 5"/></svg>`;
+const HT_ICON={
+  qr:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="2.5"/><rect x="9" y="7" width="6" height="6" rx="1"/><rect x="17" y="7" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M17 15h2v2M23 15v6h-4M17 19v2" stroke-linecap="round"/><path d="M10 25h12" stroke-linecap="round"/></svg>`,
+  scan:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="14" height="27" rx="3"/><path d="M14 26h4"/><path d="M12 9V7h2M20 7h2v2M12 17v2h2M22 17v2h-2"/><path d="M5 13h22" stroke="#F4D27A"/></svg>`,
+  stamp:`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="12" stroke="#F4D27A" stroke-dasharray="3 2.2"/><path d="M10.5 16.5l3.8 3.8 7.4-8"/></svg>`
+};
+function howtoHTML(c){
+  const gps=c.checkin.includes("gps");
+  const st=(k,n,t,sub)=>`<div class="st"><div class="ic"><i>${n}</i>${HT_ICON[k]}</div><b>${t}</b><span>${sub}</span></div>`;
+  return `<div class="howto" role="group" aria-label="スタンプの押し方">
+    <div class="ht">スタンプの押し方</div>
+    <div class="steps">
+      ${st("qr",1,"施設の受付","QRコードを<br>探す")}${HT_ARROW}
+      ${st("scan",2,"読み取る",gps?"下のボタンか<br>カメラで（位置ON）":"下のボタンか<br>カメラで")}${HT_ARROW}
+      ${st("stamp",3,"スタンプGET","1施設1個<br>スタンプ帳にも")}
+    </div>
+    <div class="nt">${c.howto?esc(c.howto)+"<br>":""}※ 会場ポスターのQRは案内用です（スタンプは押せません）</div>
+  </div>`;
+}
 function renderCamp(){
   const c=S.campId&&campById(S.campId);
   if(!c){
@@ -1157,7 +1184,7 @@ function renderCamp(){
   <div class="camp-kv">${kvCardHTML(c,"div")}</div>
   ${banner}
   ${adminDemo(c.id)?adminDemoHTML(c):""}
-  ${ph!=="after"?`<div class="howto"><span>${icoQR}</span><span>${esc(c.howto||HOWTO_DEFAULT)}<small>会場のポスターのQRは、この案内ページを開くためのものです。スタンプは押せません。</small></span></div>`:""}
+  ${ph!=="after"?howtoHTML(c):""}
   ${ph!=="after"||S.demo?`<button class="btn btn-scan btn-stamp btn-block" data-scan="${c.id}"><span style="display:inline-flex;width:22px;height:22px">${icoQR}</span>QRコードを読み取る</button>`:""}
   <div class="card">
     <div class="eyebrow" style="color:var(--muted)">CAMPAIGN${c.organizer?"・"+esc(c.organizer):""}</div>
@@ -1177,12 +1204,6 @@ function renderCamp(){
     <div class="gifts">${c.tiers.map(t=>`<div class="gift ${n>=t.n?"on":""}"><div class="ph ${t.image?"":"noimg"}" ${t.image?`style="background-image:url('${esc(t.image)}')" role="img" aria-label="${esc(t.label)}"`:""}><span class="nb">${t.n}個</span>${t.image?"":"🎁"}</div>
       <div class="bd"><span class="nm">${esc(t.label)}</span><span class="kd">${t.kind==="handout"?"施設の受付でその場でお渡し":t.kind==="lottery"?`後日抽選${t.winners?`（${t.winners}名）`:""}`:"応募した全員にお届け"}${n>=t.n?"・条件クリア":""}</span></div></div>`).join("")}</div>
     ${c.tiersNote?`<p class="small muted" style="margin:8px 0 0">${esc(c.tiersNote)}</p>`:""}</div>`:""}
-  <div class="card"><h2>${icoQR}スタンプの押し方</h2>
-    <ul class="rule-list">
-      <li><span class="k">1</span><span>対象施設の受付などにある<b>QRコードを、上の「QRコードを読み取る」かスマホのカメラで読み取ります</b>。${c.checkin.includes("gps")?"読み取ると、現在地を確かめてスタンプが押されます。":"読み取るとスタンプが押されます。位置情報は使いません。"}会員登録は要りません。</span></li>
-      ${c.checkin.includes("gps")?`<li><span class="k">2</span><span>「キャンペーンのスタンプを押す」を押すと、<b>施設のおおよそ近く（半径${fmtDist(c.radius||RULES.campRadius)}以内）にいるか</b>を確かめます。QRコードを遠くから使われないためのもので、館内で位置が少しずれても押せます。位置情報の利用を許可してください。</span></li>`:""}
-      <li><span class="k">${c.checkin.includes("gps")?3:2}</span><span>1施設につき1つ。<b>QRを1回読み取るだけで、このキャンペーンとサウナコレクションのスタンプ帳の両方に入ります</b>（別の操作は要りません）。</span></li>
-    </ul></div>
   <div class="card"><h2>対象施設<span class="small muted num" style="margin-left:auto;font-weight:500">${fl.length}施設</span></h2>
     <div id="cmap" class="lmap" role="region" aria-label="対象施設の地図"></div>
     <p class="small muted" style="margin:8px 0 0">水色のピンはこのキャンペーンでスタンプを押した施設です。</p></div>

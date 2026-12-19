@@ -615,7 +615,7 @@ function stampSVG(f, opt={}){
    計測リンクは設定ページのダッシュボード（キャンペーン）の「計測リンクを作る」で作る。ログインから戻ってきたときは数えない */
 const ARRIVAL=(()=>{ try{
   const u=new URL(location.href), q=u.searchParams;
-  if(["code","error","state"].some(k=>q.has(k))||localStorage.getItem("saucolle-auth-pending")) return null;
+  if(["code","error","state","lg","mt"].some(k=>q.has(k))||localStorage.getItem("saucolle-auth-pending")) return null;   // ログインの戻り・アプリ内ブラウザからの開き直しは数えない（元の記録はログイン時に引き継ぐ）
   const clean=v=>String(v||"").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,32);
   const ALIAS={ig:"instagram",insta:"instagram",tw:"x",twitter:"x",fb:"facebook",brainsleep:"bs"};
   let source=clean(q.get("from")||q.get("utm_source")), medium=source?(clean(q.get("utm_medium")).slice(0,16)||"link"):"";
@@ -786,6 +786,15 @@ const SERVER = { on:false, client:null, user:null,
     const c=window.SAUNA_RALLY_CONFIG; if(!c||!c.supabaseUrl||!c.supabaseAnonKey) return;
     await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; sc.integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5"; sc.crossOrigin="anonymous"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
     this.client=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+    { // アプリ内ブラウザから開き直したとき（?lg=google&mt=合言葉）：合言葉を覚えて、URLからは消す
+      const q=new URLSearchParams(location.search);
+      if(q.has("lg")||q.has("mt")||q.has("openExternalBrowser")){
+        if(q.get("mt")) try{ localStorage.setItem(EXT_MERGE_KEY,JSON.stringify({token:q.get("mt"),t:Date.now()})); }catch(e){}
+        if(q.get("lg")==="google") this.openLoginAfterInit=true;
+        ["openExternalBrowser","mt","lg"].forEach(k=>q.delete(k));
+        history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash);
+      }
+    }
     if(await this.afterRedirect()==="redirecting") return;
     let {data:{session}}=await this.client.auth.getSession();
     if(!session){ const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error; session=r.data.session; }
@@ -820,7 +829,7 @@ const SERVER = { on:false, client:null, user:null,
     S.entries=[]; if(!this.isMember()) return;
     const {data,error}=await this.client.from("prize_entries").select("*").eq("user_id",this.user.id);
     if(error){ console.warn("entries",error); return; }
-    S.entries=data.map(r=>({cid:r.campaign_id,n:r.tier_n,status:r.status,at:Date.parse(r.applied_at),survey:!!r.survey}));
+    S.entries=data.map(r=>({id:r.id,cid:r.campaign_id,n:r.tier_n,status:r.status,at:Date.parse(r.applied_at),survey:!!r.survey,mailed:!!r.win_notified_at}));
   },
   /* 受付で手渡しする特典（ステッカー等）の受け取り記録。匿名でも記録できる */
   perksOn:false,
@@ -869,8 +878,8 @@ const SERVER = { on:false, client:null, user:null,
     /* 匿名なら合言葉（begin_merge）を発行してから、ふつうにログインし、戻ってきたら finish_merge で匿名のスタンプを移す。
        以前は先に linkIdentity を試していたが、すでに登録済みのLINE/Google（ログアウト後や別の端末）だと
        失敗してからログインをやり直すため、アカウント選択が2回出ていた。finish_merge は新規でも移せるので、最初からこちらだけにする */
-    let token=null;
-    if(this.user&&this.user.is_anonymous){
+    let token=extMergeToken();  // アプリ内ブラウザから開き直したときは、そちらの匿名スタンプを引き継ぐ
+    if(!token&&this.user&&this.user.is_anonymous){
       const r=await this.client.rpc("begin_merge");
       if(r.error) console.warn("begin_merge",r.error); else token=r.data;
     }
@@ -910,8 +919,8 @@ const SERVER = { on:false, client:null, user:null,
   async googleIdToken(resp){
     if(!resp||!resp.credential) return;
     try{
-      let token=null;
-      if(this.user&&this.user.is_anonymous){ const r=await this.client.rpc("begin_merge"); if(r.error) console.warn("begin_merge",r.error); else token=r.data; }
+      let token=extMergeToken();
+      if(!token&&this.user&&this.user.is_anonymous){ const r=await this.client.rpc("begin_merge"); if(r.error) console.warn("begin_merge",r.error); else token=r.data; }
       setPending({provider:"google",token,step:"signin",to:location.href,t:Date.now()});
       const {error}=await this.client.auth.signInWithIdToken({provider:"google",token:resp.credential,nonce:this.gsiRaw});
       if(error) throw error;
@@ -945,7 +954,7 @@ const SERVER = { on:false, client:null, user:null,
         const {data:r,error}=await this.client.rpc("finish_merge",{p_token:p.token});
         NOTICE=error?"ログインしました（スタンプの引き継ぎに失敗しました）":r&&r.moved?`ログインしました。この端末のスタンプ${r.moved}個を引き継ぎました`:r&&r.code==="same_user"?"ログインしました。これまでのスタンプはそのまま残ります":"ログインしました";
       } else NOTICE="ログインしました";
-      setPending(null); this.justLoggedIn=true;
+      setPending(null); this.justLoggedIn=true; try{ localStorage.removeItem(EXT_MERGE_KEY); }catch(e){}
     }
   },
   async logout(){
@@ -976,10 +985,43 @@ function userPicture(u){
 function userProvider(u){ const a=(u&&u.app_metadata)||{}; const ps=[...(a.providers||[]),a.provider].filter(Boolean).join(" "); return /line/i.test(ps)?"LINE":/google/i.test(ps)?"Google":""; }
 const icoLINE=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.8-3.4 7.9-5.9C21.3 14.3 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg>`;
 const icoG=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z"/></svg>`;
+/* LINE・Instagram などのアプリ内ブラウザ。Googleはアプリ内ブラウザでのログインを禁止している（403 disallowed_useragent）ので、
+   Googleログインだけは Safari/Chrome で開き直してもらう。LINEログインはアプリ内ブラウザでもそのまま使える */
+function inAppBrowser(){
+  const ua=navigator.userAgent||"";
+  if(/ Line\//i.test(ua)) return "line";
+  if(/Instagram/i.test(ua)) return "instagram";
+  if(/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "facebook";
+  if(/Twitter|TikTok|musical_ly|BytedanceWebview|YJApp|KAKAOTALK|; wv\)/i.test(ua)) return "other";
+  return "";
+}
+const EXT_MERGE_KEY="saucolle-ext-merge";
+/* アプリ内ブラウザで押したスタンプを、外のブラウザでログインしたアカウントへ移すための合言葉（1時間・1回限り） */
+function extMergeToken(){ try{ const v=JSON.parse(localStorage.getItem(EXT_MERGE_KEY)||"null"); if(v&&Date.now()-v.t<55*60*1000) return v.token; }catch(e){} return null; }
+async function openExternalForGoogle(){
+  let token=null;
+  if(SERVER.on&&SERVER.user&&SERVER.user.is_anonymous){ const r=await SERVER.client.rpc("begin_merge"); if(!r.error) token=r.data; }
+  const q=new URLSearchParams(location.search); ["openExternalBrowser","mt","lg","c","s"].forEach(k=>q.delete(k));  // QRの c/s は外さないと開き直した先でもう一度押しに行く
+  q.set("lg","google"); if(token) q.set("mt",token);
+  const base=location.origin+location.pathname, hash=location.hash||"#my";
+  const kind=inAppBrowser();
+  if(kind==="line"){ q.set("openExternalBrowser","1"); location.href=base+"?"+q+hash; return; }  // LINEはこのパラメータで外のブラウザが開く
+  const url=base+"?"+q+hash;
+  if(/Android/i.test(navigator.userAgent)){ location.href="intent://"+location.host+location.pathname+"?"+q+hash+"#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url="+encodeURIComponent(url)+";end"; return; }
+  // iPhoneのInstagram等は外のブラウザを直接開けないので、手順とリンクのコピーを出す
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="Safariで開く"><div class="grab"></div>
+    <h3 style="margin-bottom:10px">Safariで開いてください</h3>
+    <p class="small" style="margin:0 0 10px">このアプリの中の画面では、Googleでログインできません。画面右上（または右下）の「…」から<b>「外部ブラウザで開く」</b>を選ぶか、下のボタンでリンクをコピーして Safari に貼り付けてください。</p>
+    <p class="small muted" style="margin:0 0 12px">${token?"コピーしたリンクから1時間以内にログインすると、ここで押したスタンプも引き継がれます。":""}LINEでログインする場合は、このままで使えます。</p>
+    <button class="btn btn-primary btn-block" id="extCopy">リンクをコピー</button>
+    <button class="btn btn-line btn-block" data-close style="margin-top:10px">閉じる</button></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim"||e.target.closest("[data-close]")) closeLayer(); });
+  $("#extCopy").addEventListener("click",async()=>{ try{ await navigator.clipboard.writeText(url); toast("リンクをコピーしました。Safariに貼り付けて開いてください"); }catch(e){ prompt("このリンクをコピーして Safari で開いてください",url); } });
+}
 /* ログインの案内（why：なぜログインするか、の一文を場面ごとに変える） */
 function loginHTML(why){
   return `<div class="login-box"><p class="small" style="margin:0 0 10px">${why}</p>
-    <div class="login-btns"><button class="btn btn-lineapp" data-login="line">${icoLINE}LINEでログイン</button><div class="gsi-slot"><button class="btn btn-google" data-login="google">${icoG}Googleでログイン</button></div></div>
+    <div class="login-btns"><button class="btn btn-lineapp" data-login="line">${icoLINE}LINEでログイン</button>${inAppBrowser()?`<button class="btn btn-google" data-login="google-ext">${icoG}Googleでログイン</button>`:`<div class="gsi-slot"><button class="btn btn-google" data-login="google">${icoG}Googleでログイン</button></div>`}</div>
     <p class="small muted" style="margin:8px 0 0">ログインしても、これまでに押したスタンプはそのまま引き継がれます。${SERVER.on?"":"<br>（いまはお試し版のため、ログインはまだ使えません）"}</p></div>`;
 }
 
@@ -1253,7 +1295,7 @@ function prizeFootHTML(c,n){
   if(!applyOn(c)) return "";
   const reached=c.tiers.some(t=>(t.kind==="gift"||t.kind==="lottery")&&n>=t.n);
   const login=reached&&!SERVER.isMember()?`<div style="margin-top:10px">${loginHTML(SERVER.on?"<b>景品に応募するには、ログインが必要です。</b> 当選のご連絡と、お届けに使います。":"<b>景品の応募は、ログインすると使えます。</b>")}</div>`:"";
-  return `<p class="small muted" style="margin:8px 0 0">スタンプが貯まると各景品に応募できます（締め切り：${fmtJP(c.applyUntil||c.end)}）。お届け先は応募するときに入力します。</p>${login}`;
+  return `<p class="small muted" style="margin:8px 0 0">スタンプが貯まると各景品に応募できます（締め切り：${fmtJP(c.applyUntil||c.end)}）。お届け先は応募するときに入力します。<a href="terms.html?c=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">応募規約</a>・<a href="faq.html" target="_blank" rel="noopener">よくある質問</a></p>${login}`;
 }
 async function startApply(cid,n){
   const c=campById(cid), t=c&&c.tiers.find(x=>x.n===n); if(!t) return;
@@ -1268,6 +1310,7 @@ async function startApply(cid,n){
         ${c.survey.map((q,i)=>`<div class="survey-q" data-sq="${i}"><div class="qt">${esc(q.q)}${q.required?' <span style="color:var(--warn)">＊必須</span>':""}${q.type==="multi"?' <span class="muted small">（いくつでも）</span>':""}</div>
           ${q.type==="text"?`<textarea maxlength="500"></textarea>`:(q.options||[]).map(o=>`<label><input type="${q.type==="multi"?"checkbox":"radio"}" name="sq${i}" value="${esc(o)}"> ${esc(o)}</label>`).join("")}</div>`).join("")}</div>`:""}
       ${c.shareTo?`<div class="consent"><label><input type="checkbox" id="applyConsent"> <span>入力したお届け先（お名前・住所・電話番号・メールアドレス）と応募の内容を、景品の発送・当選のご連絡・キャンペーンの集計のために、株式会社HIDANE（運営）から<b>${esc(c.shareTo)}</b>に提供することに同意します。<a href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></span></label></div>`:""}
+      <p class="small muted" style="margin:10px 0 0">応募すると、<a href="terms.html?c=${encodeURIComponent(cid)}" target="_blank" rel="noopener">応募規約</a>に同意したものとします。</p>
       <div id="applyErr" class="verdict ng" hidden style="margin-top:10px"></div>
       <button type="button" style="margin-top:10px" class="btn btn-primary btn-block" data-applydo="${cid}|${n}">${t.kind==="lottery"?"抽選に応募する":"応募する"}</button>`;
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="景品の応募"><div class="grab"></div>
@@ -1550,7 +1593,7 @@ function renderMy(){
   ${myStatsHTML()}
   ${myHistoryHTML()}
   ${myContactHTML()}
-  <p class="small muted" style="text-align:center;margin:4px 0 16px"><a href="privacy.html" style="color:inherit">プライバシーポリシー</a></p>
+  <p class="small muted" style="text-align:center;margin:4px 0 16px"><a href="faq.html" style="color:inherit">よくある質問</a>　<a href="terms.html" style="color:inherit">キャンペーンの応募規約</a>　<a href="privacy.html" style="color:inherit">プライバシーポリシー</a></p>
   ${demoOK()||S.demo?`<div class="card"><h2>デモと記録</h2>
     <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" id="demoToggle">${S.demo?"デモをやめる":"デモで試す"}</button>${SERVER.on?"":`<button class="btn btn-line" id="resetAsk">記録をリセット</button>`}</div>
@@ -1604,6 +1647,26 @@ function openFacility(fid, opt={}){
   const dh=$("#demoHere"); if(dh) dh.onclick=e=>{ demoTeleport(e.currentTarget.dataset.fid); openFacility(fid); };
 }
 function closeLayer(){ $("#layer").innerHTML=""; S.stampOpen=null; }
+/* 当選・発送のお知らせ：アプリを開いたとき、まだ見ていない当選・発送済みの応募があれば1件ずつ知らせる（見たかどうかは端末に記録） */
+const WIN_SEEN_KEY="saucolle-win-seen";
+function winSeen(){ try{ return JSON.parse(localStorage.getItem(WIN_SEEN_KEY)||"[]"); }catch(e){ return []; } }
+function maybeWinNotice(){
+  if(!SERVER.on||!SERVER.isMember()||$("#layer").innerHTML||/[?&]c=/.test(location.search)) return;  // QRを読んだ直後はスタンプを優先
+  const seen=winSeen(), e=S.entries.find(x=>(x.status==="won"||x.status==="shipped")&&!seen.includes(x.id+":"+x.status));
+  if(!e) return;
+  const c=campById(e.cid), t=c&&c.tiers.find(x=>x.n===e.n); if(!c||!t) return;
+  try{ localStorage.setItem(WIN_SEEN_KEY,JSON.stringify([...seen,e.id+":"+e.status].slice(-50))); }catch(err){}
+  const ship=e.status==="shipped", lot=t.kind==="lottery";
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${ship?"景品を発送しました":"当選のお知らせ"}"><div class="grab"></div>
+    <div class="eyebrow" style="color:var(--muted)">${esc(c.name)}</div>
+    <h3 style="margin:2px 0 8px">${ship?"景品を発送しました":lot?"おめでとうございます！当選しました":"景品をお届けします"}</h3>
+    ${t.image?`<div class="tier-img" style="background-image:url('${esc(cssURL(t.image))}')" role="img" aria-label="${esc(t.label)}"></div>`:""}
+    <p style="margin:10px 0 0;font-weight:700">スタンプ${t.n}個 ${esc(t.label)}</p>
+    <p class="small" style="margin:8px 0 0">${ship?"応募のときに入力したお届け先に発送しました。届くまで、もう少しお待ちください。":`応募のときに入力したお届け先に、${c.shareTo?esc(c.shareTo)+"から":""}発送します。${c.shipNote?esc(c.shipNote):""}`}</p>
+    ${!ship&&c.winReply&&c.winReply[t.n]?`<p class="small" style="margin:8px 0 0;font-weight:700;color:var(--warn)">お願い：当選メールをご確認のうえ、メールへの返信でご希望をお知らせください（お返事がないと当選が無効になることがあります）。</p>`:""}<p class="small muted" style="margin:8px 0 0">${e.mailed||ship?"同じ内容を、応募のときのメールアドレスにもお送りしています。":"応募のときのメールアドレスにも、このあとお知らせをお送りします。"}お届け先を変えたいときは、マイページのお問い合わせからご連絡ください。</p>
+    <button class="btn btn-primary btn-block" data-closelayer="1" style="margin-top:12px">閉じる</button></div></div>`;
+  $("#scrim").addEventListener("click",ev=>{ if(ev.target.id==="scrim") closeLayer(); });
+}
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2800); }
 
 const VIEWS=["home","book","camp","map","my"];
@@ -1614,6 +1677,7 @@ function render(){
   if(S.view==="camp" && !$("#cmap")) renderCamp(); // 地図は表示中に描き直さない
   if(S.view==="map" && !$("#map")) renderMap();
   if(S.view==="my") renderMy();
+  maybeWinNotice();
 }
 function go(view, campId){
   S.view=view; if(view==="camp") S.campId=campId||null;
@@ -1672,6 +1736,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.unapply){ const [c,n]=t.dataset.unapply.split("|"); t.disabled=true; closeLayer();
     SERVER.cancelApply(c,+n).then(r=>{ rerenderCamp(); toast(r&&r.ok?"応募を取り消しました":"取り消せませんでした（抽選が済んでいます）"); }).catch(err=>{ console.warn(err); toast("取り消せませんでした"); rerenderCamp(); }); return; }
   if(t.dataset.closelayer){ closeLayer(); if(t.getAttribute("href")) return; e.preventDefault(); return; }
+  if(t.dataset.login==="google-ext"){ t.disabled=true; openExternalForGoogle().catch(err=>{ console.warn(err); toast("うまく開けませんでした。Safari/Chromeでこのページを開き直してください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.id==="profEdit") return openProfile();
   if(t.id==="contactOpen") return openContact();
@@ -1750,6 +1815,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("campaign_list"); if(!error&&Array.isArray(data)&&data.length){ const loc=Object.fromEntries(S.campaigns.map(c=>[c.id,c])); S.campaigns=data.map(c=>campNorm(c.stampArt||!loc[c.id]?.stampArt?c:{...c,stampArt:loc[c.id].stampArt})); } else if(error) console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } }
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   recordArrival();
+  if(SERVER.openLoginAfterInit&&!SERVER.isMember()) setTimeout(()=>{ openLogin(); toast(extMergeToken()?"Googleでログインすると、アプリ内で押したスタンプも引き継がれます":"Googleでログインしてください"); },400);
   const q=readQRParam();
   if(q){ go("home"); handleQR(q); }
   else{

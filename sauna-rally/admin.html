@@ -130,7 +130,7 @@ window.addEventListener("hashchange",route);
 async function loadCamps(){
   const {data,error}=await A.client.rpc("campaign_list",{p_all:true});
   if(error) alertBox("キャンペーンを読み込めませんでした："+error.message);
-  A.allCamps=(data||[]).map(c=>{ const im=c.tierImages||{}, dt=c.tierDetails||{}; (c.tiers||[]).forEach(t=>{ t.image=im[t.n]||""; t.detail=dt[t.n]||""; }); c.survey=c.survey||[]; return c; });
+  A.allCamps=(data||[]).map(c=>{ const im=c.tierImages||{}, dt=c.tierDetails||{}; (c.tiers||[]).forEach(t=>{ t.image=im[t.n]||""; t.detail=dt[t.n]||""; if(t.kind==="handout"&&(c.tierEach||[]).map(Number).includes(t.n)) t.kind="each"; }); c.survey=c.survey||[]; return c; });
   A.campaigns=A.allCamps.filter(c=>c.apply!==false&&(c.tiers||[]).some(t=>t.kind!=="handout"));
   if(!A.campaigns.find(c=>c.id===A.cid)) A.cid=new URLSearchParams(location.search).get("c")||(A.campaigns[0]&&A.campaigns[0].id)||"";
 }
@@ -197,7 +197,7 @@ function drawEditor(){
     <div class="sec">特典</div>
     <div class="full"><div class="tierrow small muted"><span>写真</span><span>必要な数</span><span>特典の名前</span><span>渡し方</span><span>当選数（抽選）</span><span></span></div>
       ${(c.tiers||[]).map((t,i)=>`<div class="tierrow"><label class="tierimg" title="特典の写真（正方形がおすすめ）" style="${t.image?`background-image:url('${esc(t.image)}')`:""}">${t.image?"":"写真を<br>選ぶ"}<input type="file" accept="image/*" data-timg="${i}"></label><input type="number" min="1" data-t="${i}" data-tk="n" value="${v(t.n)}"><input data-t="${i}" data-tk="label" value="${v(t.label)}" placeholder="例：オリジナルステッカー">
-        <select data-t="${i}" data-tk="kind"><option value="handout" ${t.kind==="handout"?"selected":""}>受付で手渡し</option><option value="gift" ${t.kind==="gift"?"selected":""}>応募した全員に発送</option><option value="lottery" ${t.kind==="lottery"?"selected":""}>応募から抽選</option></select>
+        <select data-t="${i}" data-tk="kind"><option value="handout" ${t.kind==="handout"?"selected":""}>受付で手渡し（1回）</option><option value="each" ${t.kind==="each"?"selected":""}>受付で手渡し（押した施設ごとに毎回）</option><option value="gift" ${t.kind==="gift"?"selected":""}>応募した全員に発送</option><option value="lottery" ${t.kind==="lottery"?"selected":""}>応募から抽選</option></select>
         <input type="number" min="0" data-t="${i}" data-tk="winners" value="${v(t.winners)}" ${t.kind!=="lottery"?"disabled":""}><button class="btn line" data-tdel="${i}" title="この特典を消す">×</button>
         <textarea class="tierdetail" data-t="${i}" data-tk="detail" rows="2" placeholder="詳細（任意）：サイズ・色・素材・お届け時期など。キャンペーン画面で景品を押すと、大きな写真と一緒に出ます">${v(t.detail)}</textarea></div>`).join("")}
       <div class="row"><button class="btn line" id="tAdd">＋ 特典を足す</button>${(c.tiers||[]).some(t=>t.image)?`<button class="btn line" id="tImgClear">写真をすべて外す</button>`:""}</div>
@@ -257,7 +257,8 @@ async function saveCamp(){
   const p={...c}; delete p._new;
   p.tierImages=Object.fromEntries(c.tiers.filter(t=>t.image).map(t=>[t.n,t.image]));
   p.tierDetails=Object.fromEntries(c.tiers.filter(t=>t.detail).map(t=>[t.n,t.detail]));
-  p.tiers=c.tiers.map(({image,detail,...t})=>t);
+  p.tierEach=c.tiers.filter(t=>t.kind==="each").map(t=>t.n);
+  p.tiers=c.tiers.map(({image,detail,...t})=>t.kind==="each"?{...t,kind:"handout"}:t);
   const {data,error}=await A.client.rpc("admin_save_campaign",{p});
   if(error||!data||!data.ok){ alertBox(error?error.message:(CERR[data&&data.code]||data&&data.code||"保存できませんでした")+(data&&data.n?`（${data.n}個の特典）`:"")); window.scrollTo(0,0); return; }
   await loadCamps(); alertBox("保存しました。アプリに反映されています"); location.hash="#camp";

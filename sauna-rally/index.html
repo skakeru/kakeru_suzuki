@@ -1219,8 +1219,7 @@ function howtoHTML(c){
 }
 /* TOP：サウナコレクション（ふだんのスタンプ帳）の遊び方 */
 function playHTML(){
-  return stepsBox("遊び方",[["pin","サウナへ","地図で<br>施設を探す"],["here","近くで押す",`${RULES.radius}m以内で<br>現在地ON`],["book","スタンプ帳へ","1施設1個<br>全国制覇へ"]],
-    S.campaigns.some(c=>phase(c,Date.now())!=="after")?`キャンペーン対象の施設では、受付のQRでキャンペーンのスタンプも貯まります`:"");
+  return stepsBox("遊び方",[["pin","サウナへ","地図で<br>施設を探す"],["here","近くで押す",`${RULES.radius}m以内で<br>現在地ON`],["book","スタンプ帳へ","1施設1個<br>全国制覇へ"]]);
 }
 function renderCamp(){
   const c=S.campId&&campById(S.campId);

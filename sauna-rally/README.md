@@ -58,6 +58,8 @@ JR東日本「エキタグ」を参考に、サウナ施設を巡ってデジタ
 - `campaigns.json` … キャンペーン（名称・期間・押し方・対象施設 "all" か施設IDの配列・特典の段階）。雲上整眠はブレインスリープ設置の99施設（f001〜f099）だけが対象
 - QRの鍵：Supabaseの `facility_keys` だけに置く（公開しない）。`qr-keys.json` は 2026-12-16 に削除し、本番の鍵は `supabase/migrations/2026-12-16-rotate-qr-keys.sql` で作り直した（確定版QRはそのあとに `qr.html` で出す。このSQLは流すたびに鍵が変わるので、確定後は流さない）
 - `qr.html` … QR POPの印刷用ページ（A4に6枚）
+- `terms.html` … キャンペーンの応募規約（`?c=<キャンペーンID>` でそのキャンペーンの期間・景品・提供先をDBから表示。共通の条文は直書き）
+- `faq.html` … よくある質問（マイページ・キャンペーン画面の景品欄からリンク）
 - `admin.html` … スタンプラリー設定ページ（キャンペーン・施設の編集・景品の応募・運営メンバー）。施設タブは `admin-facilities.js`
 - `supabase/schema.sql` … サーバー側の押印判定（テーブル・RLS・`stamp_checkin` 関数）
 - `supabase/seed.sql` … 施設データの投入

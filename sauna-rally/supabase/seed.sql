@@ -682,16 +682,17 @@ update public.campaigns set apply_open=true, apply_until='2027-04-30 23:59:59+09
 update public.campaigns set apply_open=false, apply_until=null where id='hoshino-sauna-collection';
 update public.campaigns set apply_open=false, apply_until=null where id='keihin-tohoku-sauna-collection';
 insert into public.campaign_tiers (campaign_id,n,label,kind,winners) values
-('unjo-seimin-2027',3,'オリジナルステッカー','handout',null),
-('unjo-seimin-2027',10,'コラボTシャツ','lottery',null),
-('unjo-seimin-2027',20,'サ枕','lottery',null),
-('unjo-seimin-2027',30,'マットレス','lottery',null),
+('unjo-seimin-2027',1,'雲上整眠ステッカー','handout',null),
+('unjo-seimin-2027',5,'TOTONOW×雲上整眠 コラボTシャツ（Lサイズ）','lottery',20),
+('unjo-seimin-2027',10,'サ枕（単品）','lottery',10),
+('unjo-seimin-2027',20,'ブレインスリープピロー（STANDARD／アクティブエア ホワイト）','lottery',5),
+('unjo-seimin-2027',30,'雲上整眠セット（ブレインスリープピロー＆マットレスフロート）','lottery',1),
 ('hoshino-sauna-collection',1,'施設オリジナルステッカー','handout',null),
 ('hoshino-sauna-collection',2,'オリジナルタオル','handout',null),
 ('hoshino-sauna-collection',5,'宿泊券','lottery',null),
 ('keihin-tohoku-sauna-collection',3,'賞品','lottery',null)
 on conflict (campaign_id,n) do update set label=excluded.label, kind=excluded.kind, winners=excluded.winners;
-delete from public.campaign_tiers t where campaign_id in ('unjo-seimin-2027','hoshino-sauna-collection','keihin-tohoku-sauna-collection') and not exists (select 1 from public.prize_entries e where e.campaign_id=t.campaign_id and e.tier_n=t.n) and (campaign_id,n) not in (('unjo-seimin-2027',3),('unjo-seimin-2027',10),('unjo-seimin-2027',20),('unjo-seimin-2027',30),('hoshino-sauna-collection',1),('hoshino-sauna-collection',2),('hoshino-sauna-collection',5),('keihin-tohoku-sauna-collection',3));
+delete from public.campaign_tiers t where campaign_id in ('unjo-seimin-2027','hoshino-sauna-collection','keihin-tohoku-sauna-collection') and not exists (select 1 from public.prize_entries e where e.campaign_id=t.campaign_id and e.tier_n=t.n) and (campaign_id,n) not in (('unjo-seimin-2027',1),('unjo-seimin-2027',5),('unjo-seimin-2027',10),('unjo-seimin-2027',20),('unjo-seimin-2027',30),('hoshino-sauna-collection',1),('hoshino-sauna-collection',2),('hoshino-sauna-collection',5),('keihin-tohoku-sauna-collection',3));
 
 -- キャンペーンの画面用の項目（campaigns.json から。以後は設定ページで直す）
 update public.campaigns set config = '{"nameNote": "（仮称）", "organizer": "ブレインスリープ", "summary": "ブレインスリープ「雲上整眠」のマットレス・ピローを置いているサウナをめぐるキャンペーン。集めた数に応じて特典があります。", "stampLabel": "UNJO SEIMIN", "cardSlots": 30, "tiersNote": "特典の内容と個数は調整中です（例）。応募が必要な特典は、条件の数に届くとこの画面から応募できます（LINEかGoogleでのログインと、プロフィールへのお届け先の登録が必要です）。", "banner": {"bg": "linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)", "ink": "#FFFFFF", "accent": "#F4D27A", "kicker": "ブレインスリープ × サウコレ！", "image": "img/kv/unjo-seimin-2027.jpg"}}'::jsonb, sort = 0, published = true where id = 'unjo-seimin-2027' and config = '{}'::jsonb;

@@ -366,7 +366,7 @@ const RULES = {
   accuracyGrace: 50,    // 精度の誤差ぶんを最大この値まで距離から差し引く
   maxAgeMs: 2 * 60 * 1000, // 2分より古い位置は使わない
   qrMaxAgeMs: 30 * 60 * 1000, // キャンペーン：QRを読んでから押せる時間（30分）
-  dailyLimit: 10,       // 1日に押せるスタンプ数（キャンペーンのスタンプも含む）
+  dailyLimit: 5,        // 1日に押せるスタンプ数（キャンペーンのスタンプも含む）
   maxSpeedKmh: 250,     // 前回押印地点からの移動速度の上限
   campRadius: 1000,     // キャンペーン（qr+gps）の判定半径（m）。campaigns.json の radius で上書き可
   campMaxAccuracy: 1000,// キャンペーンでは館内・地下の粗い位置（Wi-Fi頼み）でも押せるようにする

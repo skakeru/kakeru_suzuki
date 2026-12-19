@@ -118,7 +118,7 @@ as $$
 declare
   c_max_accuracy  constant double precision := 150;
   c_grace         constant double precision := 50;
-  c_daily_limit   constant integer := 10;
+  c_daily_limit   constant integer := 5;   -- 2026-12-20 10→5
   c_max_speed_kmh constant double precision := 250;
   c_camp_max_acc  constant double precision := 1000; -- キャンペーン：館内・地下の粗い位置でも押せるように
   c_camp_grace    constant double precision := 500;

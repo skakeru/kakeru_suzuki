@@ -3,6 +3,7 @@
 -- 距離が計算できず（null）「遠すぎる」の判定に引っかからないまま合格になっていた（アプリの画面からは起きない。サーバーに直接送った場合だけ）。
 -- 位置が必要なのに緯度・経度・精度のどれかが空、または数値として正しくないときは 'no_location' で断る。
 -- 運営メンバーのデモ・QRだけのキャンペーンは今までどおり位置を見ない。
+-- あわせて、1日に押せるスタンプの上限を10個から5個にする（キャンペーンのスタンプも含む。運営メンバーのデモは上限なしのまま）。
 -- Supabase の SQL Editor に全部貼って1回実行する（何度流しても同じ結果になる）。
 
 create or replace function public.stamp_checkin(p_facility text, p_campaign text, p_key text, p_lat double precision, p_lng double precision, p_accuracy double precision)
@@ -14,7 +15,7 @@ as $$
 declare
   c_max_accuracy  constant double precision := 150;
   c_grace         constant double precision := 50;
-  c_daily_limit   constant integer := 10;
+  c_daily_limit   constant integer := 5;   -- 2026-12-20 10→5
   c_max_speed_kmh constant double precision := 250;
   c_camp_max_acc  constant double precision := 1000; -- キャンペーン：館内・地下の粗い位置でも押せるように
   c_camp_grace    constant double precision := 500;

@@ -195,7 +195,7 @@ function drawEditor(){
     <div><label>スタンプカードの枠の数</label><p class="small muted" style="margin:4px 0 0">対象施設の数で自動で決まります。</p></div>
     <div><label>スタンプに入れる英字（任意）</label><input data-k="stampLabel" value="${v(c.stampLabel)}" placeholder="例：UNJO SEIMIN"></div>
     ${c._new?"":`<div class="full small muted" style="background:var(--bg);border-radius:10px;padding:10px 12px">開始前のテスト：運営メンバー（このページの「運営メンバー」に登録したGoogleアカウント）でアプリにログインすると、開始前でもキャンペーンのスタンプを押せます。位置情報を使わずに試すときは、押し方を「QRコードだけ」にしてください。
-      <div style="margin-top:6px"><button class="btn line" id="cClearTest">開始前に押したテストのスタンプを消す</button></div></div>`}
+      <div style="margin-top:6px"><button class="btn line" id="cClearTest">開始前に押したテストのスタンプ・応募を消す</button></div></div>`}
 
     <div class="sec">対象施設（${nsel}施設）</div>
     <div class="full"><label class="chk"><input type="checkbox" id="facAll" ${all?"checked":""}> 全部の施設を対象にする</label>
@@ -575,7 +575,7 @@ document.addEventListener("click",async e=>{
     if(t.id==="kvClear"){ readForm(); A.edit.banner.image=""; return drawEditor(); }
     if(t.id==="cClearTest"){ if(!confirm(`「${A.edit.name}」で開始日時より前に押されたスタンプと、ステッカーの受け取り記録を消します。元に戻せません。よろしいですか？`)) return;
       const r=await A.client.rpc("admin_clear_test_stamps",{p_campaign:A.edit.id}); const d=r.data||{};
-      alertBox(r.error?(/admin_clear_test_stamps/.test(r.error.message)?"本番DBに supabase/migrations/2026-12-16-campaign-test-before-start.sql がまだ入っていません":r.error.message):d.ok?`テストのスタンプ ${d.stamps}個、受け取り記録 ${d.perks}件を消しました`:(d.code||"消せませんでした")); window.scrollTo(0,0); return; }
+      alertBox(r.error?(/admin_clear_test_stamps/.test(r.error.message)?"本番DBに supabase/migrations/2026-12-16-campaign-test-before-start.sql がまだ入っていません":r.error.message):d.ok?`テストのスタンプ ${d.stamps}個、受け取り記録 ${d.perks}件${d.entries!=null?`、応募 ${d.entries}件`:""}を消しました`:(d.code||"消せませんでした")); window.scrollTo(0,0); return; }
     if(t.id==="tImgClear"){ readForm(); A.edit.tiers.forEach(x=>x.image=""); return drawEditor(); }
     if(t.id==="qAdd"){ readForm(); A.edit.survey=A.edit.survey||[]; A.edit.survey.push({q:"",type:"one",required:false,options:[]}); return drawEditor(); }
     if(t.id==="qSample"){ readForm(); A.edit.survey=structuredClone(SURVEY_SAMPLE); return drawEditor(); }

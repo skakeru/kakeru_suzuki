@@ -252,6 +252,17 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .gift .bd{flex:1;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .gift .nm{font-size:13px;font-weight:700;line-height:1.4}
 .gift .kd{font-size:11px;color:var(--muted)}
+.gift[data-tier]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.gift[data-tier]:active{transform:scale(.98)}
+.gift .more{font-size:11px;font-weight:700;color:var(--navy);margin-top:2px}
+.tier-img{aspect-ratio:1;max-height:56vh;margin:4px auto 0;border-radius:16px;background:#F3F6FA center/contain no-repeat}
+.tier-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tier-meta .nb{background:var(--navy);color:#fff;font-weight:900;font-size:12px;border-radius:999px;padding:2px 10px}
+.tier-meta .nb.on{background:var(--ok)}
+.tier-detail{margin:8px 0 0;font-size:14px;line-height:1.7;white-space:pre-wrap}
+.tier-act .gact{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.tier-act .gst{font-size:13px;font-weight:700;color:var(--muted);text-align:center;padding:8px;border-radius:10px;background:var(--bg)}
+.tier-act .gst.won{color:#0E6E53;background:var(--ok-soft)}
 .gift .gact{margin-top:auto;padding-top:6px;display:flex;flex-direction:column;gap:4px}
 .gift .gact .btn{min-height:34px;padding:4px 8px;font-size:12px;width:100%}
 .gift .gst{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding:4px;border-radius:8px;background:var(--bg)}
@@ -437,8 +448,8 @@ function collection(){ const seen=new Set(); return S.stamps.slice().sort((a,b)=
 function campStamps(cid){ return S.stamps.filter(s=>s.cid===cid).sort((a,b)=>a.t-b.t); }
 function isSaucolle(f){ return Array.isArray(f.source)&&f.source.includes("saucolle"); }
 function campById(id){ return S.campaigns.find(c=>c.id===id); }
-/* キャンペーンの形をそろえる：特典の写真（config の tierImages）を各特典に、アンケート（survey）は配列に */
-function campNorm(c){ const im=c.tierImages||{}; return {cardSlots:30,...c,tiers:(c.tiers||[]).map(t=>({...t,image:t.image||im[t.n]||""})),survey:Array.isArray(c.survey)?c.survey:[]}; }
+/* キャンペーンの形をそろえる：特典の写真（config の tierImages）と詳細（tierDetails）を各特典に、アンケート（survey）は配列に */
+function campNorm(c){ const im=c.tierImages||{}, dt=c.tierDetails||{}; return {cardSlots:30,...c,tiers:(c.tiers||[]).map(t=>({...t,image:t.image||im[t.n]||"",detail:t.detail||dt[t.n]||""})),survey:Array.isArray(c.survey)?c.survey:[]}; }
 function perkAt(cid,n){ const k=cid+":"+n; return S.perksServer[k]||S.perks[k]||null; }
 function campFacilities(c){ return c.facilities==="all" ? S.facilities : S.facilities.filter(f=>c.facilities.includes(f.id)); }
 function inCamp(c,fid){ return c.facilities==="all" ? !!S.F[fid] : c.facilities.includes(fid); }
@@ -1100,6 +1111,21 @@ function prizeActHTML(c,t,n){
   else a=`<button class="btn btn-primary" data-apply="${c.id}|${t.n}">${t.kind==="lottery"?"抽選に応募する":"応募する"}</button>`;
   return `<div class="gact">${a}</div>`;
 }
+function tierKindText(t){ return t.kind==="handout"?"施設の受付でその場でお渡し":t.kind==="lottery"?`後日抽選${t.winners?`（${t.winners}名）`:""}`:"応募した全員にお届け"; }
+/* 景品の詳細：カードを押すと大きな写真と説明をシートで出す */
+function openTier(cid,tn){
+  const c=campById(cid), t=c&&c.tiers.find(x=>x.n===tn); if(!t) return;
+  const n=campStamps(c.id).length;
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet tier-sheet" role="dialog" aria-modal="true" aria-label="${esc(t.label)}"><div class="grab"></div>
+    ${t.image?`<div class="tier-img" style="background-image:url('${esc(t.image)}')" role="img" aria-label="${esc(t.label)}"></div>`:""}
+    <div class="tier-meta"><span class="nb ${n>=t.n?"on":""}">スタンプ${t.n}個</span><span class="small muted">${tierKindText(t)}</span></div>
+    <h3 style="margin:6px 0 0">${esc(t.label)}</h3>
+    ${t.detail?`<p class="tier-detail">${esc(t.detail)}</p>`:""}
+    <p class="small" style="margin:10px 0 0;color:${n>=t.n?"#0E6E53":"var(--muted)"};font-weight:700">${n>=t.n?"条件クリア！":`あと${t.n-n}個で条件クリア`}</p>
+    <div class="tier-act">${prizeActHTML(c,t,n)}</div>
+    <button class="btn btn-line btn-block" data-closelayer="1" style="margin-top:10px">閉じる</button></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
+}
 function prizeFootHTML(c,n){
   if(!applyOn(c)) return "";
   const reached=c.tiers.some(t=>(t.kind==="gift"||t.kind==="lottery")&&n>=t.n);
@@ -1211,8 +1237,8 @@ function renderCamp(){
     ${perks.map(t=>perkHTML(c,t)).join("")}
   </div>
   ${c.tiers.length?`<div class="card"><h2>${icoGift}もらえる景品</h2>
-    <div class="gifts">${c.tiers.map(t=>`<div class="gift ${n>=t.n?"on":""}"><div class="ph ${t.image?"":"noimg"}" ${t.image?`style="background-image:url('${esc(t.image)}')" role="img" aria-label="${esc(t.label)}"`:""}><span class="nb">${t.n}個</span>${t.image?"":"🎁"}</div>
-      <div class="bd"><span class="nm">${esc(t.label)}</span><span class="kd">${t.kind==="handout"?"施設の受付でその場でお渡し":t.kind==="lottery"?`後日抽選${t.winners?`（${t.winners}名）`:""}`:"応募した全員にお届け"}${n>=t.n?"・条件クリア":""}</span>${prizeActHTML(c,t,n)}</div></div>`).join("")}</div>
+    <div class="gifts">${c.tiers.map(t=>`<div class="gift ${n>=t.n?"on":""}" data-tier="${c.id}|${t.n}" role="button" tabindex="0" aria-label="${esc(t.label)}の詳細"><div class="ph ${t.image?"":"noimg"}" ${t.image?`style="background-image:url('${esc(t.image)}')" role="img" aria-label="${esc(t.label)}"`:""}><span class="nb">${t.n}個</span>${t.image?"":"🎁"}</div>
+      <div class="bd"><span class="nm">${esc(t.label)}</span><span class="kd">${tierKindText(t)}${n>=t.n?"・条件クリア":""}</span><span class="more">詳しく見る ›</span>${prizeActHTML(c,t,n)}</div></div>`).join("")}</div>
     ${c.tiersNote?`<p class="small muted" style="margin:8px 0 0">${esc(c.tiersNote)}</p>`:""}${prizeFootHTML(c,n)}</div>`:""}
   <div class="card"><h2>対象施設<span class="small muted num" style="margin-left:auto;font-weight:500">${fl.length}施設</span></h2>
     <div id="cmap" class="lmap" role="region" aria-label="対象施設の地図"></div>
@@ -1381,8 +1407,9 @@ function route(){
 }
 
 /* ============ イベント ============ */
+document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel");
+  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -1406,7 +1433,8 @@ document.addEventListener("click",e=>{
     let sv=null; if(camp&&needSurvey(camp)){ const r=readSurvey(camp); if(r.err) return toast(r.err); sv=r.v; }
     t.disabled=true; t.textContent="送信しています…";
     SERVER.apply(c,+n,sv).then(r=>{ closeLayer(); rerenderCamp(); toast(r&&r.ok?"応募しました":(APPLY_MSG[r&&r.code]||"応募できませんでした")); }).catch(err=>{ console.warn(err); closeLayer(); toast("応募できませんでした。時間をおいてお試しください。"); }); return; }
-  if(t.dataset.unapply){ const [c,n]=t.dataset.unapply.split("|"); t.disabled=true;
+  if(t.dataset.tier){ const [c,n]=t.dataset.tier.split("|"); return openTier(c,+n); }
+  if(t.dataset.unapply){ const [c,n]=t.dataset.unapply.split("|"); t.disabled=true; closeLayer();
     SERVER.cancelApply(c,+n).then(r=>{ rerenderCamp(); toast(r&&r.ok?"応募を取り消しました":"取り消せませんでした（抽選が済んでいます）"); }).catch(err=>{ console.warn(err); toast("取り消せませんでした"); rerenderCamp(); }); return; }
   if(t.dataset.closelayer){ closeLayer(); if(t.getAttribute("href")) return; e.preventDefault(); return; }
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }

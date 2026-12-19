@@ -51,6 +51,8 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;user-select:all;word
 textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-height:70px}
 .sec{grid-column:1/-1;font-weight:700;color:var(--navy);border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
 .tierrow{display:grid;grid-template-columns:64px 90px 1fr 170px 110px 40px;gap:8px;align-items:center;margin-bottom:6px}
+.tierrow .tierdetail{grid-column:2/-1;min-height:0;font-size:13px}
+.tierrow{padding-bottom:8px;border-bottom:1px dashed var(--line,#E3E8EF)}
 .tierimg{width:64px;height:64px;border-radius:10px;border:1px dashed var(--line);background:#F7F9FC center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);cursor:pointer;text-align:center;line-height:1.3;position:relative;overflow:hidden}
 .tierimg input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .qrow{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:1fr 160px 90px 40px;gap:8px;align-items:start}
@@ -126,7 +128,7 @@ window.addEventListener("hashchange",route);
 async function loadCamps(){
   const {data,error}=await A.client.rpc("campaign_list",{p_all:true});
   if(error) alertBox("キャンペーンを読み込めませんでした："+error.message);
-  A.allCamps=(data||[]).map(c=>{ const im=c.tierImages||{}; (c.tiers||[]).forEach(t=>{ t.image=im[t.n]||""; }); c.survey=c.survey||[]; return c; });
+  A.allCamps=(data||[]).map(c=>{ const im=c.tierImages||{}, dt=c.tierDetails||{}; (c.tiers||[]).forEach(t=>{ t.image=im[t.n]||""; t.detail=dt[t.n]||""; }); c.survey=c.survey||[]; return c; });
   A.campaigns=A.allCamps.filter(c=>c.apply!==false&&(c.tiers||[]).some(t=>t.kind!=="handout"));
   if(!A.campaigns.find(c=>c.id===A.cid)) A.cid=new URLSearchParams(location.search).get("c")||(A.campaigns[0]&&A.campaigns[0].id)||"";
 }
@@ -194,7 +196,8 @@ function drawEditor(){
     <div class="full"><div class="tierrow small muted"><span>写真</span><span>必要な数</span><span>特典の名前</span><span>渡し方</span><span>当選数（抽選）</span><span></span></div>
       ${(c.tiers||[]).map((t,i)=>`<div class="tierrow"><label class="tierimg" title="特典の写真（正方形がおすすめ）" style="${t.image?`background-image:url('${esc(t.image)}')`:""}">${t.image?"":"写真を<br>選ぶ"}<input type="file" accept="image/*" data-timg="${i}"></label><input type="number" min="1" data-t="${i}" data-tk="n" value="${v(t.n)}"><input data-t="${i}" data-tk="label" value="${v(t.label)}" placeholder="例：オリジナルステッカー">
         <select data-t="${i}" data-tk="kind"><option value="handout" ${t.kind==="handout"?"selected":""}>受付で手渡し</option><option value="gift" ${t.kind==="gift"?"selected":""}>応募した全員に発送</option><option value="lottery" ${t.kind==="lottery"?"selected":""}>応募から抽選</option></select>
-        <input type="number" min="0" data-t="${i}" data-tk="winners" value="${v(t.winners)}" ${t.kind!=="lottery"?"disabled":""}><button class="btn line" data-tdel="${i}" title="この特典を消す">×</button></div>`).join("")}
+        <input type="number" min="0" data-t="${i}" data-tk="winners" value="${v(t.winners)}" ${t.kind!=="lottery"?"disabled":""}><button class="btn line" data-tdel="${i}" title="この特典を消す">×</button>
+        <textarea class="tierdetail" data-t="${i}" data-tk="detail" rows="2" placeholder="詳細（任意）：サイズ・色・素材・お届け時期など。キャンペーン画面で景品を押すと、大きな写真と一緒に出ます">${v(t.detail)}</textarea></div>`).join("")}
       <div class="row"><button class="btn line" id="tAdd">＋ 特典を足す</button>${(c.tiers||[]).some(t=>t.image)?`<button class="btn line" id="tImgClear">写真をすべて外す</button>`:""}</div>
       <p class="small muted" style="margin:6px 0 0">写真はキャンペーン画面に特典の一覧として出ます（何がもらえるか一目で分かるように）。正方形・800px程度がおすすめ。</p></div>
     <div class="full"><label>特典の注意書き（任意）</label><textarea data-k="tiersNote">${v(c.tiersNote)}</textarea></div>
@@ -249,7 +252,8 @@ async function saveCamp(){
   if(c.banner&&!c.banner.image) delete c.banner.image;
   const p={...c}; delete p._new;
   p.tierImages=Object.fromEntries(c.tiers.filter(t=>t.image).map(t=>[t.n,t.image]));
-  p.tiers=c.tiers.map(({image,...t})=>t);
+  p.tierDetails=Object.fromEntries(c.tiers.filter(t=>t.detail).map(t=>[t.n,t.detail]));
+  p.tiers=c.tiers.map(({image,detail,...t})=>t);
   const {data,error}=await A.client.rpc("admin_save_campaign",{p});
   if(error||!data||!data.ok){ alertBox(error?error.message:(CERR[data&&data.code]||data&&data.code||"保存できませんでした")+(data&&data.n?`（${data.n}個の特典）`:"")); window.scrollTo(0,0); return; }
   await loadCamps(); alertBox("保存しました。アプリに反映されています"); location.hash="#camp";

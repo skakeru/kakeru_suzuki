@@ -1196,11 +1196,13 @@ function qrHTML(){
   if(!c||!f||!qrValid(c.id,f.id,now)||S.stamps.some(s=>s.fid===f.id&&s.cid===c.id)) return "";
   if(needLogin()) return `<div class="card"><h2>${icoQR}キャンペーンのQRを読み取りました</h2>
     <p style="margin:0 0 2px;font-weight:700">${esc(f.short)}</p><p class="small muted" style="margin:0 0 10px">${esc(c.name)}</p>
-    ${loginHTML("<b>キャンペーンに参加するには、ログインが必要です。</b> ログインすると、このままスタンプを押せます。")}</div>`;
+    ${loginHTML("<b>キャンペーンに参加するには、ログインが必要です。</b> ログインすると、このままスタンプを押せます。")}
+    <button class="btn btn-ghost btn-block" id="qrCancel" style="margin-top:10px">キャンセル</button></div>`;
   return `<div class="card"><h2>${icoQR}キャンペーンのQRを読み取りました</h2>
     <p style="margin:0 0 2px;font-weight:700">${esc(f.short)}</p><p class="small muted" style="margin:0 0 10px">${esc(c.name)}</p>
     <button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" data-cid="${c.id}">キャンペーンのスタンプを押す</button>
-    <p class="small muted" style="margin:8px 0 0">${c.checkin.includes("gps")?"押すときに現在地も確かめます。":""}読み取りから${Math.round(RULES.qrMaxAgeMs/60000)}分以内に押してください。</p></div>`;
+    <p class="small muted" style="margin:8px 0 0">${c.checkin.includes("gps")?"押すときに現在地も確かめます。":""}読み取りから${Math.round(RULES.qrMaxAgeMs/60000)}分以内に押してください。</p>
+    <button class="btn btn-ghost btn-block" id="qrCancel" style="margin-top:10px">キャンセル</button></div>`;
 }
 
 function renderHome(){
@@ -1699,7 +1701,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel");
+  const t=e.target.closest("[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -1751,6 +1753,8 @@ document.addEventListener("click",e=>{
   if(t.id==="demoToggle"){ if(!S.demo&&!demoOK()) return; S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。TOPで施設を選べます":"デモをオフにしました"); return; }
   if(t.id==="resetAsk"){ $("#resetConfirm").hidden=false; return; }
   if(t.id==="resetCancel"){ $("#resetConfirm").hidden=true; return; }
+  // QRの案内を閉じる（読み取りを取り消す。もう一度QRを読めばまた出る）
+  if(t.id==="qrCancel"){ S.qr=null; save(); render(); return; }
   if(t.id==="resetDo"){ S.stamps=[]; S.perks={}; S.qr=null; save(); render(); toast("記録をリセットしました"); return; }
 });
 document.addEventListener("input",e=>{ if(e.target.id==="q"){ S.query=e.target.value; renderMap(); } if(e.target.id==="cfQ"){ S.cfq=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); } });

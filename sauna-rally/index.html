@@ -796,9 +796,8 @@ const SERVER = { on:false, client:null, user:null,
     if(error) throw error; return data;
   },
   /* ---- ログイン（LINE / Google）。匿名で押したスタンプを引き継ぐ ----
-     1) 匿名のまま linkIdentity：そのLINE/Googleがまだ使われていなければ、同じユーザーのまま本登録になる
-     2) すでに別の端末で使ったLINE/Googleなら（identity_already_exists）、そのアカウントでログインし直し、
-        匿名のうちに発行した合言葉（begin_merge）で、匿名のスタンプを移す（finish_merge） */
+     匿名のうちに合言葉（begin_merge）を発行 → LINE/Googleでふつうにログイン → 戻ったら合言葉で匿名のスタンプを移す（finish_merge）。
+     新規でも、ログアウト後・別の端末でも同じ流れで、アカウント選択は1回だけ */
   providerId(p){ const c=window.SAUNA_RALLY_CONFIG||{}; return p==="line"?(c.lineProvider||"custom:line"):p; },
   redirectTo(){ return location.origin+location.pathname+"#"+(S.view==="camp"&&S.campId?"camp/"+S.campId:S.view); },
   isMember(){ return !!(this.user&&!this.user.is_anonymous); },
@@ -815,14 +814,15 @@ const SERVER = { on:false, client:null, user:null,
   async login(provider){
     if(!this.on){ toast("ログインは、サーバーの設定が済むと使えます"); return; }
     const opt={redirectTo:this.redirectTo()};
+    /* 匿名なら合言葉（begin_merge）を発行してから、ふつうにログインし、戻ってきたら finish_merge で匿名のスタンプを移す。
+       以前は先に linkIdentity を試していたが、すでに登録済みのLINE/Google（ログアウト後や別の端末）だと
+       失敗してからログインをやり直すため、アカウント選択が2回出ていた。finish_merge は新規でも移せるので、最初からこちらだけにする */
+    let token=null;
     if(this.user&&this.user.is_anonymous){
-      const {data:token}=await this.client.rpc("begin_merge");
-      setPending({provider,token,step:"link",to:opt.redirectTo,t:Date.now()});
-      const {error}=await this.client.auth.linkIdentity({provider:this.providerId(provider),options:opt});
-      if(!error) return;
-      console.warn("linkIdentity",error);  // 手動リンクが無効なときなど：ふつうのログイン＋引き継ぎに切り替える
-      setPending({provider,token,step:"signin",to:opt.redirectTo,t:Date.now()});
-    } else setPending({provider,step:"signin",to:opt.redirectTo,t:Date.now()});
+      const r=await this.client.rpc("begin_merge");
+      if(r.error) console.warn("begin_merge",r.error); else token=r.data;
+    }
+    setPending({provider,token,step:"signin",to:opt.redirectTo,t:Date.now()});
     const {error}=await this.client.auth.signInWithOAuth({provider:this.providerId(provider),options:opt});
     if(error){ setPending(null); toast("ログインを始められませんでした。時間をおいてお試しください。"); }
   },

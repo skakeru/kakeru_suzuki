@@ -7,7 +7,7 @@
     "summary": "ブレインスリープ「雲上整眠」のマットレス・ピローを置いているサウナをめぐるキャンペーン。集めた数に応じて特典があります。",
     "stampLabel": "UNJO SEIMIN",
     "start": "2027-01-25T00:00:00+09:00",
-    "end": "2027-04-30T23:59:59+09:00",
+    "end": "2027-03-25T23:59:59+09:00",
     "checkin": "qr+gps",
     "radius": 1000,
     "cardSlots": 30,
@@ -142,7 +142,7 @@
       "kicker": "ブレインスリープ × サウコレ！",
       "image": "img/kv/unjo-seimin-2027.jpg"
     },
-    "applyUntil": "2027-04-30T23:59:59+09:00"
+    "applyUntil": "2027-03-25T23:59:59+09:00"
   },
   {
     "id": "hoshino-sauna-collection",

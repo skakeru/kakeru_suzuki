@@ -24,6 +24,12 @@ select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-r
 .btn.line{background:#fff;color:var(--navy);border:1px solid var(--line)}
 .btn.ng{background:var(--ng)}
 .btn:disabled{opacity:.5;cursor:default}
+dialog.mdlg{border:0;border-radius:14px;padding:0;width:min(520px,94vw);box-shadow:0 10px 40px rgba(13,43,107,.25)}
+dialog.mdlg::backdrop{background:rgba(13,30,60,.45)}
+.mdlg form{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.mdlg input[type=text],.mdlg select{width:100%;box-sizing:border-box}
+.mdlg .camps{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.mdlg .foot{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:4px}
 .sum{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .sum span{background:var(--bg);border-radius:999px;padding:3px 12px;font-size:12px}
 .sum b{font-size:14px}
@@ -327,26 +333,52 @@ const SURVEY_SAMPLE=[{q:"このキャンペーンを何で知りましたか？"
   {q:"ご意見・ご感想（自由記述）",type:"text",required:false}];
 async function loadMembers(){ const {data}=await A.client.rpc("admin_member_list"); A.members=data||[]; }
 /* 担当キャンペーン：そのキャンペーンでは、アプリで期間外・位置情報なし・上限なしでスタンプを押せる（デモ用）。管理者はいつもすべて */
-function memberCampsHTML(m,owner){
+function memberCampsHTML(m){
   if(m.role==="owner") return `<span class="muted small">すべて（管理者）</span>`;
   const cs=A.allCamps||[], name=id=>{ const c=cs.find(x=>x.id===id); return c?c.name:id; };
-  if(A.mEdit===m.email){
-    const sel=new Set(m.campaigns||[]), all=!m.campaigns;
-    return `<div style="display:flex;flex-direction:column;gap:4px;min-width:220px">
-      <label class="small"><input type="checkbox" id="mcAll" ${all?"checked":""}> すべてのキャンペーン</label>
-      ${cs.map(c=>`<label class="small"><input type="checkbox" data-mccamp="${esc(c.id)}" ${all||sel.has(c.id)?"checked":""} ${all?"disabled":""}> ${esc(c.name)}</label>`).join("")}
-      <div style="display:flex;gap:6px;margin-top:4px"><button class="btn" data-mcsave="${esc(m.email)}">保存</button><button class="btn line" data-mccancel="1">やめる</button></div></div>`;
-  }
-  const label=!m.campaigns?"すべて":m.campaigns.length?m.campaigns.map(name).map(esc).join("<br>"):`<span class="muted">なし</span>`;
-  return `${label}${owner?` <button class="btn line" data-mcedit="${esc(m.email)}" style="margin-left:4px">変える</button>`:""}`;
+  return !m.campaigns?"すべて":m.campaigns.length?m.campaigns.map(name).map(esc).join("<br>"):`<span class="muted">なし</span>`;
+}
+/* 運営メンバーの編集（モーダル）：名前・メモ・権限・担当キャンペーン・外す */
+function memberDialog(email){
+  const m=A.members.find(x=>x.email===email); if(!m) return;
+  const self=m.email===(A.user.email||"").toLowerCase(), cs=A.allCamps||[], all=!m.campaigns, sel=new Set(m.campaigns||[]);
+  let d=document.getElementById("mDlg"); if(!d){ d=document.createElement("dialog"); d.id="mDlg"; d.className="mdlg"; document.body.appendChild(d); }
+  d.innerHTML=`<form method="dialog" data-memail="${esc(m.email)}">
+    <h2 style="margin:0">運営メンバーを編集</h2>
+    <div class="small muted">${esc(m.email)}</div>
+    <div><label>名前（必須）</label><input type="text" id="dName" maxlength="40" value="${esc(m.name||"")}" required></div>
+    <div><label>メモ</label><input type="text" id="dNote" value="${esc(m.note||"")}"></div>
+    <div><label>権限</label><select id="dRole" ${self?"disabled":""}><option value="staff" ${m.role!=="owner"?"selected":""}>メンバー</option><option value="owner" ${m.role==="owner"?"selected":""}>管理者（すべてのキャンペーン・メンバーの追加削除）</option></select>${self?'<div class="small muted">自分の権限は変えられません</div>':""}</div>
+    <div id="dCampBox"><label>担当キャンペーン（メンバーのとき）</label><div class="camps">
+      <label class="small"><input type="checkbox" id="dAll" ${all?"checked":""}> すべてのキャンペーン</label>
+      ${cs.map(c=>`<label class="small"><input type="checkbox" data-dcamp="${esc(c.id)}" ${all||sel.has(c.id)?"checked":""} ${all?"disabled":""}> ${esc(c.name)}</label>`).join("")}</div>
+      <div class="small muted" style="margin-top:4px">担当を決めると、設定ページでもそのキャンペーンだけを見られます（施設・運営メンバーのタブは出ません）。</div></div>
+    <div class="foot">${self?"":`<button type="button" class="btn ng" id="dDel" style="margin-right:auto">外す</button>`}<button type="button" class="btn line" id="dCancel">やめる</button><button type="button" class="btn" id="dSave">保存</button></div>
+  </form>`;
+  const sync=()=>{ const own=d.querySelector("#dRole").value==="owner"; d.querySelector("#dCampBox").style.opacity=own?.45:1; d.querySelectorAll("#dCampBox input").forEach(x=>x.disabled=own||(x.dataset.dcamp!==undefined&&d.querySelector("#dAll").checked)); };
+  d.querySelector("#dRole").addEventListener("change",sync);
+  d.querySelector("#dAll").addEventListener("change",e=>{ if(e.target.checked) d.querySelectorAll("[data-dcamp]").forEach(x=>x.checked=true); sync(); });
+  d.querySelector("#dCancel").addEventListener("click",()=>d.close());
+  d.querySelector("#dSave").addEventListener("click",async e=>{
+    const nm=d.querySelector("#dName").value.trim(); if(!nm){ d.querySelector("#dName").focus(); return; }
+    const role=self?m.role:d.querySelector("#dRole").value, allC=d.querySelector("#dAll").checked, ids=[...d.querySelectorAll("[data-dcamp]:checked")].map(x=>x.dataset.dcamp);
+    if(role==="staff"&&!allC&&!ids.length){ alert("担当キャンペーンを1つ以上選ぶか、「すべてのキャンペーン」にしてください"); return; }
+    e.target.disabled=true;
+    const r=await rpc("admin_member_add",{p_email:m.email,p_role:role,p_note:d.querySelector("#dNote").value,p_name:nm});
+    if(r&&role==="staff") await rpc("admin_member_set_campaigns",{p_email:m.email,p_campaigns:allC?null:ids});
+    d.close(); await loadMembers(); draw();
+  });
+  const del=d.querySelector("#dDel");
+  if(del) del.addEventListener("click",async()=>{ if(!confirm(`${m.name||m.email} を運営メンバーから外しますか？`)) return; d.close(); await rpc("admin_member_remove",{p_email:m.email}); await loadMembers(); draw(); });
+  sync(); d.showModal(); d.querySelector("#dName").focus();
 }
 function membersHTML(){
   const owner=A.role==="owner";
   return `<div class="card"><h2>運営メンバー（${A.members.length}人）</h2>
     <p class="small muted" style="margin:0 0 8px">ここに登録したメールアドレスのGoogleアカウントでログインすると、この設定ページを使えます。「管理者」はメンバーの追加・削除もできます。アプリにも同じアカウントでログインすると、担当キャンペーンは期間外でも「開催中」の表示にでき、位置情報なし（QRだけ）・1日の上限なしでスタンプを押せます（デモ用。一般の人は期間内に設定どおりの押し方）。${owner?"":"追加・削除は管理者に頼んでください。"}</p>
     <div class="tbl"><table><thead><tr><th>名前</th><th>メール</th><th>権限</th><th>担当キャンペーン</th><th>メモ</th><th>追加日</th><th>ログイン</th>${owner?"<th></th>":""}</tr></thead><tbody>
-    ${A.members.map(m=>`<tr><td><b>${m.name?esc(m.name):"<span class='muted'>（未入力）</span>"}</b>${owner?` <button class="btn line" data-medit="${esc(m.email)}" style="margin-left:4px">直す</button>`:""}</td><td>${esc(m.email)}</td><td>${m.role==="owner"?"管理者":"メンバー"}</td><td>${memberCampsHTML(m,owner)}</td><td>${esc(m.note)}</td><td>${esc(fmt(m.added_at))}</td><td>${m.signed_in?"済み":"<span class='muted'>まだ</span>"}</td>
-      ${owner?`<td>${m.email===(A.user.email||"").toLowerCase()?"<span class='muted small'>自分</span>":`<button class="btn line" data-mrole="${esc(m.email)}|${m.role==="owner"?"staff":"owner"}">${m.role==="owner"?"メンバーにする":"管理者にする"}</button> <button class="btn line" data-mdel="${esc(m.email)}">外す</button>`}</td>`:""}</tr>`).join("")}
+    ${A.members.map(m=>`<tr><td><b>${m.name?esc(m.name):"<span class='muted'>（未入力）</span>"}</b></td><td>${esc(m.email)}</td><td>${m.role==="owner"?"管理者":"メンバー"}</td><td>${memberCampsHTML(m)}</td><td>${esc(m.note)}</td><td>${esc(fmt(m.added_at))}</td><td>${m.signed_in?"済み":"<span class='muted'>まだ</span>"}</td>
+      ${owner?`<td><button class="btn line" data-medit="${esc(m.email)}">編集</button>${m.email===(A.user.email||"").toLowerCase()?' <span class="muted small">自分</span>':""}</td>`:""}</tr>`).join("")}
     </tbody></table></div>
     ${owner?`<div class="row" style="margin-top:10px"><div><label>追加するメール（Googleアカウント）</label><input id="mEmail" type="email" placeholder="name@hidane.ne.jp" style="width:260px"></div>
       <div><label>名前（必須）</label><input id="mName" style="width:160px" maxlength="40" placeholder="鈴木 翔"></div>
@@ -424,7 +456,6 @@ const ERR={need_name:"名前を入れてください",bad_name:"名前は40文�
 async function rpc(name,args){ const {data,error}=await A.client.rpc(name,args); if(error||!data||!data.ok){ alertBox((error&&error.message)||(data&&(ERR[data.code]||data.code))||"失敗しました"); return null; } return data; }
 function alertBox(m){ const d=document.createElement("div"); d.className="card msg"; d.textContent=m; $("#main").prepend(d); setTimeout(()=>d.remove(),5000); }
 document.addEventListener("change",e=>{
-  if(e.target.id==="mcAll"){ document.querySelectorAll("[data-mccamp]").forEach(x=>{ x.disabled=e.target.checked; if(e.target.checked) x.checked=true; }); return; }
   if(A.tab==="camp"&&A.edit){
     if(e.target.id==="kvFile"&&e.target.files[0]) return uploadKV(e.target.files[0]);
     if(e.target.dataset.timg!==undefined&&e.target.files[0]) return uploadTierImg(+e.target.dataset.timg,e.target.files[0]);
@@ -474,14 +505,7 @@ document.addEventListener("click",async e=>{
   }
   if(t.dataset.set){ const [id,st]=t.dataset.set.split("|"); if(st==="canceled"&&!confirm("この応募を取り消しにしますか？")) return; await rpc("admin_set_entry",{p_id:+id,p_status:st,p_note:null}); return load(); }
   if(t.id==="mAdd"){ const em=$("#mEmail").value.trim(), nm=$("#mName").value.trim(); if(!em) return; if(!nm){ alertBox("名前を入れてください"); $("#mName").focus(); return; } const r=await rpc("admin_member_add",{p_email:em,p_role:$("#mRole").value,p_note:$("#mNote").value,p_name:nm}); if(r){ await loadMembers(); draw(); alertBox(`${em} を追加しました。そのGoogleアカウントでログインすると使えます`); } return; }
-  if(t.dataset.mcedit){ A.mEdit=t.dataset.mcedit; return draw(); }
-  if(t.dataset.mccancel){ A.mEdit=null; return draw(); }
-  if(t.dataset.mcsave){ const all=$("#mcAll").checked, ids=[...document.querySelectorAll("[data-mccamp]:checked")].map(x=>x.dataset.mccamp);
-    const r=await rpc("admin_member_set_campaigns",{p_email:t.dataset.mcsave,p_campaigns:all?null:ids}); if(r){ A.mEdit=null; await loadMembers(); draw(); } return; }
-  if(t.dataset.mdel){ if(!confirm(`${t.dataset.mdel} を運営メンバーから外しますか？`)) return; await rpc("admin_member_remove",{p_email:t.dataset.mdel}); await loadMembers(); return draw(); }
-  if(t.dataset.medit){ const m=A.members.find(x=>x.email===t.dataset.medit); if(!m) return; const nm=prompt("名前（必須）",m.name||""); if(nm===null) return; if(!nm.trim()){ alertBox("名前を入れてください"); return; } const no=prompt("メモ（空にすると消えます）",m.note||""); if(no===null) return;
-    await rpc("admin_member_add",{p_email:m.email,p_role:m.role,p_note:no,p_name:nm.trim()}); await loadMembers(); return draw(); }
-  if(t.dataset.mrole){ const [em,ro]=t.dataset.mrole.split("|"); await rpc("admin_member_add",{p_email:em,p_role:ro,p_note:null}); await loadMembers(); return draw(); }
+  if(t.dataset.medit){ return memberDialog(t.dataset.medit); }
   if(t.dataset.note){ const r=A.rows.find(x=>x.id===+t.dataset.note); const v=prompt("メモ",r.note||""); if(v===null) return; await rpc("admin_set_entry",{p_id:r.id,p_status:r.status,p_note:v}); return load(); }
 });
 start().catch(e=>{ console.error(e); $("#main").innerHTML=`<div class="card msg">読み込めませんでした：${esc(e.message||e)}</div>`; });

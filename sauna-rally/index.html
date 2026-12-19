@@ -366,7 +366,7 @@ const RULES = {
   accuracyGrace: 50,    // 精度の誤差ぶんを最大この値まで距離から差し引く
   maxAgeMs: 2 * 60 * 1000, // 2分より古い位置は使わない
   qrMaxAgeMs: 30 * 60 * 1000, // キャンペーン：QRを読んでから押せる時間（30分）
-  dailyLimit: 10,       // 1日に押せるスタンプ数（キャンペーンのスタンプも含む）
+  dailyLimit: 5,        // 1日に押せるスタンプ数（キャンペーンのスタンプも含む）
   maxSpeedKmh: 250,     // 前回押印地点からの移動速度の上限
   campRadius: 1000,     // キャンペーン（qr+gps）の判定半径（m）。campaigns.json の radius で上書き可
   campMaxAccuracy: 1000,// キャンペーンでは館内・地下の粗い位置（Wi-Fi頼み）でも押せるようにする
@@ -700,6 +700,7 @@ const SERVER_MSG = {
   need_qr:"施設に置いてあるQRコードを読み取ってから押してください。", bad_qr:"QRコードを確認できませんでした。施設のQRをもう一度読み取ってください。",
   low_accuracy:"位置の精度が低いため押せません。入口や窓の近くで取り直してください。", too_far:"施設から離れているため押せません。施設のそばで取り直してください。",
   daily_limit:`1日に押せるスタンプは${RULES.dailyLimit}個までです。`, too_fast:"前回スタンプを押した場所からの移動が速すぎます。時間をおいてお試しください。",
+  no_location:"位置情報を取得できませんでした。位置情報をオンにして、もう一度お試しください。",
   unknown_facility:"この施設は現在スタンプの対象外です。", not_signed_in:"ログインできませんでした。ページを開き直してください。",
 };
 const AUTH_PENDING_KEY="saucolle-auth-pending";

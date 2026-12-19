@@ -118,7 +118,7 @@ as $$
 declare
   c_max_accuracy  constant double precision := 150;
   c_grace         constant double precision := 50;
-  c_daily_limit   constant integer := 10;
+  c_daily_limit   constant integer := 5;   -- 2026-12-20 10→5
   c_max_speed_kmh constant double precision := 250;
   c_camp_max_acc  constant double precision := 1000; -- キャンペーン：館内・地下の粗い位置でも押せるように
   c_camp_grace    constant double precision := 500;
@@ -171,7 +171,12 @@ begin
     else
       v_res := 'ok';
     end if;
-  elsif p_accuracy is null or p_accuracy > v_maxacc then
+  elsif p_lat is null or p_lng is null or p_accuracy is null
+        or p_lat = 'NaN' or p_lng = 'NaN' or p_accuracy = 'NaN'
+        or p_lat not between -90 and 90 or p_lng not between -180 and 180 or p_accuracy < 0 then
+    -- 位置が必要なのに、位置が空・正しくない（2026-12-20：空だと距離が null になり合格していた）
+    v_res := 'no_location';
+  elsif p_accuracy > v_maxacc then
     v_res := 'low_accuracy';
   else
     v_d := distance_m(p_lat, p_lng, v_f.lat, v_f.lng);

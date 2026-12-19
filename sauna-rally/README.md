@@ -179,3 +179,11 @@ https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（または
 - 位置確認をOFFにしてテストするとき：キャンペーンの「押し方」を「QRコードだけ」にする（既存機能）。
 - 本番DBへの反映：`supabase/migrations/2026-12-15-bs-feedback.sql` を SQL Editor で1回実行（何度流しても同じ）。実行前でもアプリと設定ページは動く（新機能だけが使えない）。
 - 開始前のテスト（2026-12-16）：運営メンバー（設定ページの「運営メンバー」のGoogleアカウント）でアプリにログインすると、開始前でもキャンペーンのスタンプを押せる（`stamp_checkin` が `is_admin()` なら開始前を許す）。テスト分は設定ページのキャンペーン編集「開始前に押したテストのスタンプを消す」（`admin_clear_test_stamps`）で消す。QRを読み取った直後の画面では、ふだんのスタンプ（位置情報）の判定を出さない。本番DBは `supabase/migrations/2026-12-16-campaign-test-before-start.sql`。
+
+## 流入元の計測と施設ごとの結果レポート（2026-12-20）
+
+- アプリを開いたとき、どこから来たかを1回だけ記録する（`record_visit`、テーブル `visit_sources`。個人情報なし）。判定の順番：計測リンクの `?from=instagram`（`utm_source` も可）→ 施設のQR POP（`?s=`）→ 参照元のドメイン → Instagram・LINEのアプリ内ブラウザ → 直接。
+- 計測リンクは設定ページ → ダッシュボード → キャンペーンを選ぶ → 「計測リンクを作る」で作る（リンクのコピー・QRのPNG保存）。載せる場所ごとにリンクを分ける。
+- 集計は同じ画面の「流入元」（`admin_source_stats`）。1人を「最初に来た流入元」1つで数える。計測を始める前から使っている人は「計測を始める前から使っている人」に入る。
+- 「施設ごとの結果レポート」ボタン（`admin_facility_report`）：全体のまとめ＋1施設1ページ（A4）。「印刷・PDFに保存」でPDFにして、ブレインスリープさんや各施設に渡す。施設別CSVも出せる。
+- 本番SQL：`supabase/migrations/2026-12-20-sources-facility-report.sql`（finish_merge も更新：ログイン時に流入元の記録も引き継ぐ）。

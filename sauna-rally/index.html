@@ -1315,6 +1315,7 @@ function eachPerkHTML(c,t){
 function openStamp(fid,cid){
   const f=S.F[fid], c=campById(cid); if(!f) return; if(!c) return openFacility(fid);
   const st=S.stamps.find(s=>s.fid===fid&&s.cid===cid); if(!st) return openFacility(fid);
+  S.stampOpen=fid+"|"+cid;
   const idx=campStamps(cid).findIndex(s=>s===st)+1, each=c.tiers.filter(t=>t.each);
   const today=fmtDate(st.t)===fmtDate(Date.now());
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)} ${esc(f.short)}のスタンプ"><div class="grab"></div>
@@ -1324,6 +1325,7 @@ function openStamp(fid,cid){
     <div class="stamp-when"><span class="small muted">スタンプを押した日時</span><b class="num">${fmtYMDHM(st.t)}</b>${today?`<span class="today">今日</span>`:""}${st.demo?`<span class="small muted">（デモ）</span>`:""}</div>
     <p class="small muted" style="margin:6px 0 0;text-align:center">このキャンペーンの${idx}個目のスタンプです</p>
     ${each.map(t=>`<div class="verdict ok" style="margin-top:12px"><b>「${esc(t.label)}」の対象です。</b><br>スタッフの方へ：この施設の${esc(c.name)}のスタンプが押されています。施設ごとに1つお渡しください。</div>`).join("")}
+    ${c.tiers.filter(t=>t.kind==="handout"&&!t.each&&campStamps(cid).length>=t.n).map(t=>perkHTML(c,t)).join("")}
     <div class="actions" style="margin-top:14px"><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
@@ -1449,7 +1451,7 @@ function renderMy(){
 
 /* 施設の画面：ふだんのスタンプ（位置情報）と、対象キャンペーンのスタンプ（QR） */
 function openFacility(fid, opt={}){
-  const f=S.F[fid]; if(!f) return;
+  const f=S.F[fid]; if(!f) return; S.stampOpen=null;
   const now=Date.now(), fs=firstStamp(f.id), d=S.pos?distM(S.pos,f):null;
   const vBox=v=>`<div class="verdict ${v.ok?"ok":["no_location","need_qr"].includes(v.code)?"info":"ng"}">${esc(v.msg)}</div>`;
   // ふだんのスタンプ
@@ -1490,7 +1492,7 @@ function openFacility(fid, opt={}){
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   const dh=$("#demoHere"); if(dh) dh.onclick=e=>{ demoTeleport(e.currentTarget.dataset.fid); openFacility(fid); };
 }
-function closeLayer(){ $("#layer").innerHTML=""; }
+function closeLayer(){ $("#layer").innerHTML=""; S.stampOpen=null; }
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2800); }
 
 const VIEWS=["home","book","camp","map","my"];
@@ -1540,7 +1542,7 @@ document.addEventListener("click",e=>{
     const [pc,pn]=t.dataset.perk.split(":"); t.disabled=true;
     const local=()=>{ S.perks[t.dataset.perk]=Date.now(); save(); };
     (SERVER.on&&SERVER.perksOn&&!S.demo?SERVER.claimPerk(pc,+pn).then(r=>{ if(!r||!r.ok){ toast(r&&r.code==="not_enough"?"スタンプの数が足りません":"記録できませんでした"); return false; } return true; }):Promise.resolve((local(),true)))
-      .then(ok=>{ rerenderCamp(); if(ok) toast("受取済みにしました"); }).catch(err=>{ console.warn(err); toast("通信できませんでした。もう一度お試しください。"); t.disabled=false; });
+      .then(ok=>{ rerenderCamp(); if(S.stampOpen&&$("#layer").innerHTML){ const [sf,sc]=S.stampOpen.split("|"); openStamp(sf,sc); } if(ok) toast("受取済みにしました"); }).catch(err=>{ console.warn(err); toast("通信できませんでした。もう一度お試しください。"); t.disabled=false; });
     return; }
   if(t.dataset.apply){ const [c,n]=t.dataset.apply.split("|"); t.disabled=true; startApply(c,+n).catch(err=>{ console.warn(err); toast("応募画面を開けませんでした"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.dataset.applydo){ const [c,n]=t.dataset.applydo.split("|"), camp=campById(c);

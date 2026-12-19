@@ -829,7 +829,7 @@ const SERVER = { on:false, client:null, user:null,
     S.entries=[]; if(!this.isMember()) return;
     const {data,error}=await this.client.from("prize_entries").select("*").eq("user_id",this.user.id);
     if(error){ console.warn("entries",error); return; }
-    S.entries=data.map(r=>({id:r.id,cid:r.campaign_id,n:r.tier_n,status:r.status,at:Date.parse(r.applied_at),survey:!!r.survey,mailed:!!r.win_notified_at}));
+    S.entries=data.map(r=>({id:r.id,cid:r.campaign_id,n:r.tier_n,status:r.status,at:Date.parse(r.applied_at),survey:!!r.survey,mailed:!!r.win_notified_at,shipMailed:!!r.ship_notified_at}));
   },
   /* 受付で手渡しする特典（ステッカー等）の受け取り記録。匿名でも記録できる */
   perksOn:false,
@@ -1655,18 +1655,19 @@ const WIN_SEEN_KEY="saucolle-win-seen";
 function winSeen(){ try{ return JSON.parse(localStorage.getItem(WIN_SEEN_KEY)||"[]"); }catch(e){ return []; } }
 function maybeWinNotice(){
   if(!SERVER.on||!SERVER.isMember()||$("#layer").innerHTML||/[?&]c=/.test(location.search)) return;  // QRを読んだ直後はスタンプを優先
-  const seen=winSeen(), e=S.entries.find(x=>(x.status==="won"||x.status==="shipped")&&!seen.includes(x.id+":"+x.status));
+  // メールを送ったあとに出す（運営が設定ページで「送る」を押すまでは、カードの「当選」表示だけ）
+  const seen=winSeen(), e=S.entries.find(x=>((x.status==="won"&&x.mailed)||(x.status==="shipped"&&(x.shipMailed||x.mailed)))&&!seen.includes(x.id+":"+(x.status==="shipped"&&x.shipMailed?"shipped":"won")));
   if(!e) return;
   const c=campById(e.cid), t=c&&c.tiers.find(x=>x.n===e.n); if(!c||!t) return;
-  try{ localStorage.setItem(WIN_SEEN_KEY,JSON.stringify([...seen,e.id+":"+e.status].slice(-50))); }catch(err){}
-  const ship=e.status==="shipped", lot=t.kind==="lottery";
+  const ship=e.status==="shipped"&&e.shipMailed, lot=t.kind==="lottery";
+  try{ localStorage.setItem(WIN_SEEN_KEY,JSON.stringify([...seen,e.id+":"+(ship?"shipped":"won")].slice(-50))); }catch(err){}
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${ship?"景品を発送しました":"当選のお知らせ"}"><div class="grab"></div>
     <div class="eyebrow" style="color:var(--muted)">${esc(c.name)}</div>
     <h3 style="margin:2px 0 8px">${ship?"景品を発送しました":lot?"おめでとうございます！当選しました":"景品をお届けします"}</h3>
     ${t.image?`<div class="tier-img" style="background-image:url('${esc(cssURL(t.image))}')" role="img" aria-label="${esc(t.label)}"></div>`:""}
     <p style="margin:10px 0 0;font-weight:700">スタンプ${t.n}個 ${esc(t.label)}</p>
     <p class="small" style="margin:8px 0 0">${ship?"応募のときに入力したお届け先に発送しました。届くまで、もう少しお待ちください。":`応募のときに入力したお届け先に、${c.shareTo?esc(c.shareTo)+"から":""}発送します。${c.shipNote?esc(c.shipNote):""}`}</p>
-    ${!ship&&c.winReply&&c.winReply[t.n]?`<p class="small" style="margin:8px 0 0;font-weight:700;color:var(--warn)">お願い：当選メールをご確認のうえ、メールへの返信でご希望をお知らせください（お返事がないと当選が無効になることがあります）。</p>`:""}<p class="small muted" style="margin:8px 0 0">${e.mailed||ship?"同じ内容を、応募のときのメールアドレスにもお送りしています。":"応募のときのメールアドレスにも、このあとお知らせをお送りします。"}お届け先を変えたいときは、マイページのお問い合わせからご連絡ください。</p>
+    ${!ship&&c.winReply&&c.winReply[t.n]?`<p class="small" style="margin:8px 0 0;font-weight:700;color:var(--warn)">お願い：当選メールをご確認のうえ、メールへの返信でご希望をお知らせください（お返事がないと当選が無効になることがあります）。</p>`:""}<p class="small muted" style="margin:8px 0 0">同じ内容を、応募のときのメールアドレスにもお送りしています。お届け先を変えたいときは、マイページのお問い合わせからご連絡ください。</p>
     <button class="btn btn-primary btn-block" data-closelayer="1" style="margin-top:12px">閉じる</button></div></div>`;
   $("#scrim").addEventListener("click",ev=>{ if(ev.target.id==="scrim") closeLayer(); });
 }

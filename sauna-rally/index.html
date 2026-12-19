@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <style>
 /* Layout: スマホ1カラム。紺のヘッダー帯＋白カードの本文＋下部タブ。サウコレ！アプリと同じ紺×水色×Noto Sans JP */
 :root{
@@ -378,7 +378,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 
 <div id="layer"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script src="config.js" onerror="void 0"></script>
 <script>
 "use strict";
@@ -529,6 +529,10 @@ function judge(f, cid, pos, now){
 }
 
 /* ============ スタンプ画像（SVG） ============ */
+/* 設定ページで入れた値をCSSやリンクに入れるときの安全策（2026-12-20）：色は記号の少ない値だけ、url() の中は ' ( ) などを%に、リンクは https だけ */
+function cssv(v,d){ v=String(v??"").trim(); return v&&/^[\w#(),.%\s+-]{1,200}$/.test(v)&&!/url\s*\(|expression|image-set/i.test(v)?v:d; }
+function cssURL(u){ return String(u??"").replace(/['"()\\\s<>]/g,c=>"%"+c.charCodeAt(0).toString(16).padStart(2,"0")); }
+function safeHref(u){ return /^https:\/\//i.test(String(u||""))?u:"#"; }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function hash(s){ let h=0; for(const c of s) h=(h*31+c.codePointAt(0))|0; return Math.abs(h); }
 function splitName(s){
@@ -546,7 +550,7 @@ function splitName(s){
    image は白抜き・黒1色の透過PNG（img/campaign-stamps/）。ink の色に塗り替える */
 function textFit(s,max,fs){ const w=[...s].reduce((a,ch)=>a+(ch.codePointAt(0)<0x2E80?.62:1),0)*fs; return w>max?`textLength="${max}" lengthAdjust="spacingAndGlyphs"`:""; }
 function campStampSVG(f,opt,art){
-  const ink=art.ink||"#23262C", rot=(hash(f.id)%15)-7, uid="a"+f.id+(opt.k||""), nm=f.short||f.name;
+  const ink=cssv(art.ink,"#23262C"), rot=(hash(f.id)%15)-7, uid="a"+f.id+(opt.k||""), nm=f.short||f.name;
   return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(f.name)}のスタンプ" style="--rot:${rot}deg">
   <defs><filter id="t${uid}"><feFlood flood-color="${esc(ink)}"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>
   <g transform="rotate(${rot} 100 100)">
@@ -561,7 +565,7 @@ function campStampSVG(f,opt,art){
       <text x="100" y="${art.arc===false?169:168}" text-anchor="middle" font-size="11.5" font-weight="700" stroke="none" letter-spacing="1">${fmtDate(opt.date)}</text>
     </g>
     <!-- 絵は細い線がかすれないよう、インクのにじみをかけずに色だけ塗る -->
-    <image href="${esc(art.image)}" x="${art.x??28}" y="${art.y??42}" width="${art.w??146}" height="${art.h??86}" filter="url(#t${uid})" opacity=".92"/>
+    <image href="${esc(cssURL(art.image))}" x="${art.x??28}" y="${art.y??42}" width="${art.w??146}" height="${art.h??86}" filter="url(#t${uid})" opacity=".92"/>
   </g></svg>`;
 }
 function stampSVG(f, opt={}){
@@ -745,7 +749,7 @@ const AUTH_PENDING_KEY="saucolle-auth-pending";
 const SERVER = { on:false, client:null, user:null,
   async init(){
     const c=window.SAUNA_RALLY_CONFIG; if(!c||!c.supabaseUrl||!c.supabaseAnonKey) return;
-    await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
+    await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; sc.integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5"; sc.crossOrigin="anonymous"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
     this.client=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
     if(await this.afterRedirect()==="redirecting") return;
     let {data:{session}}=await this.client.auth.getSession();
@@ -795,8 +799,8 @@ const SERVER = { on:false, client:null, user:null,
     const {data,error}=await this.client.rpc("claim_perk",{p_campaign:cid,p_tier:n});
     if(error) throw error; if(data&&data.ok) S.perksServer[cid+":"+n]=Date.parse(data.received_at); return data;
   },
-  async apply(cid,n,survey){
-    const args={p_campaign:cid,p_tier:n}; if(survey) args.p_survey=survey;
+  async apply(cid,n,survey,consent){
+    const args={p_campaign:cid,p_tier:n}; if(survey) args.p_survey=survey; if(consent) args.p_consent=true;   // 提供同意（サーバーが同意日時と提供先を応募に残す）
     const {data,error}=await this.client.rpc("apply_prize",args);
     if(error) throw error; if(data&&data.ok) await this.loadEntries(); return data;
   },
@@ -1073,9 +1077,9 @@ function nearestName(p){ let b=null; for(const f of S.facilities){ if(f.pending)
 function kvCardHTML(c,tag){
   const b=c.banner||{}, ph=phase(c,Date.now());
   const st=ph==="open"?`<span class="st">開催中</span>`:ph==="before"?`<span class="st">${fmtMD(c.start)}スタート</span>`:`<span class="st off">終了</span>`;
-  const deco=`<svg class="deco" viewBox="0 0 200 100" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="${b.accent||"#fff"}" stroke-width="2.2" stroke-linecap="round" opacity=".55"><path d="M150 70c-6-8 6-12 0-20s6-12 0-20"/><path d="M165 74c-6-8 6-12 0-20s6-12 0-20"/><path d="M180 70c-6-8 6-12 0-20s6-12 0-20"/></g><circle cx="186" cy="12" r="30" fill="${b.accent||"#fff"}" opacity=".12"/><circle cx="8" cy="96" r="26" fill="#fff" opacity=".08"/></svg>`;
-  if(b.image) return `<${tag} class="kv-card img ${ph==="after"?"ended":""}" ${tag==="button"?`data-camp="${c.id}"`:""} style="background:${b.bg||"var(--navy)"}" aria-label="${esc(c.name)}（${fmtYMD(c.start)}〜${fmtYMD(c.end)}）"><img src="${esc(b.image)}" alt="" loading="lazy">${st}</${tag}>`;
-  return `<${tag} class="kv-card ${ph==="after"?"ended":""}" ${tag==="button"?`data-camp="${c.id}"`:""} style="background:${b.bg||"var(--navy)"};color:${b.ink||"#fff"}" aria-label="${esc(c.name)}">${deco}${st}
+  const deco=`<svg class="deco" viewBox="0 0 200 100" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="${esc(cssv(b.accent,"#fff"))}" stroke-width="2.2" stroke-linecap="round" opacity=".55"><path d="M150 70c-6-8 6-12 0-20s6-12 0-20"/><path d="M165 74c-6-8 6-12 0-20s6-12 0-20"/><path d="M180 70c-6-8 6-12 0-20s6-12 0-20"/></g><circle cx="186" cy="12" r="30" fill="${b.accent||"#fff"}" opacity=".12"/><circle cx="8" cy="96" r="26" fill="#fff" opacity=".08"/></svg>`;
+  if(b.image) return `<${tag} class="kv-card img ${ph==="after"?"ended":""}" ${tag==="button"?`data-camp="${c.id}"`:""} style="background:${cssv(b.bg,"var(--navy)")}" aria-label="${esc(c.name)}（${fmtYMD(c.start)}〜${fmtYMD(c.end)}）"><img src="${esc(b.image)}" alt="" loading="lazy">${st}</${tag}>`;
+  return `<${tag} class="kv-card ${ph==="after"?"ended":""}" ${tag==="button"?`data-camp="${c.id}"`:""} style="background:${cssv(b.bg,"var(--navy)")};color:${cssv(b.ink,"#fff")}" aria-label="${esc(c.name)}">${deco}${st}
     <span class="in"><span class="kk">${esc(b.kicker||c.organizer||"サウコレ！")}</span><span class="tt">${esc(c.name)}</span>
     <span class="dt"><span class="num">${fmtYMD(c.start)} → ${fmtYMD(c.end)}</span><span>対象${campFacilities(c).length}施設</span></span></span></${tag}>`;
 }
@@ -1100,7 +1104,7 @@ function campThumbHTML(c){
   const b=c.banner||{}, acc=b.accent||"#fff";
   const fb=`<svg class="deco" viewBox="0 0 200 100" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="${esc(acc)}" stroke-width="2.2" stroke-linecap="round" opacity=".55"><path d="M150 70c-6-8 6-12 0-20s6-12 0-20"/><path d="M165 74c-6-8 6-12 0-20s6-12 0-20"/><path d="M180 70c-6-8 6-12 0-20s6-12 0-20"/></g><circle cx="186" cy="12" r="30" fill="${esc(acc)}" opacity=".12"/></svg><span class="kk">${esc(b.kicker||c.organizer||"サウコレ！")}</span>`;
   const img=b.image?`<img src="${esc(b.image)}" alt="" loading="lazy" onerror="this.remove()">`:"";
-  return `<span class="ci-kv" style="background:${esc(b.bg||"var(--navy)")};color:${esc(b.ink||"#fff")}" aria-hidden="true">${fb}${img}</span>`;
+  return `<span class="ci-kv" style="background:${esc(cssv(b.bg,"var(--navy)"))};color:${esc(cssv(b.ink,"#fff"))}" aria-hidden="true">${fb}${img}</span>`;
 }
 function campItemHTML(c){
   const now=Date.now(), ph=phase(c,now), n=campStamps(c.id).length, next=c.tiers.find(t=>t.n>n);
@@ -1177,7 +1181,7 @@ function renderBook(){
 }
 
 /* 景品の応募：全員プレゼント（gift）と抽選（lottery）。手渡し（handout）は受付で見せる */
-const APPLY_MSG={ need_login:"応募するには、LINEかGoogleでログインしてください。", need_profile:"お届け先（お名前・電話番号・郵便番号・住所）を入れてください。",
+const APPLY_MSG={ need_consent:"情報提供への同意にチェックを入れてから応募してください。", need_login:"応募するには、LINEかGoogleでログインしてください。", need_profile:"お届け先（お名前・電話番号・郵便番号・住所）を入れてください。",
   already:"この特典にはもう応募しています。", not_enough:"スタンプの数がまだ足りません。", out_of_period:"応募の受付期間外です。", apply_closed:"このキャンペーンは、このアプリでは応募を受け付けていません。",
   not_applicable:"この特典は応募の対象ではありません。", unknown_campaign:"キャンペーンが見つかりませんでした。" };
 const ENTRY_LABEL={ applied:"応募済み", won:"当選", lost:"落選", shipped:"発送済み", canceled:"取り消し" };
@@ -1201,7 +1205,7 @@ function openTier(cid,tn){
   const c=campById(cid), t=c&&c.tiers.find(x=>x.n===tn); if(!t) return;
   const n=campStamps(c.id).length;
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet tier-sheet" role="dialog" aria-modal="true" aria-label="${esc(t.label)}"><div class="grab"></div>
-    ${t.image?`<div class="tier-img" style="background-image:url('${esc(t.image)}')" role="img" aria-label="${esc(t.label)}"></div>`:""}
+    ${t.image?`<div class="tier-img" style="background-image:url('${esc(cssURL(t.image))}')" role="img" aria-label="${esc(t.label)}"></div>`:""}
     <div class="tier-meta"><span class="nb ${n>=t.n?"on":""}">スタンプ${t.n}個</span><span class="small muted">${tierKindText(t)}</span></div>
     <h3 style="margin:6px 0 0">${esc(t.label)}</h3>
     ${t.detail?`<p class="tier-detail">${esc(t.detail)}</p>`:""}
@@ -1333,7 +1337,7 @@ function renderCamp(){
     ${eachT.map(t=>eachPerkHTML(c,t)).join("")}
   </div>
   ${c.tiers.length?`<div class="card"><h2>${icoGift}もらえる景品</h2>
-    <div class="gifts">${c.tiers.map(t=>`<div class="gift ${n>=t.n?"on":""}" data-tier="${c.id}|${t.n}" role="button" tabindex="0" aria-label="${esc(t.label)}の詳細"><div class="ph ${t.image?"":"noimg"}" ${t.image?`style="background-image:url('${esc(t.image)}')" role="img" aria-label="${esc(t.label)}"`:""}><span class="nb">${t.n}個</span>${t.image?"":"🎁"}</div>
+    <div class="gifts">${c.tiers.map(t=>`<div class="gift ${n>=t.n?"on":""}" data-tier="${c.id}|${t.n}" role="button" tabindex="0" aria-label="${esc(t.label)}の詳細"><div class="ph ${t.image?"":"noimg"}" ${t.image?`style="background-image:url('${esc(cssURL(t.image))}')" role="img" aria-label="${esc(t.label)}"`:""}><span class="nb">${t.n}個</span>${t.image?"":"🎁"}</div>
       <div class="bd"><span class="nm">${esc(t.label)}</span><span class="kd">${tierKindText(t)}${n>=t.n?"・条件クリア":""}</span><span class="more">詳しく見る ›</span>${prizeActHTML(c,t,n)}</div></div>`).join("")}</div>
     ${c.tiersNote?`<p class="small muted" style="margin:8px 0 0">${esc(c.tiersNote)}</p>`:""}${prizeFootHTML(c,n)}</div>`:""}
   <div class="card"><h2>対象施設<span class="small muted num" style="margin-left:auto;font-weight:500">${fl.length}施設</span></h2>
@@ -1557,7 +1561,7 @@ function openFacility(fid, opt={}){
       <div class="small muted">${f.addr?esc(f.addr):""}</div>${isSaucolle(f)?`<div class="small" style="color:#1F6FB2;font-weight:700">サウコレ！で紹介した施設</div>`:""}<div class="small muted num">${d!=null&&!f.pending&&!qrCamp?"ここから "+fmtDist(d):""}</div></div></div>
     ${base}${camps}
     <div class="actions" style="margin-top:14px">
-      ${!fromQR&&isSaucolle(f)&&f.ig?`<a class="btn btn-ig" href="${esc(f.ig)}" target="_blank" rel="noopener">${icoIG}サウコレ！で紹介投稿を見る</a>`:""}
+      ${!fromQR&&isSaucolle(f)&&f.ig?`<a class="btn btn-ig" href="${esc(safeHref(f.ig))}" target="_blank" rel="noopener">${icoIG}サウコレ！で紹介投稿を見る</a>`:""}
       ${S.demo&&!f.pending?`<button class="btn btn-ghost" id="demoHere" data-fid="${f.id}">デモ：この施設のそばへ移動</button>`:""}
       ${fromQR?"":`<a class="btn btn-line" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(f.name+" "+(f.addr||((f.pref||"")+(f.city||""))))}" target="_blank" rel="noopener">Googleマップで場所を見る</a>`}
     </div></div></div>`;
@@ -1626,7 +1630,7 @@ document.addEventListener("click",e=>{
     (async()=>{
       try{ await SERVER.saveProfile(ad.p); }
       catch(err){ console.warn(err); showErr("送れませんでした。時間をおいてお試しください。"); t.disabled=false; t.textContent=label; return; }
-      try{ const r=await SERVER.apply(c,+n,sv); closeLayer(); rerenderCamp(); toast(r&&r.ok?"応募しました":(APPLY_MSG[r&&r.code]||"応募できませんでした")); }
+      try{ const r=await SERVER.apply(c,+n,sv,!!(cs&&cs.checked)); closeLayer(); rerenderCamp(); toast(r&&r.ok?"応募しました":(APPLY_MSG[r&&r.code]||"応募できませんでした")); }
       catch(err){ console.warn(err); closeLayer(); toast("応募できませんでした。時間をおいてお試しください。"); }
     })(); return; }
   if(t.dataset.tier){ const [c,n]=t.dataset.tier.split("|"); return openTier(c,+n); }

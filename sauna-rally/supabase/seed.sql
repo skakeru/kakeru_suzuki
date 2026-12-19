@@ -555,7 +555,7 @@ on conflict (facility_id) do update set qr_key=excluded.qr_key;
 
 -- キャンペーン（campaigns.json と同じ）
 insert into public.campaigns (id,name,starts_at,ends_at,require_qr,require_gps,facilities_all) values
-('unjo-seimin-2027','雲上整眠 サウナスタンプラリー','2027-01-25 00:00:00+09','2027-04-30 23:59:59+09',true,true,false),
+('unjo-seimin-2027','雲上整眠 サウナスタンプラリー','2027-01-25 00:00:00+09','2027-03-25 23:59:59+09',true,true,false),
 ('hoshino-sauna-collection','星野リゾートサウナコレクション','2026-04-01 00:00:00+09','2027-02-28 23:59:59+09',true,true,false),
 ('keihin-tohoku-sauna-collection','京浜東北線サウナコレクション','2026-08-01 00:00:00+09','2026-12-31 23:59:59+09',true,true,false)
 on conflict (id) do update set name=excluded.name, starts_at=excluded.starts_at, ends_at=excluded.ends_at, require_qr=excluded.require_qr, require_gps=excluded.require_gps, facilities_all=excluded.facilities_all;
@@ -678,7 +678,7 @@ insert into public.campaign_facilities (campaign_id,facility_id) values
 ('keihin-tohoku-sauna-collection','f374');
 
 -- 景品の応募（campaigns.json の apply / applyUntil / tiers と同じ）
-update public.campaigns set apply_open=true, apply_until='2027-04-30 23:59:59+09' where id='unjo-seimin-2027';
+update public.campaigns set apply_open=true, apply_until='2027-03-25 23:59:59+09' where id='unjo-seimin-2027';
 update public.campaigns set apply_open=false, apply_until=null where id='hoshino-sauna-collection';
 update public.campaigns set apply_open=false, apply_until=null where id='keihin-tohoku-sauna-collection';
 insert into public.campaign_tiers (campaign_id,n,label,kind,winners) values

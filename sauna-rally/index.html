@@ -1107,7 +1107,7 @@ function renderCamp(){
   }
   const next=c.tiers.find(t=>t.n>n), max=c.tiers.length?c.tiers[c.tiers.length-1].n:(c.cardSlots||1);
   const perks=c.tiers.filter(t=>t.kind==="handout"&&n>=t.n);
-  const banner=ph==="before"?`<div class="banner">${fmtJP(c.start)}スタート。いまは対象施設を地図と一覧で見られます。${S.demo?"（デモ中は押せます）":""}</div>`:ph==="after"?`<div class="banner warn">このキャンペーンは終了しました。ご参加ありがとうございました。</div>`:"";
+  const banner=ph==="after"?`<div class="banner warn">このキャンペーンは終了しました。ご参加ありがとうございました。</div>`:"";
   const fl=campFacilities(c);
   $("#view-camp").innerHTML=`
   <div><button class="btn btn-line" data-camp="" style="min-height:36px;padding:6px 12px;font-size:12px">← キャンペーン一覧</button></div>

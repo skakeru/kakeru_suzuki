@@ -6,7 +6,7 @@
 - `winners.gs`：当選通知（別PR）
 
 ## 設置（1回だけ）
-1. Supabase で `supabase/migrations/2026-12-20-gas-notify.sql` を実行し、続けてトークンを登録する（SQLの先頭のコメント参照）。
+1. Supabase で `supabase/migrations/2026-12-20-gas-notify.sql` を実行する（トークンもその中で作られる）。値は `select value from private.app_secrets where key = 'gas_token';` で出してコピーする。
 2. かけるさんのアカウントで Apps Script を新規作成（名前「スタンプラリー メール通知」）、`Code.gs` を貼る。
 3. スクリプトプロパティに `SUPABASE_URL`・`SUPABASE_KEY`（公開キー）・`GAS_TOKEN` を入れる。
 4. `setup` を実行して権限を許可する（5分トリガーができる）。

@@ -2,9 +2,10 @@
 -- GAS は公開キー（publishable）＋共有トークンで RPC を呼ぶ。service_role 鍵は GAS に置かない。
 -- トークンは private.app_secrets に入れる（private スキーマは anon/authenticated から見えない）。
 --
--- 実行後に1回だけ、SQLエディタでトークンを登録する（値はランダムな長い文字列。GAS のスクリプトプロパティ GAS_TOKEN と同じ値）：
---   insert into private.app_secrets (key, value) values ('gas_token', '<ランダムな文字列>')
---   on conflict (key) do update set value = excluded.value, updated_at = now();
+-- トークンはこのSQLの中でランダムに作る（初回だけ。流し直しても変わらない）。
+-- GAS のスクリプトプロパティ GAS_TOKEN に入れる値は、SQLエディタで次を実行してコピーする：
+--   select value from private.app_secrets where key = 'gas_token';
+-- 作り直すときは delete from private.app_secrets where key = 'gas_token'; のあとこのSQLを流し直し、GAS側も入れ替える。
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -15,6 +16,9 @@ create table if not exists private.app_secrets (
   updated_at timestamptz not null default now()
 );
 revoke all on private.app_secrets from public, anon, authenticated;
+insert into private.app_secrets (key, value)
+  values ('gas_token', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
+  on conflict (key) do nothing;
 
 -- トークンの照合。登録がない・短い・違うときは false（エラーにはしない）
 create or replace function private.check_gas_token(p_token text)

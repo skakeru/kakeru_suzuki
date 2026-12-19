@@ -8,7 +8,7 @@
 ## 設置（1回だけ）
 1. Supabase で `supabase/migrations/2026-12-20-gas-notify.sql` を実行する（トークンもその中で作られる）。値は `select value from private.app_secrets where key = 'gas_token';` で出してコピーする。
 2. かけるさんのアカウントで Apps Script を新規作成（名前「スタンプラリー メール通知」）、`Code.gs` を貼る。
-3. スクリプトプロパティに `SUPABASE_URL`・`SUPABASE_KEY`（公開キー）・`GAS_TOKEN` を入れる。
+3. スクリプトプロパティに `GAS_TOKEN` を入れる（Supabase の URL と公開キーはコードに直接書いてある）。
 4. `setup` を実行して権限を許可する（5分トリガーができる）。
 5. アプリのマイページからテストのお問い合わせを送り、5分以内に support@ に届くかを見る。
 

@@ -154,8 +154,8 @@ begin
       select 1 from campaigns c where c.id = p_campaign
         and (c.facilities_all or exists (select 1 from campaign_facilities cf where cf.campaign_id = c.id and cf.facility_id = p_facility))) then
     v_res := 'not_in_campaign';
-  elsif p_campaign is not null and (select (now() < starts_at and not public.is_admin()) or now() > ends_at from campaigns where id = p_campaign) then
-    -- 開始前でも、運営メンバー（is_admin）はテストで押せる。テスト分は admin_clear_test_stamps で消す
+  elsif p_campaign is not null and not public.is_campaign_admin(p_campaign) and (select now() < starts_at or now() > ends_at from campaigns where id = p_campaign) then
+    -- そのキャンペーンの運営メンバー（is_campaign_admin）は期間外でもデモで押せる。開始前に押した分は admin_clear_test_stamps で消す
     v_res := 'out_of_period';
   elsif p_campaign is not null and exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility and campaign_id = p_campaign) then
     v_res := 'already';
@@ -164,9 +164,9 @@ begin
   elsif p_campaign is not null and (select require_qr from campaigns where id = p_campaign)
         and not exists (select 1 from facility_keys where facility_id = p_facility and qr_key = p_key) then
     v_res := 'bad_qr';
-  elsif p_campaign is not null and not (select require_gps from campaigns where id = p_campaign) then
-    -- QRだけのキャンペーン：位置は見ず、1日の上限だけ確かめる
-    if (select count(*) from stamps where user_id = v_uid and stamp_date = v_today) >= c_daily_limit then
+  elsif p_campaign is not null and (public.is_campaign_admin(p_campaign) or not (select require_gps from campaigns where id = p_campaign)) then
+    -- QRだけのキャンペーン、または運営メンバーのデモ：位置は見ない。1日の上限は一般の人だけ
+    if not public.is_campaign_admin(p_campaign) and (select count(*) from stamps where user_id = v_uid and stamp_date = v_today) >= c_daily_limit then
       v_res := 'daily_limit';
     else
       v_res := 'ok';
@@ -364,7 +364,8 @@ create table if not exists public.admin_members (
   role     text not null default 'staff' check (role in ('owner','staff')),
   note     text,
   added_by uuid,
-  added_at timestamptz not null default now()
+  added_at timestamptz not null default now(),
+  campaigns text[]  -- 担当キャンペーン。null＝すべて（2026-12-20）
 );
 alter table public.admin_members enable row level security;  -- ポリシーなし：admin_member_list() で読む
 
@@ -1169,3 +1170,76 @@ end;
 $$;
 revoke all on function public.admin_clear_test_stamps(text) from public, anon;
 grant execute on function public.admin_clear_test_stamps(text) to authenticated;
+
+-- 2026-12-20 キャンペーンごとの運営メンバー（admin_members.campaigns）
+-- いまのユーザーが、そのキャンペーンの運営メンバーか
+create or replace function public.is_campaign_admin(p_campaign text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when public.admin_role() is null then false
+    when public.admin_role() = 'owner' then true
+    else exists (select 1 from admin_members m join auth.users u on lower(u.email) = m.email
+                  where u.id = auth.uid() and u.email_confirmed_at is not null
+                    and (m.campaigns is null or p_campaign = any (m.campaigns)))
+  end
+$$;
+revoke all on function public.is_campaign_admin(text) from public;
+grant execute on function public.is_campaign_admin(text) to authenticated;
+
+-- アプリ用：いまのユーザーが運営を担当するキャンペーン（運営でなければ null、すべてなら {"all":true}）
+create or replace function public.my_admin_campaigns()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when public.admin_role() is null then null
+    when public.admin_role() = 'owner' then jsonb_build_object('all', true, 'ids', '[]'::jsonb)
+    else (select jsonb_build_object('all', m.campaigns is null, 'ids', to_jsonb(coalesce(m.campaigns, '{}'::text[])))
+            from admin_members m join auth.users u on lower(u.email) = m.email
+           where u.id = auth.uid() and u.email_confirmed_at is not null limit 1)
+  end
+$$;
+revoke all on function public.my_admin_campaigns() from public;
+grant execute on function public.my_admin_campaigns() to authenticated;
+
+-- 運営メンバーの一覧に担当キャンペーンを足す
+create or replace function public.admin_member_list()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not is_admin() then return null; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('email', m.email, 'role', m.role, 'note', m.note, 'added_at', m.added_at,
+           'campaigns', to_jsonb(m.campaigns),
+           'signed_in', exists (select 1 from auth.users u where lower(u.email) = m.email)) order by m.added_at)
+         from admin_members m), '[]'::jsonb);
+end;
+$$;
+
+-- 担当キャンペーンを決める（owner だけ）。p_campaigns が null ならすべて
+create or replace function public.admin_member_set_campaigns(p_email text, p_campaigns text[])
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if admin_role() is distinct from 'owner' then return jsonb_build_object('ok', false, 'code', 'not_owner'); end if;
+  update admin_members set campaigns = p_campaigns where email = lower(trim(p_email));
+  return jsonb_build_object('ok', found, 'code', case when found then 'saved' else 'not_found' end);
+end;
+$$;
+revoke all on function public.admin_member_set_campaigns(text, text[]) from public, anon;
+grant execute on function public.admin_member_set_campaigns(text, text[]) to authenticated;
+

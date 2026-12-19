@@ -435,8 +435,8 @@ const S = {
 function load(){
   try{
     const old = localStorage.getItem("saucolle-rally-v1"), raw = localStorage.getItem(STORE_KEY);
-    if(raw){ const d=JSON.parse(raw); S.stamps=d.stamps||[]; S.perks=d.perks||{}; S.qr=d.qr||null; if(d.demo) S.demo=true; }
-    else if(old){ const d=JSON.parse(old); const seen=new Set(); S.stamps=(d.stamps||[]).sort((a,b)=>a.t-b.t).filter(s=>!seen.has(s.fid)&&seen.add(s.fid)).map(s=>({...s,cid:null})); if(d.demo) S.demo=true; }
+    if(raw){ const d=JSON.parse(raw); S.stamps=d.stamps||[]; S.perks=d.perks||{}; S.qr=d.qr||null; if(d.demo) S.demoSaved=true; }
+    else if(old){ const d=JSON.parse(old); const seen=new Set(); S.stamps=(d.stamps||[]).sort((a,b)=>a.t-b.t).filter(s=>!seen.has(s.fid)&&seen.add(s.fid)).map(s=>({...s,cid:null})); if(d.demo) S.demoSaved=true; }
   }catch(e){}
 }
 function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify({stamps:S.stamps, perks:S.perks, qr:S.qr, demo:S.demo})); }catch(e){} }
@@ -500,6 +500,10 @@ function prejudge(f, cid, now){
 /* キャンペーンへの参加（キャンペーンのスタンプ）はログイン（LINE/Google）した人だけ。ふだんのスタンプはログインなしで押せる。
    サーバーの stamp_checkin も匿名には 'login_required' を返す。デモ（?demo=1、端末内だけの記録）はログインなしで試せる */
 const LOGIN_REQUIRED_MSG="キャンペーンに参加するには、LINEかGoogleでのログインが必要です。ログインすると、これまでのスタンプも引き継がれます。";
+/* デモ（施設のそばへ移動・QRを読んだことにする）は、URLに ?demo=1 を付けたときか、運営メンバーがログインしているときだけ。
+   一般の人には出さない（位置情報を拒否した人に出ると、押せたように見えてサーバーに記録されないため。2026-12-20） */
+const DEMO_URL=/[?&#]demo=1/.test(location.href);
+function demoOK(){ return DEMO_URL || !!SERVER.isAdmin; }
 function needLogin(){ return SERVER.on && !SERVER.isMember() && !S.demo; }
 /* 運営のデモ：そのキャンペーンの運営メンバー（設定ページの運営メンバーのGoogleでログイン。担当キャンペーンは運営メンバータブで決める）は、キャンペーンのスタンプを
    期間外でも・位置情報なしで（QRだけで）・1日の上限なしで押せる（サーバーの stamp_checkin も同じ）。一般の人は期間内・設定どおり */
@@ -684,7 +688,7 @@ async function openScanner(){
 /* ============ 位置情報 ============ */
 function getPosition(){
   if(S.demo && S.pos && S.pos.demo){ S.pos.time=Date.now(); return Promise.resolve(S.pos); }
-  if(!("geolocation" in navigator)){ S.locState="unsupported"; S.locError="この端末では位置情報が使えません。"; render(); return Promise.reject(); }
+  if(!("geolocation" in navigator)){ S.locState="unsupported"; S.locError="この端末・ブラウザでは位置情報が使えません。位置情報をオンにするか、別のブラウザでお試しください。"; render(); return Promise.reject(); }
   S.locState="wait"; S.locError=""; render();
   return new Promise((res,rej)=>{
     navigator.geolocation.getCurrentPosition(p=>{
@@ -692,18 +696,18 @@ function getPosition(){
       S.locState="ok"; render(); res(S.pos);
     },err=>{
       S.locState="error";
-      S.locError=err.code===1?"位置情報の利用が許可されていません。ブラウザの設定で許可してください。":err.code===3?"位置情報の取得に時間がかかりました。もう一度お試しください。":"位置情報を取得できませんでした。";
+      S.locError=err.code===1?"位置情報の利用が許可されていません。スマホの設定とブラウザで位置情報をオンにしてから、もう一度「現在地を取得」を押してください。":err.code===3?"位置情報の取得に時間がかかりました。もう一度お試しください。":"位置情報を取得できませんでした。";
       render(); rej(err);
     },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
   });
 }
 function demoTeleport(fid){
-  const f=S.F[fid]; if(!f) return;
+  const f=S.F[fid]; if(!f||!demoOK()) return;
   const ang=Math.random()*Math.PI*2, m=20+Math.random()*60;
   const lat=f.lat+(m*Math.cos(ang))/111320, lng=f.lng+(m*Math.sin(ang))/(111320*Math.cos(f.lat*Math.PI/180));
   S.demo=true; S.pos={lat,lng,accuracy:12+Math.round(Math.random()*10),time:Date.now(),demo:true}; S.locState="ok"; save(); render();
 }
-function demoQR(cid,fid){ S.demo=true; S.qr={cid,fid,key:S.qrKeys[fid]||"",t:Date.now(),demo:true}; save(); }
+function demoQR(cid,fid){ if(!demoOK()) return; S.demo=true; S.qr={cid,fid,key:S.qrKeys[fid]||"",t:Date.now(),demo:true}; save(); }
 
 /* ============ 押印 ============ */
 async function tryStamp(fid, cid){
@@ -908,7 +912,7 @@ const SERVER = { on:false, client:null, user:null,
   async logout(){
     await this.client.auth.signOut();
     const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error;
-    this.user=r.data.session.user; S.profile={}; S.entries=[]; this.isAdmin=false; await this.loadStamps(); await this.loadPerks().catch(()=>{});
+    this.user=r.data.session.user; S.profile={}; S.entries=[]; this.isAdmin=false; if(!demoOK()){ S.demo=false; if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } if(S.qr&&S.qr.demo) S.qr=null; save(); } await this.loadStamps(); await this.loadPerks().catch(()=>{});
   },
 };
 let NOTICE="";
@@ -1056,7 +1060,7 @@ function locHTML(){
   else state=`<span class="dot"></span>施設の近くで現在地を取得すると、スタンプを押せます。`;
   return `<div class="card"><h2>${icoPin}現在地</h2>
     <div class="loc"><div class="loc-state">${state}</div><button class="btn btn-primary" id="locate">${S.locState==="ok"?"取り直す":"現在地を取得"}</button></div>
-    ${(S.locState==="error"||S.locState==="unsupported"||S.demo)?demoBoxHTML():""}</div>`;
+    ${S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():""}</div>`;
 }
 function demoBoxHTML(){
   const opts=S.facilities.filter(f=>!f.pending).map(f=>`<option value="${f.id}">${esc(REGION[f.region].name)}｜${esc(f.short)}</option>`).join("");
@@ -1508,7 +1512,7 @@ function renderMy(){
   ${myHistoryHTML()}
   ${myContactHTML()}
   <p class="small muted" style="text-align:center;margin:4px 0 16px"><a href="privacy.html" style="color:inherit">プライバシーポリシー</a></p>
-  ${/[?&#]demo=1/.test(location.href)||S.demo?`<div class="card"><h2>デモと記録</h2>
+  ${demoOK()||S.demo?`<div class="card"><h2>デモと記録</h2>
     <p class="small muted" style="margin:0 0 10px">${SERVER.on?(SERVER.isMember()?"スタンプの記録は、ログイン中のアカウントに保存されます。":"スタンプの記録はサーバーに保存されます（ログインするまでは、この端末とひもづいています）。"):"このプロトタイプの記録は、この端末のブラウザ内に保存されます。"}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" id="demoToggle">${S.demo?"デモをやめる":"デモで試す"}</button>${SERVER.on?"":`<button class="btn btn-line" id="resetAsk">記録をリセット</button>`}</div>
     <div id="resetConfirm" hidden style="margin-top:10px" class="verdict ng">すべてのスタンプを消します。元に戻せません。
@@ -1640,7 +1644,7 @@ document.addEventListener("click",e=>{
   if(t.id==="locate"){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
   if(t.id==="demoGo"){ demoTeleport($("#demoSel").value); toast("デモ位置に移動しました"); return; }
   if(t.id==="previewToggle"){ setPreview(!PREVIEW); clearMaps(); $("#view-camp").innerHTML=""; render(); toast(PREVIEW?"この端末だけ、開催中の表示にしました":"本来の表示に戻しました"); return; }
-  if(t.id==="demoToggle"){ S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。TOPで施設を選べます":"デモをオフにしました"); return; }
+  if(t.id==="demoToggle"){ if(!S.demo&&!demoOK()) return; S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。TOPで施設を選べます":"デモをオフにしました"); return; }
   if(t.id==="resetAsk"){ $("#resetConfirm").hidden=false; return; }
   if(t.id==="resetCancel"){ $("#resetConfirm").hidden=true; return; }
   if(t.id==="resetDo"){ S.stamps=[]; S.perks={}; S.qr=null; save(); render(); toast("記録をリセットしました"); return; }
@@ -1696,8 +1700,10 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   S.F=Object.fromEntries(S.facilities.map(f=>[f.id,f]));
   try{ S.campaigns=(await (await fetch("campaigns.json")).json()).filter(c=>c.published!==false).map(campNorm); }catch(e){ S.campaigns=[]; }
   try{ const r=await fetch("qr-keys.json"); if(r.ok) S.qrKeys=await r.json(); }catch(e){}
-  if(!("geolocation" in navigator)) S.demo=true;
+  if(DEMO_URL&&!("geolocation" in navigator)) S.demo=true;
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
+  if(S.demoSaved&&demoOK()) S.demo=true;   // 前回デモ中だった運営・?demo=1 だけ、デモを続ける
+  if(!S.demo&&S.qr&&S.qr.demo) S.qr=null;
   // キャンペーンの正本はサーバー（スタンプラリー設定ページで編集）。読めなければ campaigns.json のまま
   // 施設の正本もサーバー（設定ページの「施設」タブで追加・編集）。読めなければ facilities.json のまま
   // キャンペーン専用スタンプの絵柄（stampArt）は、サーバーの設定に無ければ campaigns.json の同じIDのものを使う

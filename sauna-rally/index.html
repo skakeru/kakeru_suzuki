@@ -1460,7 +1460,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   load();
   try{ S.facilities=await (await fetch("facilities.json")).json(); }catch(e){ S.facilities=window.FACILITIES||[]; }
   S.F=Object.fromEntries(S.facilities.map(f=>[f.id,f]));
-  try{ S.campaigns=(await (await fetch("campaigns.json")).json()).map(campNorm); }catch(e){ S.campaigns=[]; }
+  try{ S.campaigns=(await (await fetch("campaigns.json")).json()).filter(c=>c.published!==false).map(campNorm); }catch(e){ S.campaigns=[]; }
   try{ const r=await fetch("qr-keys.json"); if(r.ok) S.qrKeys=await r.json(); }catch(e){}
   if(!("geolocation" in navigator)) S.demo=true;
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }

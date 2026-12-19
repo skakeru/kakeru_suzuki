@@ -165,7 +165,7 @@
     }
   },
   {
-    "id": "hoshino-sauna-collection",
+    "id": "hoshino-sauna-collection", "published": false,
     "name": "星野リゾートサウナコレクション",
     "nameNote": "（仮掲載）",
     "organizer": "星野リゾート",
@@ -215,7 +215,7 @@
     "apply": false
   },
   {
-    "id": "keihin-tohoku-sauna-collection",
+    "id": "keihin-tohoku-sauna-collection", "published": false,
     "name": "京浜東北線サウナコレクション",
     "nameNote": "（仮掲載）",
     "organizer": "JR東日本",

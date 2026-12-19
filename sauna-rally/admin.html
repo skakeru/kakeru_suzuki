@@ -487,11 +487,14 @@ function draw(){
     ${lottery?`<div class="row"><div><label>当選数</label><input id="winners" type="number" min="0" value="${t.winners??""}" style="width:110px"></div>
       <button class="btn" id="draw" ${undrawn?"":"disabled"}>未抽選の${undrawn}件から抽選する</button>
       <button class="btn line" id="reset" ${cnt("won")+cnt("lost")?"":"disabled"}>抽選をやり直す</button></div>
-      <p class="small muted" style="margin:8px 0 0">抽選すると、選ばれた応募は「当選」、残りは「落選」になり、応募者のアプリにも表示されます。締め切りのあとに行ってください。<b>当選した人には、数分以内に当選メールが自動で届きます</b>（support@ から）。抽選のやり直しは、当選メールを送る前だけできます（当落が「応募済み」に戻ります。発送済みは戻りません）。</p>`
+      <p class="small muted" style="margin:8px 0 0">抽選すると、選ばれた応募は「当選」、残りは「落選」になり、応募者のアプリにも表示されます。締め切りのあとに行ってください。抽選してもメールは送りません。結果を確かめてから、下の「当選メールを送る」を押すと送ります（support@ から、数分以内）。抽選のやり直しは、当選メールを送る前だけできます（当落が「応募済み」に戻ります。発送済みは戻りません）。</p>`
     :`<p class="small muted" style="margin:0">全員プレゼントです。発送したら「発送済み」にしてください。</p>`}
     <div class="row" style="margin-top:10px"><button class="btn line" id="shipCsv" ${cnt("won")+cnt("shipped")+(lottery?0:cnt("applied"))?"":"disabled"}>発送用CSV（${lottery?"当選者":"応募者"}のお届け先）</button>
+      ${(()=>{ const em=r=>(r.email||"").trim(), w=A.rows.filter(r=>r.tier_n===t.n&&r.drawn_at&&["won","shipped"].includes(r.status)&&em(r)&&!r.win_mail_requested_at&&!r.win_notified_at).length,
+        sh=A.rows.filter(r=>r.tier_n===t.n&&r.status==="shipped"&&em(r)&&!r.ship_mail_requested_at&&!r.ship_notified_at).length;
+      return (lottery?`<button class="btn" id="mailWin" ${w?"":"disabled"}>当選メールを送る（${w}件）</button> `:"")+`<button class="btn" id="mailShip" ${sh?"":"disabled"}>発送メールを送る（${sh}件）</button> `; })()}
       <button class="btn line" id="shipAll" ${cnt("won")+(lottery?0:cnt("applied"))?"":"disabled"}>${lottery?"当選":"応募済み"}の${cnt("won")+(lottery?0:cnt("applied"))}件をまとめて発送済みにする</button></div>
-    <p class="small muted" style="margin:6px 0 0">発送用CSVを発送担当（${esc(c.shareTo||"発送する会社")}）に渡し、発送が終わったら「まとめて発送済み」を押すと、発送のお知らせメールが自動で届きます。メールの送信状況は下の表の「連絡」の列に出ます。</p></div>`
+    <p class="small muted" style="margin:6px 0 0">発送用CSVを発送担当（${esc(c.shareTo||"発送する会社")}）に渡し、発送が終わったら「まとめて発送済み」にし、「発送メールを送る」を押すと発送のお知らせが届きます。メールはボタンを押したときだけ送ります。送信状況は下の表の「連絡」の列に出ます。</p></div>`
    :`<div class="card small muted">抽選するときは、上の「特典」で抽選の特典を選んでください。</div>`}
   ${surveyHTML(c)}
   <div class="card tbl"><table><thead><tr><th>No.</th><th>応募日時</th><th>特典</th><th>状態</th><th>確認</th><th>お名前</th><th>フリガナ</th><th>〒</th><th>住所</th><th>建物</th><th>電話</th><th>メール</th><th>スタンプ</th><th>提供への同意</th><th>連絡</th><th>メモ</th><th></th></tr></thead><tbody>
@@ -514,11 +517,12 @@ function surveyHTML(c){
       return `<div><b class="small">${esc(q.q)}</b>${q.type==="multi"?'<span class="muted small">（複数回答）</span>':""}<table style="margin-top:4px">${opts.map(o=>`<tr><td style="white-space:normal">${esc(o)}</td><td style="width:40%"><div style="height:8px;background:var(--bg);border-radius:4px"><div style="height:8px;border-radius:4px;background:var(--navy);width:${(cnt[o]||0)/max*100}%"></div></div></td><td style="text-align:right"><b>${cnt[o]||0}</b></td></tr>`).join("")}</table></div>`;
     }).join("")}</div><p class="small muted" style="margin:8px 0 0">アンケートは各応募者の最初の応募のときだけ聞きます。回答はCSVの右側の列にも入ります。</p></div>`;
 }
-/* 当選・発送のお知らせメールの状況（GASが5分ごとに送る） */
+/* 当選・発送のお知らせメールの状況（「送る」を押した分を、GASが5分ごとに送る） */
 function noticeCell(r){
-  const x=[];
-  if(r.status==="won"||r.status==="shipped") x.push(r.win_notified_at?`当選メール ${esc(fmt(r.win_notified_at))}`:r.drawn_at?(r.email?'<span class="muted">当選メール 送信待ち</span>':'<span class="flag">メールなし</span>'):"");
-  if(r.status==="shipped") x.push(r.ship_notified_at?`発送メール ${esc(fmt(r.ship_notified_at))}`:(r.email?'<span class="muted">発送メール 送信待ち</span>':""));
+  const x=[], st=(sent,req,label)=>sent?`${label} ${esc(fmt(sent))}`:req?`<span class="muted">${label} 送信待ち</span>`:`<span class="muted">${label} 未送信</span>`;
+  if(!(r.email||"").trim()&&(r.status==="won"||r.status==="shipped")) return '<span class="flag">メールなし</span>';
+  if(r.drawn_at&&(r.status==="won"||r.status==="shipped")) x.push(st(r.win_notified_at,r.win_mail_requested_at,"当選メール"));
+  if(r.status==="shipped") x.push(st(r.ship_notified_at,r.ship_mail_requested_at,"発送メール"));
   return x.filter(Boolean).join("<br>")||'<span class="muted">—</span>';
 }
 /* 発送用CSV：発送担当に渡すお届け先だけ（抽選は当選・発送済み、全員プレゼントは取り消し以外） */
@@ -543,7 +547,7 @@ function csv(){
   a.download=`応募_${c.id}${A.tier==="all"?"":"_"+A.tier+"個"}${A.status==="all"?"":"_"+ST[A.status]}_${new Date().toISOString().slice(0,10)}.csv`;
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-const ERR={need_name:"名前を入れてください",bad_name:"名前は40文字までです",not_owner:"管理者だけができる操作です",bad_email:"メールアドレスの形が正しくありません",self:"自分自身は外せません",not_admin:"運営メンバーではありません",bad_count:"当選数を確かめてください",notified:"当選メールを送ったあとなので、抽選はやり直せません。個別に「取り消し」やメモで対応してください"};
+const ERR={need_name:"名前を入れてください",bad_name:"名前は40文字までです",not_owner:"管理者だけができる操作です",bad_email:"メールアドレスの形が正しくありません",self:"自分自身は外せません",not_admin:"運営メンバーではありません",bad_count:"当選数を確かめてください",notified:"当選メールを送ったあと（送る予定に入れたあと）なので、抽選はやり直せません。個別に「取り消し」やメモで対応してください"};
 async function rpc(name,args){ const {data,error}=await A.client.rpc(name,args); if(error||!data||!data.ok){ alertBox((error&&error.message)||(data&&(ERR[data.code]||data.code))||"失敗しました"); return null; } return data; }
 function alertBox(m){ const d=document.createElement("div"); d.className="card msg"; d.textContent=m; $("#main").prepend(d); setTimeout(()=>d.remove(),5000); }
 document.addEventListener("change",e=>{
@@ -586,7 +590,10 @@ document.addEventListener("click",async e=>{
   if(t.id==="reload") return load();
   if(t.id==="csv") return csv();
   if(t.id==="shipCsv") return shipCsv();
-  if(t.id==="shipAll"){ if(!confirm("まとめて「発送済み」にします。応募者には発送のお知らせメールが自動で届きます。発送が終わっていますか？")) return; const r=await rpc("admin_ship_all",{p_campaign:A.cid,p_tier:+A.tier}); if(r) alertBox(`${r.count}件を発送済みにしました`); return load(); }
+  if(t.id==="mailWin"||t.id==="mailShip"){ const k=t.id==="mailWin"?"win":"ship", n=(t.textContent.match(/（(\d+)件）/)||[])[1];
+    if(!confirm(`${k==="win"?"当選":"発送"}のお知らせメールを ${n} 件送ります。support@ から、数分以内に届きます。送ったメールは取り消せません。送りますか？`)) return;
+    t.disabled=true; const r=await rpc("admin_request_mails",{p_campaign:A.cid,p_tier:+A.tier,p_kind:k}); if(r) alertBox(`${r.count}件を送信の予定に入れました。数分以内に送られます`); return load(); }
+  if(t.id==="shipAll"){ if(!confirm("まとめて「発送済み」にします（メールはまだ送りません）。発送が終わっていますか？")) return; const r=await rpc("admin_ship_all",{p_campaign:A.cid,p_tier:+A.tier}); if(r) alertBox(`${r.count}件を発送済みにしました`); return load(); }
   if(t.id==="suspLoad"){ t.disabled=true; t.textContent="チェックしています…"; return loadSusp(); }
   if(t.id==="draw"){
     const w=parseInt($("#winners").value,10);

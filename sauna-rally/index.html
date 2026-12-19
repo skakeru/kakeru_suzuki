@@ -499,8 +499,31 @@ function splitName(s){
   const ch=[...s], mid=Math.ceil(ch.length/2);
   return [ch.slice(0,mid).join(""), ch.slice(mid).join("")];
 }
+/* キャンペーン専用スタンプ：config の stampArt（{image, ink}）があれば、全施設共通の絵柄＋施設名＋押した日で描く
+   image は白抜き・黒1色の透過PNG（img/campaign-stamps/）。ink の色に塗り替える */
+function textFit(s,max,fs){ const w=[...s].reduce((a,ch)=>a+(ch.codePointAt(0)<0x2E80?.62:1),0)*fs; return w>max?`textLength="${max}" lengthAdjust="spacingAndGlyphs"`:""; }
+function campStampSVG(f,opt,art){
+  const ink=art.ink||"#23262C", rot=(hash(f.id)%15)-7, uid="a"+f.id+(opt.k||""), nm=f.short||f.name;
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(f.name)}のスタンプ" style="--rot:${rot}deg">
+  <defs><filter id="t${uid}"><feFlood flood-color="${esc(ink)}"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>
+  <g transform="rotate(${rot} 100 100)">
+    <circle cx="100" cy="100" r="94" fill="#fff"/>
+    <g filter="url(#ink)" fill="${esc(ink)}" stroke="${esc(ink)}" font-family="Noto Sans JP, sans-serif">
+      <circle cx="100" cy="100" r="92" fill="none" stroke-width="6"/>
+      <circle cx="100" cy="100" r="84" fill="none" stroke-width="1.4"/>
+      <path id="${uid}" d="M 32 100 A 68 68 0 0 1 168 100" fill="none" stroke="none"/>
+      <text font-size="9.5" font-weight="700" letter-spacing="3" stroke="none"><textPath href="#${uid}" startOffset="50%" text-anchor="middle">${esc(opt.label||BASE_LABEL)}</textPath></text>
+      <image href="${esc(art.image)}" x="28" y="42" width="146" height="86" filter="url(#t${uid})"/>
+      <line x1="50" y1="134" x2="150" y2="134" stroke-width="1.4"/>
+      <text x="100" y="151" text-anchor="middle" font-size="13" font-weight="900" stroke="none" ${textFit(nm,112,13)}>${esc(nm)}</text>
+      <text x="100" y="168" text-anchor="middle" font-size="11.5" font-weight="700" stroke="none" letter-spacing="1">${fmtDate(opt.date)}</text>
+    </g>
+  </g></svg>`;
+}
 function stampSVG(f, opt={}){
   const got=!!opt.date;
+  const art=opt.camp&&opt.camp.stampArt;
+  if(got&&art&&art.image) return campStampSVG(f,opt,art);
   if(opt.mini && !got) return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(f.name)}（未取得）"><circle cx="100" cy="100" r="88" fill="#fff" stroke="#C3CCD9" stroke-width="7" stroke-dasharray="14 12"/></svg>`;
   const ink=got?REGION[f.region].ink:"#C3CCD9";
   if(f.stamp){
@@ -894,7 +917,7 @@ function celebrate(f,s,wasNew){
   const tier=c&&c.tiers.find(t=>t.n===n);
   const el=document.createElement("div"); el.className="get"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","スタンプを獲得しました");
   el.innerHTML=`<div class="head">${c?"CAMPAIGN STAMP":"NEW STAMP"}</div>
-    <div class="paper">${stampSVG(f,{date:s.t,k:"g",label:c?c.stampLabel:BASE_LABEL})}</div>
+    <div class="paper">${stampSVG(f,{date:s.t,k:"g",label:c?c.stampLabel:BASE_LABEL,camp:c})}</div>
     <div class="title">${esc(f.short)}</div>
     <div class="small">${fmtDate(s.t)} ${fmtTime(s.t)}${s.dist!=null?`　施設まで${fmtDist(s.dist)}`:""}${s.demo?"　※デモ":""}</div>
     ${c?`<div class="small">${esc(c.name)}：${n}個目${wasNew?"（コレクションにも追加）":""}</div>`:`<div class="small">コレクション ${n} / ${S.facilities.length} 施設</div>`}
@@ -1123,7 +1146,7 @@ function renderCamp(){
   let cells="";
   for(let i=0;i<slots;i++){
     const s=list[i], g=goals.has(i+1)?" goal":"";
-    cells+= s&&S.F[s.fid] ? `<button class="cell got${g}" data-open="${s.fid}" aria-label="${i+1}個目 ${esc(S.F[s.fid].short)}">${stampSVG(S.F[s.fid],{date:s.t,k:"c"+i,label:c.stampLabel})}</button>` : `<span class="cell${g}">${i+1}</span>`;
+    cells+= s&&S.F[s.fid] ? `<button class="cell got${g}" data-open="${s.fid}" aria-label="${i+1}個目 ${esc(S.F[s.fid].short)}">${stampSVG(S.F[s.fid],{date:s.t,k:"c"+i,label:c.stampLabel,camp:c})}</button>` : `<span class="cell${g}">${i+1}</span>`;
   }
   const next=c.tiers.find(t=>t.n>n), max=c.tiers.length?c.tiers[c.tiers.length-1].n:(c.cardSlots||1);
   const perks=c.tiers.filter(t=>t.kind==="handout"&&n>=t.n);
@@ -1384,8 +1407,9 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
   // キャンペーンの正本はサーバー（スタンプラリー設定ページで編集）。読めなければ campaigns.json のまま
   // 施設の正本もサーバー（設定ページの「施設」タブで追加・編集）。読めなければ facilities.json のまま
+  // キャンペーン専用スタンプの絵柄（stampArt）は、サーバーの設定に無ければ campaigns.json の同じIDのものを使う
   if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("facility_list"); if(!error&&Array.isArray(data)&&data.length){ S.facilities=data; S.F=Object.fromEntries(S.facilities.map(f=>[f.id,f])); } else if(error) console.warn("facility_list",error); }catch(e){ console.warn("facility_list",e); } }
-  if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("campaign_list"); if(!error&&Array.isArray(data)&&data.length) S.campaigns=data.map(campNorm); else if(error) console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } }
+  if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("campaign_list"); if(!error&&Array.isArray(data)&&data.length){ const loc=Object.fromEntries(S.campaigns.map(c=>[c.id,c])); S.campaigns=data.map(c=>campNorm(c.stampArt||!loc[c.id]?.stampArt?c:{...c,stampArt:loc[c.id].stampArt})); } else if(error) console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } }
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   const q=readQRParam();
   if(q){ go("home"); handleQR(q); }

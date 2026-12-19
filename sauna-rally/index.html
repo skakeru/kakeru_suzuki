@@ -1297,7 +1297,7 @@ function prizeFootHTML(c,n){
   if(!applyOn(c)) return "";
   const reached=c.tiers.some(t=>(t.kind==="gift"||t.kind==="lottery")&&n>=t.n);
   const login=reached&&!SERVER.isMember()?`<div style="margin-top:10px">${loginHTML(SERVER.on?"<b>景品に応募するには、ログインが必要です。</b> 当選のご連絡と、お届けに使います。":"<b>景品の応募は、ログインすると使えます。</b>")}</div>`:"";
-  return `<p class="small muted" style="margin:8px 0 0">スタンプが貯まると各景品に応募できます（締め切り：${fmtJP(c.applyUntil||c.end)}）。お届け先は応募するときに入力します。<a href="terms.html?c=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">応募規約</a>・<a href="faq.html" target="_blank" rel="noopener">よくある質問</a></p>${login}`;
+  return `<p class="small muted" style="margin:8px 0 0">スタンプは1施設につき1個です。貯まると各景品に応募できます（締め切り：${fmtJP(c.applyUntil||c.end)}）。<a href="terms.html?c=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">応募規約</a>・<a href="faq.html" target="_blank" rel="noopener">よくある質問</a></p>${login}`;
 }
 async function startApply(cid,n){
   const c=campById(cid), t=c&&c.tiers.find(x=>x.n===n); if(!t) return;

@@ -434,11 +434,13 @@ const HOWTO_DEFAULT="対象施設の受付にある施設別QRを読み取ると
 function perkAt(cid,n){ const k=cid+":"+n; return S.perksServer[k]||S.perks[k]||null; }
 function campFacilities(c){ return c.facilities==="all" ? S.facilities : S.facilities.filter(f=>c.facilities.includes(f.id)); }
 function inCamp(c,fid){ return c.facilities==="all" ? !!S.F[fid] : c.facilities.includes(fid); }
-/* 先行プレビュー：?preview=1 を付けて開くと、この端末だけ開始前のキャンペーンを「開催中」の見た目にする（?preview=0 で解除）。
-   押せるかどうかはサーバーが決める（開始前は運営メンバーのログインか ?demo=1 のときだけ） */
-const PREVIEW=(()=>{ try{ const m=location.href.match(/[?&#]preview=([01])/); if(m){ m[1]==="1"?localStorage.setItem("rally_preview","1"):localStorage.removeItem("rally_preview"); } return localStorage.getItem("rally_preview")==="1"; }catch(e){ return false; } })();
+/* 開催中プレビュー：運営メンバーがキャンペーン画面の「開催中の表示にする」を押すか、?preview=1 を付けて開くと、
+   この端末だけ開始前・終了後のキャンペーンを「開催中」の見た目にする（?preview=0 か「本来の表示に戻す」で解除）。
+   押せるかどうかはサーバーが決める（期間外は運営メンバーのログインか ?demo=1 のときだけ） */
+let PREVIEW=(()=>{ try{ const m=location.href.match(/[?&#]preview=([01])/); if(m){ m[1]==="1"?localStorage.setItem("rally_preview","1"):localStorage.removeItem("rally_preview"); } return localStorage.getItem("rally_preview")==="1"; }catch(e){ return false; } })();
 function rawPhase(c,now){ if(now<Date.parse(c.start)) return "before"; if(now>Date.parse(c.end)) return "after"; return "open"; }
-function phase(c,now){ const p=rawPhase(c,now); return p==="before"&&PREVIEW?"open":p; }
+function phase(c,now){ const p=rawPhase(c,now); return p!=="open"&&PREVIEW?"open":p; }
+function setPreview(on){ PREVIEW=!!on; try{ on?localStorage.setItem("rally_preview","1"):localStorage.removeItem("rally_preview"); }catch(e){} }
 function campsFor(fid,now){ return S.campaigns.filter(c=>inCamp(c,fid) && phase(c,now)!=="after"); }
 function qrValid(cid,fid,now){ return !!(S.qr && S.qr.cid===cid && S.qr.fid===fid && now-S.qr.t < RULES.qrMaxAgeMs); }
 
@@ -457,12 +459,14 @@ function prejudge(f, cid, now){
     if(S.stamps.some(s=>s.fid===f.id)) return {ok:false, code:"already", msg:"この施設のスタンプはもう集めています。"};
   }
   const today=jstDate(now);
-  if(S.stamps.filter(s=>s.date===today).length >= RULES.dailyLimit) return {ok:false, code:"daily_limit", msg:`1日に押せるスタンプは${RULES.dailyLimit}個までです。`};
+  if(!adminDemo(cid) && S.stamps.filter(s=>s.date===today).length >= RULES.dailyLimit) return {ok:false, code:"daily_limit", msg:`1日に押せるスタンプは${RULES.dailyLimit}個までです。`};
   return {ok:true};
 }
-/* 開始前のテスト：運営メンバー（設定ページの運営メンバーのGoogleでログイン）は開始前でも押せる（サーバーの stamp_checkin も同じ） */
-function testerOK(c,now){ return SERVER.isAdmin && rawPhase(c,now)==="before"; }
-function needsGPS(cid){ if(!cid) return true; const c=campById(cid); return !c || c.checkin.includes("gps"); }
+/* 運営のデモ：そのキャンペーンの運営メンバー（設定ページの運営メンバーのGoogleでログイン。担当キャンペーンは運営メンバータブで決める）は、キャンペーンのスタンプを
+   期間外でも・位置情報なしで（QRだけで）・1日の上限なしで押せる（サーバーの stamp_checkin も同じ）。一般の人は期間内・設定どおり */
+function adminDemo(cid){ const a=SERVER.isAdmin&&SERVER.adminCamps; return !!(cid && a && (a.all || (a.ids||[]).includes(cid))); }
+function testerOK(c,now){ return adminDemo(c.id) && rawPhase(c,now)!=="open"; }
+function needsGPS(cid){ if(!cid) return true; if(adminDemo(cid)) return false; const c=campById(cid); return !c || c.checkin.includes("gps"); }
 function judge(f, cid, pos, now){
   const pre=prejudge(f,cid,now); if(!pre.ok) return pre;
   if(!needsGPS(cid)) return {ok:true, code:"ok", dist:null, msg:"QRコードを確認しました。スタンプを押せます。"};
@@ -740,11 +744,13 @@ const SERVER = { on:false, client:null, user:null,
   isMember(){ return !!(this.user&&!this.user.is_anonymous); },
   /* 運営メンバーか（DBの is_admin()：admin_members のGoogleメール or admins のuser_id）。マイページに設定ページへのボタンを出すだけで、権限そのものは設定ページ側のRPC/RLSが守る */
   isAdmin:false,
+  adminCamps:null,   // 担当キャンペーン {all, ids}（DBの my_admin_campaigns()）。null＝運営ではない
   async loadAdmin(){
-    this.isAdmin=false; if(!this.isMember()) return;
+    this.isAdmin=false; this.adminCamps=null; if(!this.isMember()) return;
     const {data,error}=await this.client.rpc("is_admin");
     if(error){ console.warn("is_admin",error); return; }
     this.isAdmin=data===true;
+    if(this.isAdmin){ const r=await this.client.rpc("my_admin_campaigns"); this.adminCamps=r.error?{all:false,ids:[]}:(r.data||{all:false,ids:[]}); }
   },
   async login(provider){
     if(!this.on){ toast("ログインは、サーバーの設定が済むと使えます"); return; }
@@ -1093,6 +1099,16 @@ const PROFILE_HASH="#my/profile";  // プロフィール編集を開くURL
 function rerenderCamp(){ clearMaps(); $("#view-camp").innerHTML=""; render(); }
 
 /* キャンペーン：一覧と詳細（30枠のカード・特典・対象施設の地図） */
+/* 運営メンバーだけに出す：デモ用の切り替え */
+function adminDemoHTML(c){
+  const real=rawPhase(c,Date.now());
+  if(PREVIEW && real!=="open") return `<div style="text-align:right;margin:-4px 0"><button class="btn btn-line" id="previewToggle" style="min-height:28px;padding:2px 10px;font-size:11px">運営：本来の表示に戻す</button></div>`;  // デモ中は目立たせない
+  const label=real==="before"?`本来は${fmtMD(c.start)}スタート`:real==="after"?"本来は終了済み":"開催期間中";
+  return `<div class="banner" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF4D6;color:#5A4200">
+    <span style="flex:1;min-width:180px">運営メンバーのデモ：位置情報なし・QRだけで押せます（${label}）。一般の人は期間内に${c.checkin.includes("gps")?"QR＋位置情報":"QR"}で押します。</span>
+    ${real!=="open"?`<button class="btn btn-line" id="previewToggle" style="min-height:32px;padding:4px 10px;font-size:12px">${PREVIEW?"本来の表示に戻す":"開催中の表示にする"}</button>`:""}
+  </div>`;
+}
 function renderCamp(){
   const c=S.campId&&campById(S.campId);
   if(!c){
@@ -1117,6 +1133,7 @@ function renderCamp(){
   <div><button class="btn btn-line" data-camp="" style="min-height:36px;padding:6px 12px;font-size:12px">← キャンペーン一覧</button></div>
   <div class="camp-kv">${kvCardHTML(c,"div")}</div>
   ${banner}
+  ${adminDemo(c.id)?adminDemoHTML(c):""}
   ${ph!=="after"?`<div class="howto"><span>${icoQR}</span><span>${esc(c.howto||HOWTO_DEFAULT)}<small>会場のポスターのQRは、この案内ページを開くためのものです。スタンプは押せません。</small></span></div>`:""}
   ${ph!=="after"||S.demo?`<button class="btn btn-scan btn-stamp btn-block" data-scan="${c.id}"><span style="display:inline-flex;width:22px;height:22px">${icoQR}</span>QRコードを読み取る</button>`:""}
   <div class="card">
@@ -1310,7 +1327,7 @@ function route(){
 
 /* ============ イベント ============ */
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#resetAsk,#resetDo,#resetCancel");
+  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -1345,6 +1362,7 @@ document.addEventListener("click",e=>{
   if(t.id==="logoutDo"){ t.disabled=true; SERVER.logout().then(()=>{ closeLayer(); render(); toast("ログアウトしました"); }).catch(err=>{ console.warn(err); toast("ログアウトできませんでした"); render(); }); return; }
   if(t.id==="locate"){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
   if(t.id==="demoGo"){ demoTeleport($("#demoSel").value); toast("デモ位置に移動しました"); return; }
+  if(t.id==="previewToggle"){ setPreview(!PREVIEW); clearMaps(); $("#view-camp").innerHTML=""; render(); toast(PREVIEW?"この端末だけ、開催中の表示にしました":"本来の表示に戻しました"); return; }
   if(t.id==="demoToggle"){ S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。TOPで施設を選べます":"デモをオフにしました"); return; }
   if(t.id==="resetAsk"){ $("#resetConfirm").hidden=false; return; }
   if(t.id==="resetCancel"){ $("#resetConfirm").hidden=true; return; }

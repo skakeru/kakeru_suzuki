@@ -157,6 +157,9 @@ begin
   elsif p_campaign is not null and not public.is_campaign_admin(p_campaign) and (select now() < starts_at or now() > ends_at from campaigns where id = p_campaign) then
     -- そのキャンペーンの運営メンバー（is_campaign_admin）は期間外でもデモで押せる。開始前に押した分は admin_clear_test_stamps で消す
     v_res := 'out_of_period';
+  elsif p_campaign is not null and coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then
+    -- 2026-12-20 キャンペーンのスタンプはログイン（LINE/Google）した人だけ。ふだんのスタンプはログインなしでも押せる
+    v_res := 'login_required';
   elsif p_campaign is not null and exists (select 1 from stamps where user_id = v_uid and facility_id = p_facility and campaign_id = p_campaign) then
     v_res := 'already';
   elsif p_campaign is not null and (select require_qr from campaigns where id = p_campaign) and coalesce(p_key, '') = '' then

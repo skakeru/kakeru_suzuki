@@ -461,6 +461,7 @@ function prejudge(f, cid, now){
     if(!c || !inCamp(c,f.id)) return {ok:false, code:"not_in_campaign", msg:"この施設はキャンペーンの対象ではありません。"};
     if(phase(c,now)!=="open" && !S.demo && !testerOK(c,now)) return {ok:false, code:"out_of_period", msg: phase(c,now)==="before" ? `キャンペーンのスタンプは${fmtJP(c.start)}から押せます。` : "このキャンペーンは終了しました。"};
     if(S.stamps.some(s=>s.fid===f.id && s.cid===cid)) return {ok:false, code:"already", msg:"このキャンペーンで、この施設のスタンプはもう押しています。"};
+    if(needLogin()) return {ok:false, code:"login_required", msg:LOGIN_REQUIRED_MSG};
     if(c.checkin.includes("qr") && !qrValid(cid,f.id,now)) return {ok:false, code:"need_qr", msg:"キャンペーンのスタンプは、施設に置いてあるQRコードをスマホのカメラで読み取ってから押せます。"};
   } else {
     if(S.stamps.some(s=>s.fid===f.id)) return {ok:false, code:"already", msg:"この施設のスタンプはもう集めています。"};
@@ -469,6 +470,10 @@ function prejudge(f, cid, now){
   if(!adminDemo(cid) && S.stamps.filter(s=>s.date===today).length >= RULES.dailyLimit) return {ok:false, code:"daily_limit", msg:`1日に押せるスタンプは${RULES.dailyLimit}個までです。`};
   return {ok:true};
 }
+/* キャンペーンへの参加（キャンペーンのスタンプ）はログイン（LINE/Google）した人だけ。ふだんのスタンプはログインなしで押せる。
+   サーバーの stamp_checkin も匿名には 'login_required' を返す。デモ（?demo=1、端末内だけの記録）はログインなしで試せる */
+const LOGIN_REQUIRED_MSG="キャンペーンに参加するには、LINEかGoogleでのログインが必要です。ログインすると、これまでのスタンプも引き継がれます。";
+function needLogin(){ return SERVER.on && !SERVER.isMember() && !S.demo; }
 /* 運営のデモ：そのキャンペーンの運営メンバー（設定ページの運営メンバーのGoogleでログイン。担当キャンペーンは運営メンバータブで決める）は、キャンペーンのスタンプを
    期間外でも・位置情報なしで（QRだけで）・1日の上限なしで押せる（サーバーの stamp_checkin も同じ）。一般の人は期間内・設定どおり */
 function adminDemo(cid){ const a=SERVER.isAdmin&&SERVER.adminCamps; return !!(cid && a && (a.all || (a.ids||[]).includes(cid))); }
@@ -702,6 +707,7 @@ const SERVER_MSG = {
   daily_limit:`1日に押せるスタンプは${RULES.dailyLimit}個までです。`, too_fast:"前回スタンプを押した場所からの移動が速すぎます。時間をおいてお試しください。",
   no_location:"位置情報を取得できませんでした。位置情報をオンにして、もう一度お試しください。",
   unknown_facility:"この施設は現在スタンプの対象外です。", not_signed_in:"ログインできませんでした。ページを開き直してください。",
+  login_required:LOGIN_REQUIRED_MSG,
 };
 const AUTH_PENDING_KEY="saucolle-auth-pending";
 const SERVER = { on:false, client:null, user:null,
@@ -824,7 +830,7 @@ const SERVER = { on:false, client:null, user:null,
         const {data:r,error}=await this.client.rpc("finish_merge",{p_token:p.token});
         NOTICE=error?"ログインしました（スタンプの引き継ぎに失敗しました）":r&&r.moved?`ログインしました。この端末のスタンプ${r.moved}個を引き継ぎました`:r&&r.code==="same_user"?"ログインしました。これまでのスタンプはそのまま残ります":"ログインしました";
       } else NOTICE="ログインしました";
-      setPending(null);
+      setPending(null); this.justLoggedIn=true;
     }
   },
   async logout(){
@@ -1023,6 +1029,9 @@ function qrHTML(){
   const now=Date.now(); if(!S.qr) return "";
   const c=campById(S.qr.cid), f=S.F[S.qr.fid];
   if(!c||!f||!qrValid(c.id,f.id,now)||S.stamps.some(s=>s.fid===f.id&&s.cid===c.id)) return "";
+  if(needLogin()) return `<div class="card"><h2>${icoQR}キャンペーンのQRを読み取りました</h2>
+    <p style="margin:0 0 2px;font-weight:700">${esc(f.short)}</p><p class="small muted" style="margin:0 0 10px">${esc(c.name)}</p>
+    ${loginHTML("<b>キャンペーンに参加するには、ログインが必要です。</b> ログインすると、このままスタンプを押せます。")}</div>`;
   return `<div class="card"><h2>${icoQR}キャンペーンのQRを読み取りました</h2>
     <p style="margin:0 0 2px;font-weight:700">${esc(f.short)}</p><p class="small muted" style="margin:0 0 10px">${esc(c.name)}</p>
     <button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" data-cid="${c.id}">キャンペーンのスタンプを押す</button>
@@ -1184,6 +1193,7 @@ function renderCamp(){
   <div class="camp-kv">${kvCardHTML(c,"div")}</div>
   ${banner}
   ${adminDemo(c.id)?adminDemoHTML(c):""}
+  ${ph!=="after"&&needLogin()?`<div class="card">${loginHTML("<b>このキャンペーンに参加するには、ログインが必要です。</b> LINEかGoogleでログインすると、キャンペーンのスタンプを押して景品に応募できます。")}</div>`:""}
   ${ph!=="after"?howtoHTML(c):""}
   ${ph!=="after"||S.demo?`<button class="btn btn-scan btn-stamp btn-block" data-scan="${c.id}"><span style="display:inline-flex;width:22px;height:22px">${icoQR}</span>QRコードを読み取る</button>`:""}
   <div class="card">
@@ -1321,7 +1331,8 @@ function openFacility(fid, opt={}){
     else{
       const v=(opt.v&&opt.cid===c.id)?opt.v:(qrValid(c.id,f.id,now)?(S.pos||!needsGPS(c.id)?judge(f,c.id,S.pos,now):prejudge(f,c.id,now)):prejudge(f,c.id,now));
       const canTry=v.ok||["no_location","too_far","low_accuracy","stale","loc_error","too_fast"].includes(v.code);
-      inner=(v.ok&&testerOK(c,now)?`<div class="verdict info">テスト：開始前ですが、運営メンバーなので押せます。開始前に押したスタンプは、設定ページのキャンペーン編集から消せます。</div>`:"")+vBox(v.ok&&!v.msg?{ok:true,msg:"QRコードを確認しました。"}:v)+(canTry?`<button class="btn btn-primary btn-block" data-push="${f.id}" data-cid="${c.id}">キャンペーンのスタンプを押す</button>`:"")+
+      if(v.code==="login_required") inner=`<div style="margin-top:2px">${loginHTML("<b>キャンペーンに参加するには、ログインが必要です。</b> LINEかGoogleでログインすると、キャンペーンのスタンプを押せます。")}</div>`;
+      else inner=(v.ok&&testerOK(c,now)?`<div class="verdict info">テスト：開始前ですが、運営メンバーなので押せます。開始前に押したスタンプは、設定ページのキャンペーン編集から消せます。</div>`:"")+vBox(v.ok&&!v.msg?{ok:true,msg:"QRコードを確認しました。"}:v)+(canTry?`<button class="btn btn-primary btn-block" data-push="${f.id}" data-cid="${c.id}">キャンペーンのスタンプを押す</button>`:"")+
         (S.demo&&v.code==="need_qr"?`<button class="btn btn-ghost btn-block" data-demoqr="${c.id}|${f.id}" style="margin-top:8px">デモ：この施設のQRを読み取ったことにする</button>`:"");
     }
     return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="small" style="font-weight:700;color:var(--navy);margin-bottom:6px"><span class="tag ${phase(c,now)==="open"?"on":""}">キャンペーン</span><a href="#camp/${c.id}" data-camp="${c.id}" style="color:inherit">${esc(c.name)}</a></div>${inner}</div>`;
@@ -1472,6 +1483,11 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   const q=readQRParam();
   if(q){ go("home"); handleQR(q); }
-  else route();
+  else{
+    route();
+    // QRを読んだあとログインして戻ってきたら、そのままキャンペーンのスタンプを押しに行く（QRは読み取りから30分有効）
+    if(SERVER.justLoggedIn && S.qr && !S.qr.demo){ const f=S.F[S.qr.fid], c=campById(S.qr.cid);
+      if(f&&c&&qrValid(c.id,f.id,Date.now())&&!S.stamps.some(s=>s.fid===f.id&&s.cid===c.id)){ go("home"); if(prejudge(f,c.id,Date.now()).ok) tryStamp(f.id,c.id); else openFacility(f.id); } }
+  }
 })();
 </script>

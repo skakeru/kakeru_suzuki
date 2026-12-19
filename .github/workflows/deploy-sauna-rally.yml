@@ -34,6 +34,7 @@ jobs:
           git -C out checkout -B main
           find out -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -a sauna-rally/. out/
+          rm -rf out/gas   # Apps Script のコードは公開サイトに出さない
           cd out
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

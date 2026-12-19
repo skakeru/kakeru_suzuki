@@ -1090,7 +1090,7 @@ function renderBook(){
   // タブは「押した順・施設ごと・キャンペーンごと」。押した順は、キャンペーンのQRで押したスタンプもそのキャンペーンのデザインで一緒に並べる
   if(!["order","fixed","camp"].includes(S.bookMode)) S.bookMode="order";
   const seg=`<div class="seg"><button class="${S.bookMode==="order"?"on":""}" data-bookmode="order">押した順</button><button class="${S.bookMode==="fixed"?"on":""}" data-bookmode="fixed">施設ごと</button><button class="${S.bookMode==="camp"?"on":""}" data-bookmode="camp">キャンペーンごと</button></div>`;
-  const slotHTML=(s,i,k,c)=>{ const f=S.F[s.fid]; if(!f) return ""; return `<button class="slot got" ${c?`data-stamp="${f.id}|${c.id}"`:`data-open="${f.id}"`}>${c?stampSVG(f,{date:s.t,k:k+i,label:c.stampLabel,camp:c}):stampSVG(f,{date:s.t,k:k+i})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`; };
+  const slotHTML=(s,i,k,c)=>{ const f=S.F[s.fid]; if(!f) return ""; return `<button class="slot got" data-stamp="${f.id}|${c?c.id:""}">${c?stampSVG(f,{date:s.t,k:k+i,label:c.stampLabel,camp:c}):stampSVG(f,{date:s.t,k:k+i})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`; };
   let body;
   if(S.bookMode==="camp"){
     const camps=S.campaigns.filter(c=>campStamps(c.id).length);
@@ -1114,7 +1114,7 @@ function renderBook(){
     body=`<div class="regions" style="margin-top:12px">${chips}</div>${prefSel}`+prefs.map(p=>{
       const fl=list.filter(f=>f.pref===p);
       return `<div class="region-head" id="pref-${PREFS.indexOf(p)}"><span>${esc(p)}</span><span class="num">${fl.filter(f=>got.has(f.id)).length} / ${fl.length}</span></div>
-        <div class="mgrid">${fl.map(f=>{const fs=firstStamp(f.id); return `<button class="mslot ${fs?"got":""}" data-open="${f.id}">${stampSVG(f,{date:fs?.t,k:"m",mini:true})}<span class="lbl">${esc(f.short)}</span></button>`;}).join("")}</div>`;
+        <div class="mgrid">${fl.map(f=>{const fs=firstStamp(f.id); return `<button class="mslot ${fs?"got":""}" ${fs?`data-stamp="${f.id}|"`:`data-open="${f.id}"`}>${stampSVG(f,{date:fs?.t,k:"m",mini:true})}<span class="lbl">${esc(f.short)}</span></button>`;}).join("")}</div>`;
     }).join("");
   }
   const keep=!SERVER.isMember()&&S.stamps.some(s=>!s.demo)?`<div class="card">${loginHTML("<b>スタンプを残しませんか？</b> いまはこの端末だけに記録しています。LINEかGoogleでログインすると、機種変更やブラウザのデータ削除でも消えません。")}</div>`:"";
@@ -1313,7 +1313,8 @@ function eachPerkHTML(c,t){
 }
 /* キャンペーンのスタンプのページ：その施設のキャンペーンのスタンプと、押した日時。受付スタッフはこの画面で確かめる */
 function openStamp(fid,cid){
-  const f=S.F[fid], c=campById(cid); if(!f) return; if(!c) return openFacility(fid);
+  const f=S.F[fid]; if(!f) return; if(!cid) return openBaseStamp(fid);
+  const c=campById(cid); if(!c) return openFacility(fid);
   const st=S.stamps.find(s=>s.fid===fid&&s.cid===cid); if(!st) return openFacility(fid);
   S.stampOpen=fid+"|"+cid;
   const idx=campStamps(cid).findIndex(s=>s===st)+1, each=c.tiers.filter(t=>t.each);
@@ -1326,6 +1327,20 @@ function openStamp(fid,cid){
     <p class="small muted" style="margin:6px 0 0;text-align:center">このキャンペーンの${idx}個目のスタンプです</p>
     ${each.map(t=>`<div class="verdict ok" style="margin-top:12px"><b>「${esc(t.label)}」の対象です。</b><br>スタッフの方へ：この施設の${esc(c.name)}のスタンプが押されています。施設ごとに1つお渡しください。</div>`).join("")}
     ${c.tiers.filter(t=>t.kind==="handout"&&!t.each&&campStamps(cid).length>=t.n).map(t=>perkHTML(c,t)).join("")}
+    <div class="actions" style="margin-top:14px"><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
+}
+/* ふだんの施設スタンプのページ：大きなスタンプと、はじめて押した日時 */
+function openBaseStamp(fid){
+  const f=S.F[fid], st=firstStamp(fid); if(!f||!st) return openFacility(fid);
+  S.stampOpen=null;
+  const idx=collection().findIndex(s=>s.fid===fid)+1, today=fmtDate(st.t)===fmtDate(Date.now()), c=st.cid?campById(st.cid):null;
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(f.short)}のスタンプ"><div class="grab"></div>
+    <div class="small" style="font-weight:700;color:var(--navy)"><span class="tag">スタンプ帳</span>サウナコレクション</div>
+    <div class="stamp-big">${stampSVG(f,{date:st.t,k:"sp"})}</div>
+    <h3 style="margin:4px 0 0;text-align:center">${esc(f.name)}</h3>
+    <div class="stamp-when"><span class="small muted">スタンプを押した日時</span><b class="num">${fmtYMDHM(st.t)}</b>${today?`<span class="today">今日</span>`:""}${st.demo?`<span class="small muted">（デモ）</span>`:""}</div>
+    <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
     <div class="actions" style="margin-top:14px"><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
@@ -1385,7 +1400,7 @@ function myStatsHTML(){
 function myHistoryHTML(){
   const list=[...S.stamps].filter(x=>S.F[x.fid]).sort((a,b)=>b.t-a.t);
   const row=(x,i)=>{ const f=S.F[x.fid], c=x.cid?campById(x.cid):null;
-    return `<button class="row" data-open="${f.id}"><span class="mini">${stampSVG(f,{date:x.t,k:"h"+i})}</span>
+    return `<button class="row" data-stamp="${f.id}|${x.cid||""}"><span class="mini">${stampSVG(f,{date:x.t,k:"h"+i})}</span>
       <span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDate(x.t)} ${fmtTime(x.t)}${c?`・<span style="color:#8A5A08">${esc(c.name)}</span>`:""}${x.demo?"・デモ":""}</span></span><span></span></button>`; };
   const head=list.slice(0,10), rest=list.slice(10);
   return `<div class="card"><h2>最近押したスタンプ</h2>

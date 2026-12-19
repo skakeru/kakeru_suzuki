@@ -1,3 +1,10 @@
+/* RPCのエラーを日本語に：ログイン切れ（権限なし）と、関数が本番に無いときを分ける */
+function dbErr(error,missing){
+  const m=(error&&error.message)||"";
+  if(error&&(error.code==="42501"||/permission denied/.test(m))) return "ログインが切れているか、運営アカウントでログインしていません。マイページで運営のLINEかGoogleでログインし直してから、このページを開き直してください。";
+  if(error&&(error.code==="PGRST202"||/Could not find the function/.test(m))) return missing;
+  return m;
+}
 /* スタンプラリー設定ページ：ダッシュボード（admin.html の #dash タブ）
    集計は Supabase の RPC admin_dashboard(p_days)（運営だけ・件数だけ）。個人情報は扱わない。
    データがまだ少ないうちは「サンプルを表示」で見た目を確かめられる（画面に「サンプル」と出す）。 */
@@ -46,7 +53,7 @@ async function load(){
   if(D.sample){ D.data=sample(D.days); D.src=srcSample(); D.srcErr=""; return; }
   loadSrc(null).then(r=>{ D.src=r.data; D.srcErr=r.err; const el=document.getElementById("dashSrcAll"); if(el&&!D.camp) el.innerHTML=srcBlock(D.src,D.srcErr); });
   const {data,error}=await A.client.rpc("admin_dashboard",{p_days:D.days});
-  if(error){ D.data=null; D.err=/admin_dashboard/.test(error.message)?"集計用の関数（admin_dashboard）がまだ本番に入っていません。supabase/migrations/2026-12-05-admin-dashboard.sql を実行してください。":error.message; return; }
+  if(error){ D.data=null; D.err=dbErr(error,"集計用の関数（admin_dashboard）がまだ本番に入っていません。supabase/migrations/2026-12-05-admin-dashboard.sql を実行してください。"); return; }
   if(!data){ D.data=null; D.err="運営メンバーだけが見られます。"; return; }
   D.data=data;
 }
@@ -189,7 +196,7 @@ async function loadCamp(){
   const sp=loadSrc(D.camp);
   const {data,error}=await A.client.rpc("admin_campaign_stats",{p_campaign:D.camp});
   const sr=await sp; D.csrc=sr.data; D.csrcErr=sr.err;
-  if(error){ D.err=/admin_campaign_stats/.test(error.message)?"キャンペーン別の集計（admin_campaign_stats）がまだ本番に入っていません。supabase/migrations/2026-12-15-bs-feedback.sql を実行してください。":error.message; return; }
+  if(error){ D.err=dbErr(error,"キャンペーン別の集計（admin_campaign_stats）がまだ本番に入っていません。supabase/migrations/2026-12-15-bs-feedback.sql を実行してください。"); return; }
   if(!data){ D.err="運営メンバーだけが見られます。"; return; }
   if(data.error){ D.err="キャンペーンが見つかりませんでした。"; return; }
   D.cdata=data;
@@ -267,7 +274,7 @@ const srcName=k=>SRC[k]||`計測リンク「${k}」`;
 async function loadSrc(camp){
   try{
     const {data,error}=await A.client.rpc("admin_source_stats",camp?{p_campaign:camp}:{});
-    if(error) return {data:null,err:/admin_source_stats/.test(error.message)?"流入元の集計（admin_source_stats）がまだ本番に入っていません。supabase/migrations/2026-12-20-sources-facility-report.sql を実行してください。":error.message};
+    if(error) return {data:null,err:dbErr(error,"流入元の集計（admin_source_stats）がまだ本番に入っていません。supabase/migrations/2026-12-20-sources-facility-report.sql を実行してください。")};
     if(!data) return {data:null,err:"運営メンバーだけが見られます。"};
     return {data,err:""};
   }catch(e){ return {data:null,err:String(e.message||e)}; }
@@ -373,7 +380,7 @@ async function openReport(){
     if(D.sample) D.rpt=rptSample(D.cdata);
     else{
       const {data,error}=await A.client.rpc("admin_facility_report",{p_campaign:D.cdata.id});
-      if(error||!data||data.error){ el.innerHTML=`<div class="rpt-tools"><b>施設ごとの結果レポート</b><button class="btn line sp" id="rptClose">閉じる</button></div><div class="rpt-page"><p>${esc(error?(/admin_facility_report/.test(error.message)?"レポート用の集計（admin_facility_report）がまだ本番に入っていません。supabase/migrations/2026-12-20-sources-facility-report.sql を実行してください。":error.message):"読み込めませんでした")}</p></div>`; return; }
+      if(error||!data||data.error){ el.innerHTML=`<div class="rpt-tools"><b>施設ごとの結果レポート</b><button class="btn line sp" id="rptClose">閉じる</button></div><div class="rpt-page"><p>${esc(error?dbErr(error,"レポート用の集計（admin_facility_report）がまだ本番に入っていません。supabase/migrations/2026-12-20-sources-facility-report.sql を実行してください。"):"読み込めませんでした")}</p></div>`; return; }
       D.rpt=data;
     }
     D.rpt.sel=D.rpt.sel||"all"; D.rpt.zero=false;

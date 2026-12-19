@@ -458,7 +458,7 @@ function suspHTML(){
 }
 async function loadSusp(){
   const {data,error}=await A.client.rpc("admin_suspicious",{p_campaign:A.cid});
-  A.susp=error?{err:/admin_suspicious/.test(error.message)?"本番DBに 2026-12-20-consent-suspicious.sql がまだ入っていません":error.message}:data&&data.ok?{users:data.users||[]}:{err:(data&&data.code)||"失敗しました"};
+  A.susp=error?{err:(typeof dbErr==="function"?dbErr(error,"本番DBに 2026-12-20-consent-suspicious.sql がまだ入っていません"):error.message)}:data&&data.ok?{users:data.users||[]}:{err:(data&&data.code)||"失敗しました"};
   A.suspBy={}; for(const u of (A.susp.users||[])) if(!u.staff) A.suspBy[u.user_id]=u;
   draw();
 }

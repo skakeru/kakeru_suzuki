@@ -183,6 +183,8 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .consent label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
 .consent input{width:20px;height:20px;flex:none;margin-top:1px}
 .form input{font:inherit;font-weight:400;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);width:100%;box-sizing:border-box}
+.form select,.form textarea{font:inherit;font-weight:400;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);width:100%;box-sizing:border-box}
+.form textarea{resize:vertical;min-height:120px}
 .form input:focus{outline:2px solid var(--sky);border-color:var(--sky)}
 .form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .form-sec{margin-top:6px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:800;color:var(--navy)}
@@ -1363,14 +1365,47 @@ function myHistoryHTML(){
       ${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map((x,i)=>row(x,i+10)).join("")}</div></details>`:""}`
     :`<p class="small muted" style="margin:0">まだスタンプがありません。サウナに着いたら、施設の画面から押してみましょう。</p>`}</div>`;
 }
-/* マイページ：お問い合わせ（プライバシーポリシーの窓口と同じアドレス） */
+/* マイページ：お問い合わせ。フォームの内容は submit_contact で contacts に保存し、設定ページの「お問い合わせ」タブで見る。
+   CONTACT_MAIL はアプリにつながらないとき用（ユーザー向けの窓口アドレスが決まったらここを差し替える） */
 const CONTACT_MAIL="saunacolle9tion@gmail.com";
+const CONTACT_CATS=[["stamp","スタンプが押せない・記録について"],["prize","景品・応募について"],["account","ログイン・アカウント・データの削除"],["facility","施設の情報について"],["other","その他"]];
 function myContactHTML(){
-  const sub=encodeURIComponent("サウナコレクションスタンプラリーについて");
   return `<div class="card"><h2>お問い合わせ</h2>
-    <p class="small muted" style="margin:0 0 10px">スタンプが押せない、景品のお届けについて、アカウントや記録の削除のご希望などは、メールでご連絡ください。</p>
-    <a class="btn btn-line btn-block" href="mailto:${CONTACT_MAIL}?subject=${sub}">メールで問い合わせる</a>
-    <p class="small muted" style="margin:8px 0 0;text-align:center">${CONTACT_MAIL}</p></div>`;
+    <p class="small muted" style="margin:0 0 10px">スタンプが押せない、景品のお届けについて、アカウントや記録の削除のご希望などは、こちらからお送りください。</p>
+    <button class="btn btn-line btn-block" id="contactOpen">お問い合わせフォーム</button></div>`;
+}
+function openContact(){
+  const p=profile(), u=SERVER.user, mail=p.email||(u&&!u.is_anonymous&&u.email)||"";
+  const online=SERVER.on&&SERVER.client&&u;
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="お問い合わせ"><div class="grab"></div>
+    <h3>お問い合わせ</h3>
+    ${online?`<form class="form" id="contactForm" novalidate onsubmit="return false">
+      <label><span>お問い合わせの種類</span><select name="category">${CONTACT_CATS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label>
+      <label><span>お名前 <span class="opt">任意</span></span><input name="name" maxlength="50" autocomplete="name" value="${esc(p.full_name||"")}"></label>
+      <label><span>返信先のメールアドレス <span class="req">必須</span></span><input name="email" type="email" maxlength="120" autocomplete="email" value="${esc(mail)}" placeholder="例：name@example.com"></label>
+      <label><span>お問い合わせ内容 <span class="req">必須</span></span><textarea name="body" maxlength="2000" rows="6" placeholder="施設名や日時など、分かる範囲で書いてください。"></textarea></label>
+      <p class="small muted" style="margin:-4px 0 0">いただいた内容は、お問い合わせへの対応にだけ使います（<a href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a>）。返信まで数日かかることがあります。</p>
+      <div id="contactErr" class="verdict ng" hidden></div>
+      <button type="button" class="btn btn-primary btn-block" id="contactSend">送信する</button>
+      <button type="button" class="btn btn-line btn-block" data-closelayer="1">閉じる</button></form>`
+    :`<p class="small">いまはフォームを使えません。お手数ですが、メールでご連絡ください。</p>
+      <a class="btn btn-primary btn-block" href="mailto:${CONTACT_MAIL}">${CONTACT_MAIL}</a>
+      <button type="button" class="btn btn-line btn-block" data-closelayer="1" style="margin-top:8px">閉じる</button>`}</div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
+}
+const CONTACT_ERR={ bad_email:"メールアドレスの形を確かめてください。", short_body:"お問い合わせ内容を入れてください。", too_long:"内容が長すぎます（2000文字まで）。", too_many:"続けて送られています。しばらくしてからお送りください。", need_session:"通信の準備ができていません。ページを開き直してください。" };
+async function sendContact(btn){
+  const fm=$("#contactForm"), er=$("#contactErr"), show=m=>{ er.hidden=false; er.textContent=m; };
+  const v=k=>fm.elements[k].value.trim();
+  if(!fm.elements.email.value.trim()||!fm.elements.email.checkValidity()) return show(CONTACT_ERR.bad_email);
+  if(v("body").length<5) return show(CONTACT_ERR.short_body);
+  er.hidden=true; btn.disabled=true; btn.textContent="送信しています…";
+  try{
+    const {data,error}=await SERVER.client.rpc("submit_contact",{p_name:v("name"),p_email:v("email"),p_category:fm.elements.category.value,p_body:v("body")});
+    if(error) throw error;
+    if(!data||!data.ok){ show(CONTACT_ERR[data&&data.code]||"送信できませんでした。"); btn.disabled=false; btn.textContent="送信する"; return; }
+    $("#layer").querySelector(".sheet").innerHTML=`<div class="grab"></div><h3>送信しました</h3><p class="small">お問い合わせありがとうございます。内容を確認して、入力いただいたメールアドレスにご連絡します。</p><button type="button" class="btn btn-line btn-block" data-closelayer="1">閉じる</button>`;
+  }catch(x){ console.warn(x); show(`送信できませんでした。時間をおいてお試しいただくか、${CONTACT_MAIL} までメールでご連絡ください。`); btn.disabled=false; btn.textContent="送信する"; }
 }
 function renderMy(){
   $("#view-my").innerHTML=`
@@ -1453,14 +1488,15 @@ function route(){
   const [v,id]=location.hash.slice(1).split("/");
   if(v==="spots") return go("map");          // 旧URL
   if(v==="rules") return go("my");           // 旧URL（あそびかた）
-  if(v==="my"&&id==="profile"){ go("my"); return openProfile(); }   // プロフィール編集を直接開く（応募画面からの案内）
+  if(v==="my"&&id==="profile"){ go("my"); return openProfile(); }
+  if(v==="my"&&id==="contact"){ go("my"); return openContact(); }   // お問い合わせフォームを直接開く   // プロフィール編集を直接開く（応募画面からの案内）
   go(VIEWS.includes(v)?v:"home", id);
 }
 
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel");
+  const t=e.target.closest("[data-view],[data-push],[data-open],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -1498,6 +1534,8 @@ document.addEventListener("click",e=>{
   if(t.dataset.closelayer){ closeLayer(); if(t.getAttribute("href")) return; e.preventDefault(); return; }
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.id==="profEdit") return openProfile();
+  if(t.id==="contactOpen") return openContact();
+  if(t.id==="contactSend") return sendContact(t);
   if(t.id==="loginOpen"||t.id==="loginOpen2") return openLogin();
   if(t.id==="logoutAsk"){ $("#logoutConfirm").hidden=false; return; }
   if(t.id==="logoutCancel"){ $("#logoutConfirm").hidden=true; return; }

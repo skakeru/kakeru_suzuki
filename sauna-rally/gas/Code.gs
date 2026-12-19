@@ -77,6 +77,7 @@ function rpc_(name, params) {
 function notifyContacts_() {
   const items = rpc_('gas_contacts_pending', {}).items || [];
   if (!items.length) return;
+  const since = Math.floor(Date.now() / 1000) - 60; // この回に送った分だけ受信トレイに出す
   const sent = [];
   let lastError = null;
   items.forEach(function (c) {
@@ -87,8 +88,28 @@ function notifyContacts_() {
       lastError = e; // 送れなかった分は次の回にもう一度
     }
   });
-  if (sent.length) rpc_('gas_contacts_mark_notified', { p_ids: sent });
+  if (sent.length) {
+    rpc_('gas_contacts_mark_notified', { p_ids: sent });
+    showSentInInbox_(since);
+  }
   if (lastError) throw lastError;
+}
+
+/**
+ * 送ったアカウント（かけるさん）の受信トレイにも出す。
+ * support@ はグループ経由で本人にも配信されるが、Gmail は自分が送ったメールと同じものとしてまとめるため
+ * 「送信済み」にしか入らない。送信済みのスレッドを受信トレイに移して未読にする。
+ */
+function showSentInInbox_(since) {
+  try {
+    Utilities.sleep(5000); // 送信済みが検索に出るまで少し待つ
+    const threads = GmailApp.search('in:sent -in:inbox to:' + NOTIFY.SUPPORT_TO + ' subject:"【スタンプラリー】お問い合わせ" after:' + since, 0, 50);
+    if (!threads.length) return;
+    GmailApp.moveThreadsToInbox(threads);
+    GmailApp.markThreadsUnread(threads);
+  } catch (e) {
+    Logger.log('受信トレイへの移動に失敗: ' + e); // 通知自体は送れているので止めない
+  }
 }
 
 function contactMail_(c) {

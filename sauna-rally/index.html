@@ -434,7 +434,11 @@ const HOWTO_DEFAULT="対象施設の受付にある施設別QRを読み取ると
 function perkAt(cid,n){ const k=cid+":"+n; return S.perksServer[k]||S.perks[k]||null; }
 function campFacilities(c){ return c.facilities==="all" ? S.facilities : S.facilities.filter(f=>c.facilities.includes(f.id)); }
 function inCamp(c,fid){ return c.facilities==="all" ? !!S.F[fid] : c.facilities.includes(fid); }
-function phase(c,now){ if(now<Date.parse(c.start)) return "before"; if(now>Date.parse(c.end)) return "after"; return "open"; }
+/* 先行プレビュー：?preview=1 を付けて開くと、この端末だけ開始前のキャンペーンを「開催中」の見た目にする（?preview=0 で解除）。
+   押せるかどうかはサーバーが決める（開始前は運営メンバーのログインか ?demo=1 のときだけ） */
+const PREVIEW=(()=>{ try{ const m=location.href.match(/[?&#]preview=([01])/); if(m){ m[1]==="1"?localStorage.setItem("rally_preview","1"):localStorage.removeItem("rally_preview"); } return localStorage.getItem("rally_preview")==="1"; }catch(e){ return false; } })();
+function rawPhase(c,now){ if(now<Date.parse(c.start)) return "before"; if(now>Date.parse(c.end)) return "after"; return "open"; }
+function phase(c,now){ const p=rawPhase(c,now); return p==="before"&&PREVIEW?"open":p; }
 function campsFor(fid,now){ return S.campaigns.filter(c=>inCamp(c,fid) && phase(c,now)!=="after"); }
 function qrValid(cid,fid,now){ return !!(S.qr && S.qr.cid===cid && S.qr.fid===fid && now-S.qr.t < RULES.qrMaxAgeMs); }
 
@@ -457,7 +461,7 @@ function prejudge(f, cid, now){
   return {ok:true};
 }
 /* 開始前のテスト：運営メンバー（設定ページの運営メンバーのGoogleでログイン）は開始前でも押せる（サーバーの stamp_checkin も同じ） */
-function testerOK(c,now){ return SERVER.isAdmin && phase(c,now)==="before"; }
+function testerOK(c,now){ return SERVER.isAdmin && rawPhase(c,now)==="before"; }
 function needsGPS(cid){ if(!cid) return true; const c=campById(cid); return !c || c.checkin.includes("gps"); }
 function judge(f, cid, pos, now){
   const pre=prejudge(f,cid,now); if(!pre.ok) return pre;

@@ -1463,6 +1463,8 @@ function openFacility(fid, opt={}){
       (v&&!v.ok&&["already","daily_limit"].includes(v.code)?"":`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">スタンプを押す</button>`); }
   // キャンペーンのQRを読み取った直後は、キャンペーンだけを出す（ふだんの位置情報のスタンプの判定は出さない）
   const qrCamp=campsFor(f.id,now).some(c=>qrValid(c.id,f.id,now)&&!S.stamps.some(s=>s.fid===f.id&&s.cid===c.id));
+  // キャンペーンのQRから来たときは、紹介投稿・Googleマップのボタンを出さない（ノイズになるため）
+  const fromQR=qrCamp||!!opt.cid;
   if(qrCamp&&!fs) base=`<div class="small muted" style="margin-top:4px">キャンペーンのスタンプを押すと、サウナコレクションのスタンプ帳にも入ります。</div>`;
   // キャンペーン
   const camps=campsFor(f.id,now).map(c=>{
@@ -1485,9 +1487,9 @@ function openFacility(fid, opt={}){
       <div class="small muted">${f.addr?esc(f.addr):""}</div>${isSaucolle(f)?`<div class="small" style="color:#1F6FB2;font-weight:700">サウコレ！で紹介した施設</div>`:""}<div class="small muted num">${d!=null&&!f.pending&&!qrCamp?"ここから "+fmtDist(d):""}</div></div></div>
     ${base}${camps}
     <div class="actions" style="margin-top:14px">
-      ${isSaucolle(f)&&f.ig?`<a class="btn btn-ig" href="${esc(f.ig)}" target="_blank" rel="noopener">${icoIG}サウコレ！で紹介投稿を見る</a>`:""}
+      ${!fromQR&&isSaucolle(f)&&f.ig?`<a class="btn btn-ig" href="${esc(f.ig)}" target="_blank" rel="noopener">${icoIG}サウコレ！で紹介投稿を見る</a>`:""}
       ${S.demo&&!f.pending?`<button class="btn btn-ghost" id="demoHere" data-fid="${f.id}">デモ：この施設のそばへ移動</button>`:""}
-      <a class="btn btn-line" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(f.name+" "+(f.addr||((f.pref||"")+(f.city||""))))}" target="_blank" rel="noopener">Googleマップで場所を見る</a>
+      ${fromQR?"":`<a class="btn btn-line" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(f.name+" "+(f.addr||((f.pref||"")+(f.city||""))))}" target="_blank" rel="noopener">Googleマップで場所を見る</a>`}
     </div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   const dh=$("#demoHere"); if(dh) dh.onclick=e=>{ demoTeleport(e.currentTarget.dataset.fid); openFacility(fid); };

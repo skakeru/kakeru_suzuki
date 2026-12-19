@@ -1087,7 +1087,9 @@ function renderBook(){
   let body;
   if(S.bookMode==="order"){
     const ord=collection();
-    body=ord.length?`<div class="book">${ord.map((s,i)=>{const f=S.F[s.fid]; return f?`<button class="slot got" data-open="${f.id}">${stampSVG(f,{date:s.t,k:"o"+i})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`:"";}).join("")}</div>`:`<div class="empty">まだスタンプがありません。</div>`;
+    // 押した順：専用デザインのあるキャンペーン（stampArt）のQRで押した施設は、そのキャンペーンのスタンプで出す
+    const campOf=fid=>{ for(const x of S.stamps.filter(x=>x.fid===fid&&x.cid).sort((a,b)=>a.t-b.t)){ const c=campById(x.cid); if(c&&c.stampArt&&c.stampArt.image) return {s:x,c}; } return null; };
+    body=ord.length?`<div class="book">${ord.map((s,i)=>{const f=S.F[s.fid]; const cs=f&&campOf(f.id); return f?`<button class="slot got" data-open="${f.id}">${cs?stampSVG(f,{date:cs.s.t,k:"o"+i,label:cs.c.stampLabel,camp:cs.c}):stampSVG(f,{date:s.t,k:"o"+i})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`:"";}).join("")}</div>`:`<div class="empty">まだスタンプがありません。</div>`;
   } else {
     const chips=[{id:"all",name:"すべて"},...REGIONS].map(r=>{
       const fl=r.id==="all"?list:list.filter(f=>f.region===r.id); if(!fl.length) return "";

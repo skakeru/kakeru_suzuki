@@ -8,12 +8,16 @@
  * - 当選通知：winners.gs（別PR）。main() から呼ぶ。
  *
  * スクリプトプロパティ（プロジェクトの設定 → スクリプト プロパティ）：
- *   SUPABASE_URL   https://honchcusqpeeqljikcxd.supabase.co
- *   SUPABASE_KEY   公開キー（sauna-rally/config.js の supabaseAnonKey と同じ）
- *   GAS_TOKEN      Supabase の private.app_secrets（key='gas_token'）と同じ値
+ *   GAS_TOKEN      Supabase の private.app_secrets（key='gas_token'）と同じ値（SQLエディタで select value from private.app_secrets where key = 'gas_token'）
+ * Supabase の URL と公開キーは config.js と同じ公開用の値なので、下の SUPABASE に直接書いている。
  * 最初に setup() を1回実行すると、権限の許可と5分トリガーの作成をする。
  * コードの元は skakeru/kakeru_suzuki の sauna-rally/gas/（公開サイトには出さない）。
  */
+
+const SUPABASE = {
+  URL: 'https://honchcusqpeeqljikcxd.supabase.co',
+  KEY: 'sb_publishable_WHuUGdA9HxnnV81VARxkeQ_lXBESJUH', // 公開キー（RLSで守る。config.js と同じ）
+};
 
 const NOTIFY = {
   SUPPORT_TO: 'support@hidane.ne.jp',
@@ -36,9 +40,7 @@ function main() {
 /** 初回に1回だけ手で実行：権限の許可と5分トリガーの作成 */
 function setup() {
   const p = PropertiesService.getScriptProperties();
-  ['SUPABASE_URL', 'SUPABASE_KEY', 'GAS_TOKEN'].forEach(function (k) {
-    if (!p.getProperty(k)) throw new Error('スクリプトプロパティ ' + k + ' を入れてください');
-  });
+  if (!p.getProperty('GAS_TOKEN')) throw new Error('スクリプトプロパティ GAS_TOKEN を入れてください');
   ScriptApp.getProjectTriggers()
     .filter(function (t) { return t.getHandlerFunction() === 'main'; })
     .forEach(function (t) { ScriptApp.deleteTrigger(t); });
@@ -53,8 +55,8 @@ function setup() {
  */
 function rpc_(name, params) {
   const p = PropertiesService.getScriptProperties();
-  const url = p.getProperty('SUPABASE_URL') + '/rest/v1/rpc/' + name;
-  const key = p.getProperty('SUPABASE_KEY');
+  const url = SUPABASE.URL + '/rest/v1/rpc/' + name;
+  const key = SUPABASE.KEY;
   const body = Object.assign({ p_token: p.getProperty('GAS_TOKEN') }, params || {});
   const res = UrlFetchApp.fetch(url, {
     method: 'post',

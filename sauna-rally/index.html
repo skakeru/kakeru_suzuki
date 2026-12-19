@@ -1416,7 +1416,7 @@ function openFacility(fid, opt={}){
     <div class="actions" style="margin-top:14px">
       ${isSaucolle(f)&&f.ig?`<a class="btn btn-ig" href="${esc(f.ig)}" target="_blank" rel="noopener">${icoIG}サウコレ！で紹介投稿を見る</a>`:""}
       ${S.demo&&!f.pending?`<button class="btn btn-ghost" id="demoHere" data-fid="${f.id}">デモ：この施設のそばへ移動</button>`:""}
-      <a class="btn btn-line" href="https://www.google.com/maps/search/?api=1&query=${f.pending&&f.addr?encodeURIComponent(f.name+" "+f.addr):f.lat+","+f.lng}" target="_blank" rel="noopener">Googleマップで場所を見る</a>
+      <a class="btn btn-line" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(f.name+" "+(f.addr||((f.pref||"")+(f.city||""))))}" target="_blank" rel="noopener">Googleマップで場所を見る</a>
     </div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   const dh=$("#demoHere"); if(dh) dh.onclick=e=>{ demoTeleport(e.currentTarget.dataset.fid); openFacility(fid); };

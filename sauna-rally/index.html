@@ -131,7 +131,10 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,24,56,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center;animation:fade .18s ease}
 .sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:10px max(18px,env(safe-area-inset-left,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-right,0px));max-height:90%;overflow:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
-.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.sheet{overscroll-behavior:contain}
+.sheet.dragging{transition:none!important}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px;position:relative}
+.grab::before{content:"";position:absolute;left:-60px;right:-60px;top:-14px;bottom:-12px} /* つまみの当たり判定を広げる */
 .sheet-head{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center}
 .sheet-head svg{width:96px;height:96px}
 .sheet h3{margin:0;font-size:18px;line-height:1.35;overflow-wrap:anywhere}
@@ -1394,6 +1397,45 @@ document.addEventListener("click",e=>{
 document.addEventListener("input",e=>{ if(e.target.id==="q"){ S.query=e.target.value; renderMap(); } if(e.target.id==="cfQ"){ S.cfq=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); } });
 document.addEventListener("change",e=>{ if(e.target.id==="cfPref"){ S.cfpref=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); return; } if(e.target.id==="bookPref"){ S.bookPref=e.target.value; renderBook(); return; } if(e.target.id==="mapCamp"){ S.mapCamp=e.target.value; clearMaps(); $("#view-map").innerHTML=""; renderMap(); } });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeLayer(); });
+// 下から出るシートは、下へスワイプして閉じる（中身が一番上までスクロールされているとき）
+(()=>{
+  let d=null;
+  const layer=$("#layer");
+  layer.addEventListener("touchstart",e=>{
+    const sh=e.target.closest(".sheet"); if(!sh||e.touches.length!==1){ d=null; return; }
+    d={sh,y0:e.touches[0].clientY,t0:Date.now(),dy:0,on:false,grab:!!e.target.closest(".grab"),top:sh.scrollTop<=0,last:[]};
+  },{passive:true});
+  layer.addEventListener("touchmove",e=>{
+    if(!d) return;
+    const y=e.touches[0].clientY, dy=y-d.y0;
+    if(!d.on){
+      if(dy<-4){ d=null; return; }                       // 上へ＝中身のスクロール
+      if(dy>6&&(d.grab||(d.top&&d.sh.scrollTop<=0))){ d.on=true; d.sh.classList.add("dragging"); d.sh.style.animation="none"; }
+      else return;
+    }
+    e.preventDefault();
+    d.dy=Math.max(0,y-d.y0);
+    d.last.push([Date.now(),d.dy]); if(d.last.length>5) d.last.shift();
+    d.sh.style.transform=`translateY(${d.dy}px)`;
+    const sc=$("#scrim"); if(sc) sc.style.background=`rgba(10,24,56,${.45*Math.max(0,1-d.dy/d.sh.offsetHeight)})`;
+  },{passive:false});
+  const end=()=>{
+    if(!d||!d.on){ d=null; return; }
+    const {sh,dy,last}=d; d=null;
+    const v=last.length>1?(last[last.length-1][1]-last[0][1])/Math.max(1,last[last.length-1][0]-last[0][0]):0; // px/ms
+    sh.classList.remove("dragging");
+    const sc=$("#scrim");
+    if(dy>Math.min(100,sh.offsetHeight*.2)||(v>.35&&dy>24)){
+      sh.style.transition="transform .2s ease-in"; sh.style.transform="translateY(100%)";
+      if(sc){ sc.style.transition="background .2s"; sc.style.background="rgba(10,24,56,0)"; }
+      setTimeout(()=>{ if(sh.isConnected) closeLayer(); },200);
+    }else{
+      sh.style.transition="transform .2s cubic-bezier(.2,.8,.2,1)"; sh.style.transform="";
+      if(sc){ sc.style.transition="background .2s"; sc.style.background=""; }
+    }
+  };
+  layer.addEventListener("touchend",end); layer.addEventListener("touchcancel",end);
+})();
 window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).split("/"); if(v!==S.view||(id||null)!==S.campId) route(); });
 
 /* ============ 起動 ============ */

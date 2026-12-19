@@ -169,6 +169,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .btn-lineapp svg,.btn-google svg{width:20px;height:20px;flex:none}
 .login-box{border-radius:12px;background:var(--sky-soft);padding:14px;color:var(--navy-ink)}
 .login-btns{display:grid;grid-template-columns:1fr;gap:8px}
+.gsi-slot{display:grid;min-height:44px}.gsi-slot.gsi-on{display:flex;justify-content:center;align-items:center}
 .prof{display:flex;gap:12px;align-items:center}
 .avatar{width:52px;height:52px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none;overflow:hidden}
 .avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -748,6 +749,10 @@ const SERVER = { on:false, client:null, user:null,
     await this.loadPerks().catch(e=>console.warn("perks",e));
     await this.loadAdmin();
     this.on=true;
+    if((window.SAUNA_RALLY_CONFIG||{}).googleClientId){
+      const mo=new MutationObserver(()=>{ if(document.querySelector(".gsi-slot:not([data-gsi])")) this.mountGoogleButtons(); });
+      mo.observe(document.body,{childList:true,subtree:true}); this.mountGoogleButtons();
+    }
   },
   async loadStamps(){
     const {data,error}=await this.client.from("stamps").select("facility_id,campaign_id,stamped_at,stamp_date,lat,lng,accuracy_m,distance_m").order("stamped_at");
@@ -826,6 +831,46 @@ const SERVER = { on:false, client:null, user:null,
     const {error}=await this.client.auth.signInWithOAuth({provider:this.providerId(provider),options:opt});
     if(error){ setPending(null); toast("ログインを始められませんでした。時間をおいてお試しください。"); }
   },
+  /* ---- Googleは公式ボタン（Google Identity Services）＋ signInWithIdToken ----
+     リダイレクト方式だとGoogleの画面に「xxxx.supabase.co に移動」と出るため、公式ボタンでIDトークンを受け取り、
+     Supabaseに渡す。Googleの画面には rally.hidane.ne.jp が出る。読み込めないときは従来のボタン（リダイレクト）のまま */
+  gsi:null, gsiRaw:"",
+  loadGsi(){
+    const cid=(window.SAUNA_RALLY_CONFIG||{}).googleClientId; if(!cid) return Promise.reject(new Error("no googleClientId"));
+    if(this.gsi) return this.gsi;
+    this.gsi=(async()=>{
+      await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://accounts.google.com/gsi/client"; sc.async=true; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); setTimeout(()=>rej(new Error("gsi timeout")),8000); });
+      const raw=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join("");
+      const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,"0")).join("");
+      this.gsiRaw=raw;
+      google.accounts.id.initialize({client_id:cid,nonce:hash,ux_mode:"popup",auto_select:false,cancel_on_tap_outside:true,itp_support:true,use_fedcm_for_button:true,callback:r=>this.googleIdToken(r)});
+    })();
+    this.gsi.catch(e=>{ console.warn("gsi",e); });
+    return this.gsi;
+  },
+  async mountGoogleButtons(){
+    const slots=[...document.querySelectorAll(".gsi-slot:not([data-gsi])")]; if(!slots.length||!this.on) return;
+    slots.forEach(el=>el.dataset.gsi="1");
+    try{ await this.loadGsi(); }catch(e){ return; }  // 失敗したら従来のボタンのまま
+    for(const el of slots){
+      if(!el.isConnected) continue;
+      const w=Math.max(200,Math.min(400,Math.round(el.getBoundingClientRect().width)||320));
+      const box=document.createElement("div");
+      google.accounts.id.renderButton(box,{type:"standard",theme:"outline",size:"large",text:"signin_with",shape:"rectangular",logo_alignment:"center",width:w,locale:"ja"});
+      el.replaceChildren(box); el.classList.add("gsi-on");
+    }
+  },
+  async googleIdToken(resp){
+    if(!resp||!resp.credential) return;
+    try{
+      let token=null;
+      if(this.user&&this.user.is_anonymous){ const r=await this.client.rpc("begin_merge"); if(r.error) console.warn("begin_merge",r.error); else token=r.data; }
+      setPending({provider:"google",token,step:"signin",to:location.href,t:Date.now()});
+      const {error}=await this.client.auth.signInWithIdToken({provider:"google",token:resp.credential,nonce:this.gsiRaw});
+      if(error) throw error;
+      location.reload();  // 読み直すと afterRedirect が匿名のスタンプを引き継いで「ログインしました」を出す
+    }catch(e){ setPending(null); console.warn("google id token",e); toast("ログインできませんでした。もう一度お試しください。"); }
+  },
   async afterRedirect(){
     const p=getPending(), q=new URLSearchParams(location.search), h=new URLSearchParams(location.hash.replace(/^#/,"").includes("=")?location.hash.slice(1):"");
     const err=q.get("error_code")||h.get("error_code")||q.get("error")||h.get("error");
@@ -887,7 +932,7 @@ const icoG=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="
 /* ログインの案内（why：なぜログインするか、の一文を場面ごとに変える） */
 function loginHTML(why){
   return `<div class="login-box"><p class="small" style="margin:0 0 10px">${why}</p>
-    <div class="login-btns"><button class="btn btn-lineapp" data-login="line">${icoLINE}LINEでログイン</button><button class="btn btn-google" data-login="google">${icoG}Googleでログイン</button></div>
+    <div class="login-btns"><button class="btn btn-lineapp" data-login="line">${icoLINE}LINEでログイン</button><div class="gsi-slot"><button class="btn btn-google" data-login="google">${icoG}Googleでログイン</button></div></div>
     <p class="small muted" style="margin:8px 0 0">ログインしても、これまでに押したスタンプはそのまま引き継がれます。${SERVER.on?"":"<br>（いまはお試し版のため、ログインはまだ使えません）"}</p></div>`;
 }
 

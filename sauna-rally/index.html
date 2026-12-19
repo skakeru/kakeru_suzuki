@@ -286,7 +286,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .survey-q label{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0}
 .survey-q textarea{width:100%;min-height:64px;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px}
 /* stamp book（施設の位置を固定、小さな丸で全施設） */
-.seg{display:inline-flex;background:#EEF2F7;border-radius:999px;padding:3px;gap:2px}
+.seg{display:inline-flex;flex-wrap:wrap;background:#EEF2F7;border-radius:999px;padding:3px;gap:2px}
 .seg button{appearance:none;border:0;background:none;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
 .seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(13,43,107,.12)}
 .mgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 6px;margin-top:10px}
@@ -1083,13 +1083,19 @@ function renderHome(){
 }
 function renderBook(){
   const got=gotSet(), list=S.facilities;
-  const seg=`<div class="seg"><button class="${S.bookMode==="order"?"on":""}" data-bookmode="order">押した順</button><button class="${S.bookMode==="fixed"?"on":""}" data-bookmode="fixed">施設ごと</button></div>`;
+  // キャンペーン欄：スタンプを押したキャンペーンごとにタブを足し、そのキャンペーンで押したスタンプ（専用デザイン）を押した順に並べる
+  const camps=S.campaigns.filter(c=>campStamps(c.id).length);
+  if(S.bookMode.startsWith("camp:")&&!camps.some(c=>"camp:"+c.id===S.bookMode)) S.bookMode="order";
+  const campTab=c=>c.name.replace(/スタンプラリー$/,"")||c.name;
+  const seg=`<div class="seg"><button class="${S.bookMode==="order"?"on":""}" data-bookmode="order">押した順</button><button class="${S.bookMode==="fixed"?"on":""}" data-bookmode="fixed">施設ごと</button>${camps.map(c=>`<button class="${S.bookMode==="camp:"+c.id?"on":""}" data-bookmode="camp:${esc(c.id)}">${esc(campTab(c))}</button>`).join("")}</div>`;
   let body;
-  if(S.bookMode==="order"){
+  if(S.bookMode.startsWith("camp:")){
+    const c=campById(S.bookMode.slice(5)), cs=campStamps(c.id);
+    body=`<div class="book">${cs.map((s,i)=>{const f=S.F[s.fid]; return f?`<button class="slot got" data-open="${f.id}">${stampSVG(f,{date:s.t,k:"b"+i,label:c.stampLabel,camp:c})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`:"";}).join("")}</div>
+      <div style="margin-top:12px;text-align:center"><button class="btn btn-ghost" data-camp="${esc(c.id)}">${esc(c.name)}のカードを見る（${cs.length}個）</button></div>`;
+  } else if(S.bookMode==="order"){
     const ord=collection();
-    // 押した順：専用デザインのあるキャンペーン（stampArt）のQRで押した施設は、そのキャンペーンのスタンプで出す
-    const campOf=fid=>{ for(const x of S.stamps.filter(x=>x.fid===fid&&x.cid).sort((a,b)=>a.t-b.t)){ const c=campById(x.cid); if(c&&c.stampArt&&c.stampArt.image) return {s:x,c}; } return null; };
-    body=ord.length?`<div class="book">${ord.map((s,i)=>{const f=S.F[s.fid]; const cs=f&&campOf(f.id); return f?`<button class="slot got" data-open="${f.id}">${cs?stampSVG(f,{date:cs.s.t,k:"o"+i,label:cs.c.stampLabel,camp:cs.c}):stampSVG(f,{date:s.t,k:"o"+i})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`:"";}).join("")}</div>`:`<div class="empty">まだスタンプがありません。</div>`;
+    body=ord.length?`<div class="book">${ord.map((s,i)=>{const f=S.F[s.fid]; return f?`<button class="slot got" data-open="${f.id}">${stampSVG(f,{date:s.t,k:"o"+i})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`:"";}).join("")}</div>`:`<div class="empty">まだスタンプがありません。</div>`;
   } else {
     const chips=[{id:"all",name:"すべて"},...REGIONS].map(r=>{
       const fl=r.id==="all"?list:list.filter(f=>f.region===r.id); if(!fl.length) return "";

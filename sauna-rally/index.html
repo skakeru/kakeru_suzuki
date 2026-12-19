@@ -1576,7 +1576,7 @@ function openContact(){
       <button type="button" class="btn btn-line btn-block" data-closelayer="1" style="margin-top:8px">閉じる</button>`}</div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
-const CONTACT_ERR={ bad_email:"メールアドレスの形を確かめてください。", short_body:"お問い合わせ内容を入れてください。", too_long:"内容が長すぎます（2000文字まで）。", too_many:"続けて送られています。しばらくしてからお送りください。", need_session:"通信の準備ができていません。ページを開き直してください。" };
+const CONTACT_ERR={ bad_email:"メールアドレスの形を確かめてください。", short_body:"お問い合わせ内容を5文字以上で入れてください。", too_long:"内容が長すぎます（2000文字まで）。", too_many:"続けて送られています。しばらくしてからお送りください。", need_session:"通信の準備ができていません。ページを開き直してください。" };
 async function sendContact(btn){
   const fm=$("#contactForm"), er=$("#contactErr"), show=m=>{ er.hidden=false; er.textContent=m; };
   const v=k=>fm.elements[k].value.trim();

@@ -1270,7 +1270,7 @@ function entryOf(cid,n){ return S.entries.find(e=>e.cid===cid&&e.n===n); }
 function applyOn(c){ return c.apply!==false && c.tiers.some(t=>t.kind==="gift"||t.kind==="lottery"); }
 function prizeActHTML(c,t,n){
   if(!applyOn(c) || (t.kind!=="gift"&&t.kind!=="lottery")) return "";
-  const now=Date.now(), open=now>=Date.parse(c.start)&&now<=applyUntil(c), e=entryOf(c.id,t.n);
+  const now=Date.now(), open=(now>=Date.parse(c.start)&&now<=applyUntil(c))||adminDemo(c.id), e=entryOf(c.id,t.n);
   let a;
   if(e) a=`<span class="gst ${e.status==="won"||e.status==="shipped"?"won":""}">${ENTRY_LABEL[e.status]||e.status}</span>`+(e.status==="applied"&&open?`<button class="btn btn-line" data-unapply="${c.id}|${t.n}">取り消す</button>`:"");
   else if(n<t.n) return "";

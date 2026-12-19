@@ -523,7 +523,8 @@ begin
   select * into v_t from campaign_tiers where campaign_id = p_campaign and n = p_tier;
   if not found or v_t.kind not in ('gift','lottery') then return jsonb_build_object('ok', false, 'code', 'not_applicable'); end if;
   if not v_c.apply_open then return jsonb_build_object('ok', false, 'code', 'apply_closed'); end if;
-  if now() < v_c.starts_at or now() > coalesce(v_c.apply_until, v_c.ends_at) then
+  -- 2026-12-20 そのキャンペーンの運営メンバー（is_campaign_admin）は期間外でもデモで応募できる。開始前の応募は admin_clear_test_stamps で消す
+  if (now() < v_c.starts_at or now() > coalesce(v_c.apply_until, v_c.ends_at)) and not public.is_campaign_admin(p_campaign) then
     return jsonb_build_object('ok', false, 'code', 'out_of_period');
   end if;
   if exists (select 1 from prize_entries where campaign_id = p_campaign and tier_n = p_tier and user_id = v_uid) then
@@ -1568,7 +1569,7 @@ set search_path = public
 as $$
 declare
   v_start timestamptz;
-  v_s integer; v_p integer;
+  v_s integer; v_p integer; v_e integer;
 begin
   if not is_campaign_admin(p_campaign) then return jsonb_build_object('ok', false, 'code', 'not_admin'); end if;
   select starts_at into v_start from campaigns where id = p_campaign;
@@ -1578,7 +1579,10 @@ begin
   delete from perk_receipts where campaign_id = p_campaign and received_at < v_start;
   get diagnostics v_p = row_count;
   delete from checkin_attempts where campaign_id = p_campaign and at < v_start;
-  return jsonb_build_object('ok', true, 'stamps', v_s, 'perks', v_p);
+  -- 2026-12-20 開始前に運営がデモで応募した分も消す
+  delete from prize_entries where campaign_id = p_campaign and applied_at < v_start;
+  get diagnostics v_e = row_count;
+  return jsonb_build_object('ok', true, 'stamps', v_s, 'perks', v_p, 'entries', v_e);
 end;
 $$;
 

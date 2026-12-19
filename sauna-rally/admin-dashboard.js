@@ -52,6 +52,7 @@ async function load(){
 
 window.drawDash=async function(){
   ensureCSS();
+  if(A.scoped&&!(A.allCamps||[]).some(c=>c.id===D.camp)) D.camp=((A.allCamps||[])[0]||{}).id||"";   // 担当キャンペーンだけの運営は全体の集計を見られない
   $("#main").innerHTML=`<div class="card">集計しています…</div>`;
   await load(); render();
 };
@@ -61,7 +62,7 @@ function render(){
   const head=`<div class="card"><div class="row" style="justify-content:space-between">
     <div><h2 style="margin:0">ダッシュボード</h2><div class="small muted">${D.camp?(D.cdata?`集計：${fmt(D.cdata.generated_at)}（日本時間・キャンペーンの開始日から）`:""):x?`集計：${fmt(x.generated_at)}（日本時間・日ごとの値は直近${x.days}日）`:""}</div></div>
     <div class="row" style="gap:8px;align-items:center">
-      <select id="dashCamp" aria-label="キャンペーン"><option value="">全体（すべてのスタンプ）</option>${(A.allCamps||[]).map(c=>`<option value="${esc(c.id)}" ${c.id===D.camp?"selected":""}>キャンペーン：${esc(c.name)}</option>`).join("")}</select>
+      <select id="dashCamp" aria-label="キャンペーン">${A.scoped?"":`<option value="">全体（すべてのスタンプ）</option>`}${(A.allCamps||[]).map(c=>`<option value="${esc(c.id)}" ${c.id===D.camp?"selected":""}>キャンペーン：${esc(c.name)}</option>`).join("")}</select>
       ${D.camp?"":`<div class="dash-seg" role="group" aria-label="期間">${[7,30,90].map(d=>`<button data-dash-days="${d}" class="${D.days===d?"on":""}">${d}日</button>`).join("")}</div>`}
       <label class="chk" style="margin:0"><input type="checkbox" id="dashSample" ${D.sample?"checked":""}> サンプルを表示</label>
       <button class="btn line" id="dashReload">更新</button>

@@ -101,7 +101,11 @@ async function start(){
       ${error?`<p class="small muted">（${esc(error.message)}）</p>`:""}</div>`; return;
   }
   $("#who").textContent+=role==="owner"?"（管理者）":"（運営メンバー）";
-  await loadMembers();
+  // 担当キャンペーンが決まっている運営メンバーは、担当キャンペーンだけ扱える（施設・運営メンバー・全体の集計・新しいキャンペーンは不可。サーバー側でも同じ）
+  const {data:mine}=await A.client.rpc("my_admin_campaigns");
+  A.scoped=role!=="owner"&&!!mine&&!mine.all;
+  if(A.scoped){ document.querySelectorAll('#tabs a[data-tab="fac"],#tabs a[data-tab="members"]').forEach(a=>a.remove()); $("#who").textContent+="・担当キャンペーンのみ"; }
+  else await loadMembers();
   await FAC.load();   // 施設はDBが正本（admin-facilities.js）
   await loadCamps();
   $("#tabs").hidden=false;
@@ -110,7 +114,7 @@ async function start(){
 /* タブ：ダッシュボード／キャンペーン（設定）／施設／景品の応募／運営メンバー */
 function route(){
   const [t,id]=location.hash.slice(1).split("/");
-  A.tab=["dash","camp","fac","entries","members"].includes(t)?t:"dash";
+  A.tab=(A.scoped?["dash","camp","entries"]:["dash","camp","fac","entries","members"]).includes(t)?t:"dash";
   document.querySelectorAll("#tabs a[data-tab]").forEach(a=>a.classList.toggle("on",a.dataset.tab===A.tab));
   if(A.tab==="camp"){ A.facCSVmsg=""; A.edit=id?(id==="new"?newCamp():structuredClone(A.allCamps.find(c=>c.id===id)||newCamp())):null; return drawCamps(); }
   if(A.tab==="fac") return FAC.route(id);
@@ -137,7 +141,7 @@ function phaseLabel(c){ const n=Date.now(); return n<Date.parse(c.start)?"開始
 function imgURL(u){ return !u?"":/^https?:/.test(u)?u:u; }
 function drawCamps(){
   if(A.edit) return drawEditor();
-  $("#main").innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">キャンペーン（${A.allCamps.length}件）</h2><a class="btn" href="#camp/new" style="text-decoration:none">＋ 新しいキャンペーン</a></div>
+  $("#main").innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">キャンペーン（${A.allCamps.length}件）</h2>${A.scoped?"":`<a class="btn" href="#camp/new" style="text-decoration:none">＋ 新しいキャンペーン</a>`}</div>
     <p class="small muted" style="margin:6px 0 12px">ここで保存した内容が、そのままアプリに出ます（下書きはアプリに出ません）。QRコードを置く施設を変えたら、「QR POP印刷」から印刷し直してください。</p>
     <div class="clist">${A.allCamps.map(c=>{ const b=c.banner||{}, nf=c.facilities==="all"?A.facilities.length:(c.facilities||[]).length;
       return `<div class="citem"><div class="kv" style="background:${b.image?`url('${esc(imgURL(b.image))}') center/cover`:esc(b.bg||"var(--navy)")}">${b.image?"":esc(c.name)}</div>

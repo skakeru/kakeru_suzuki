@@ -1553,8 +1553,9 @@ const CONTACT_MAIL="support@hidane.ne.jp";
 const CONTACT_CATS=[["stamp","スタンプが押せない・記録について"],["prize","景品・応募について"],["account","ログイン・アカウント・データの削除"],["facility","施設の情報について"],["other","その他"]];
 function myContactHTML(){
   return `<div class="card"><h2>お問い合わせ</h2>
-    <p class="small muted" style="margin:0 0 10px">スタンプが押せない、景品のお届けについて、アカウントや記録の削除のご希望などは、こちらからお送りください。</p>
-    <button class="btn btn-line btn-block" id="contactOpen">お問い合わせフォーム</button></div>`;
+    <p class="small muted" style="margin:0 0 10px">まずは「よくある質問」をご覧ください。解決しないとき、景品のお届けについて、アカウントや記録の削除のご希望などは、お問い合わせフォームからお送りください。</p>
+    <a class="btn btn-line btn-block" href="faq.html">よくある質問</a>
+    <button class="btn btn-line btn-block" id="contactOpen" style="margin-top:8px">お問い合わせフォーム</button></div>`;
 }
 function openContact(){
   const p=profile(), u=SERVER.user, mail=p.email||(u&&!u.is_anonymous&&u.email)||"";

@@ -1102,8 +1102,10 @@ function renderBook(){
       <div class="book">${cs.map((s,i)=>slotHTML(s,i,"b"+j+"_",c)).join("")}</div></div>`; }).join("")
       :`<div class="empty">キャンペーンのスタンプはまだありません。キャンペーンの対象施設でQRコードを読み取ると、ここに貯まります。</div>`;
   } else if(S.bookMode==="order"){
-    const ord=S.stamps.slice().sort((a,b)=>a.t-b.t);
-    body=ord.length?`<div class="book">${ord.map((s,i)=>slotHTML(s,i,"o",s.cid?campById(s.cid):null)).join("")}</div>`:`<div class="empty">まだスタンプがありません。</div>`;
+    // キャンペーンのQRで押すと、その施設のふつうのスタンプ（初めての施設ならコレクション分）も自動で押された扱いにして、両方並べる
+    const first=new Set(collection()), ord=[];
+    for(const s of S.stamps.slice().sort((a,b)=>a.t-b.t)){ const c=s.cid?campById(s.cid):null; if(c&&first.has(s)) ord.push({s,c:null}); ord.push({s,c}); }
+    body=ord.length?`<div class="book">${ord.map((x,i)=>slotHTML(x.s,i,"o",x.c)).join("")}</div>`:`<div class="empty">まだスタンプがありません。</div>`;
   } else {
     const chips=[{id:"all",name:"すべて"},...REGIONS].map(r=>{
       const fl=r.id==="all"?list:list.filter(f=>f.region===r.id); if(!fl.length) return "";

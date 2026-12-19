@@ -609,6 +609,41 @@ function stampSVG(f, opt={}){
   </g></svg>`;
 }
 
+/* ============ 流入元の計測 ============
+   どこから来たかを、開いたときに1回だけ記録する（サーバーの record_visit。個人情報は送らない）。
+   優先順：計測リンクの ?from=ig（utm_source も可）→ 施設のQR POP（?s=）→ 参照元のドメイン → Instagram・LINEのアプリ内ブラウザ → 直接。
+   計測リンクは設定ページのダッシュボード（キャンペーン）の「計測リンクを作る」で作る。ログインから戻ってきたときは数えない */
+const ARRIVAL=(()=>{ try{
+  const u=new URL(location.href), q=u.searchParams;
+  if(["code","error","state","lg","mt"].some(k=>q.has(k))||localStorage.getItem("saucolle-auth-pending")) return null;   // ログインの戻り・アプリ内ブラウザからの開き直しは数えない（元の記録はログイン時に引き継ぐ）
+  const clean=v=>String(v||"").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,32);
+  const ALIAS={ig:"instagram",insta:"instagram",tw:"x",twitter:"x",fb:"facebook",brainsleep:"bs"};
+  let source=clean(q.get("from")||q.get("utm_source")), medium=source?(clean(q.get("utm_medium")).slice(0,16)||"link"):"";
+  source=ALIAS[source]||source;
+  const camp=String(q.get("c")||(location.hash.match(/^#camp\/([\w-]+)/)||[])[1]||"").slice(0,64);
+  const s=q.get("s"), fac=s?String(s.split(".")[0]).slice(0,16):"";
+  let ref=""; try{ if(document.referrer){ const h=new URL(document.referrer).hostname.toLowerCase(); if(h&&h!==location.hostname&&!/(^|\.)(supabase\.co|accounts\.google\.com|access\.line\.me)$/.test(h)) ref=h; } }catch(e){}
+  const ua=navigator.userAgent||"";
+  if(!source&&fac){ source="qr"; medium="qr"; }
+  if(!source&&ref){ medium="referrer";
+    source=/(^|\.)instagram\.com$/.test(ref)?"instagram":/(^|\.)line\.me$/.test(ref)?"line":/(^|\.)(t\.co|x\.com|twitter\.com)$/.test(ref)?"x":/(^|\.)facebook\.com$/.test(ref)?"facebook"
+      :/(^|\.)(google\.[a-z.]+|bing\.com|yahoo\.co\.jp|search\.yahoo\.com|duckduckgo\.com)$/.test(ref)?"search":/(^|\.)brain-sleep\.com$/.test(ref)?"bs":"web"; }
+  if(!source&&/Instagram/.test(ua)){ source="instagram"; medium="inapp"; }
+  if(!source&&/\bLine\//i.test(ua)){ source="line"; medium="inapp"; }
+  if(!source){ source="direct"; medium="none"; }
+  // 計測用のパラメータはURLから消す（共有されたURLで数字が混ざらないように）。施設のQR（?c=&s=）は readQRParam が消す
+  const drop=["from","utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","igshid"].filter(k=>q.has(k));
+  if(drop.length){ drop.forEach(k=>q.delete(k)); history.replaceState(null,"",u.pathname+(q.toString()?"?"+q:"")+u.hash); }
+  return {source,medium,camp,fac,ref};
+}catch(e){ return null; } })();
+function recordArrival(){
+  if(!SERVER.on||!ARRIVAL) return;
+  if(ARRIVAL.source==="direct"&&S.stamps.length) return;   // 計測を始める前から使っている人の「直接」は残さない（サーバーでも同じ判定）
+  const a=ARRIVAL;
+  SERVER.client.rpc("record_visit",{p_source:a.source,p_medium:a.medium||null,p_campaign:a.camp||null,p_facility:a.fac||null,p_ref:a.ref||null})
+    .then(({error})=>{ if(error) console.warn("record_visit",error.message); },e=>console.warn("record_visit",e));
+}
+
 /* ============ QRコード（キャンペーン用） ============
    施設のQR POPは ?c=<キャンペーンID>&s=<施設ID>.<鍵>。印刷用は qr.html */
 function readQRParam(){
@@ -1779,6 +1814,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("facility_list"); if(!error&&Array.isArray(data)&&data.length){ S.facilities=data; S.F=Object.fromEntries(S.facilities.map(f=>[f.id,f])); } else if(error) console.warn("facility_list",error); }catch(e){ console.warn("facility_list",e); } }
   if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("campaign_list"); if(!error&&Array.isArray(data)&&data.length){ const loc=Object.fromEntries(S.campaigns.map(c=>[c.id,c])); S.campaigns=data.map(c=>campNorm(c.stampArt||!loc[c.id]?.stampArt?c:{...c,stampArt:loc[c.id].stampArt})); } else if(error) console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } }
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
+  recordArrival();
   if(SERVER.openLoginAfterInit&&!SERVER.isMember()) setTimeout(()=>{ openLogin(); toast(extMergeToken()?"Googleでログインすると、アプリ内で押したスタンプも引き継がれます":"Googleでログインしてください"); },400);
   const q=readQRParam();
   if(q){ go("home"); handleQR(q); }

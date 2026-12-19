@@ -9,7 +9,12 @@
     "stampLabel": "UNJO SEIMIN",
     "stampArt": {
       "image": "img/campaign-stamps/unjo-seimin-2027.png",
-      "ink": "#23262C"
+      "ink": "#23262C",
+      "x": 34,
+      "y": 20,
+      "w": 132,
+      "h": 112,
+      "arc": false
     },
     "start": "2027-01-25T00:00:00+09:00",
     "end": "2027-03-25T23:59:59+09:00",
@@ -166,7 +171,8 @@
     }
   },
   {
-    "id": "hoshino-sauna-collection", "published": false,
+    "id": "hoshino-sauna-collection",
+    "published": false,
     "name": "星野リゾートサウナコレクション",
     "nameNote": "（仮掲載）",
     "organizer": "星野リゾート",

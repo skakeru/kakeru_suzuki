@@ -9,7 +9,7 @@ function dbErr(error,missing){
    集計は Supabase の RPC admin_dashboard(p_days)（運営だけ・件数だけ）。個人情報は扱わない。
    データがまだ少ないうちは「サンプルを表示」で見た目を確かめられる（画面に「サンプル」と出す）。 */
 (function(){
-const D={days:30,sample:false,metric:"stamps",data:null,err:"",camp:"",cdata:null,cmetric:"stamps",cq:"",cpref:"",src:null,srcErr:"",csrc:null,csrcErr:"",rpt:null,link:{src:"instagram",code:"",page:"camp"}};
+const D={days:30,sample:false,metric:"stamps",data:null,err:"",camp:"",cdata:null,cmetric:"stamps",cq:"",cpref:"",src:null,srcErr:"",csrc:null,csrcErr:"",rpt:null,link:{src:"instagram",page:"camp",adding:false,msg:""},places:null,placesErr:""};
 const RES={ok:"押せた",already:"押印済み",too_far:"施設から遠い",low_accuracy:"位置の精度が低い",too_fast:"移動が速すぎる",daily_limit:"1日の上限",
   bad_qr:"QRが違う",need_qr:"QRが必要",not_in_campaign:"キャンペーン対象外",out_of_period:"期間外",unknown_facility:"施設が不明"};
 const METRIC={stamps:"押印数",stampers:"押した人",new_participants:"新しい参加者",new_users:"新しいアカウント"};
@@ -51,6 +51,7 @@ async function load(){
   D.err="";
   if(D.camp) return loadCamp();
   if(D.sample){ D.data=sample(D.days); D.src=srcSample(); D.srcErr=""; return; }
+  await loadPlaces();
   loadSrc(null).then(r=>{ D.src=r.data; D.srcErr=r.err; const el=document.getElementById("dashSrcAll"); if(el&&!D.camp) el.innerHTML=srcBlock(D.src,D.srcErr); });
   const {data,error}=await A.client.rpc("admin_dashboard",{p_days:D.days});
   if(error){ D.data=null; D.err=dbErr(error,"集計用の関数（admin_dashboard）がまだ本番に入っていません。supabase/migrations/2026-12-05-admin-dashboard.sql を実行してください。"); return; }
@@ -166,7 +167,7 @@ document.addEventListener("click",async e=>{
   if(A.tab!=="dash") return;
   const b=e.target.closest("[data-dash-days],[data-dash-metric],[data-dash-cmetric],[data-dash-camp],[data-dash-csv],[data-dash-report],[data-dash-link],#dashReload"); if(!b) return;
   if(b.dataset.dashReport) return openReport();
-  if(b.dataset.dashLink) return linkAction(b.dataset.dashLink);
+  if(b.dataset.dashLink){ e.preventDefault(); return linkAction(b.dataset.dashLink); }
   if(b.dataset.dashCamp){ e.preventDefault(); D.camp=b.dataset.dashCamp; window.scrollTo(0,0); $("#main").innerHTML=`<div class="card">集計しています…</div>`; await load(); render(); return; }
   if(b.dataset.dashCmetric){ D.cmetric=b.dataset.dashCmetric; render(); return; }
   if(b.dataset.dashCsv) return campCSV(b.dataset.dashCsv);
@@ -177,14 +178,13 @@ document.addEventListener("click",async e=>{
 document.addEventListener("change",async e=>{
   if(A.tab!=="dash") return;
   if(e.target.id==="dashCamp"){ D.camp=e.target.value; $("#main").innerHTML=`<div class="card">集計しています…</div>`; await load(); render(); return; }
-  if(e.target.id==="dashLinkSrc"||e.target.id==="dashLinkPage"){ D.link.src=$("#dashLinkSrc").value; D.link.page=$("#dashLinkPage").value; const el=$("#dashLinkBox"); if(el) el.innerHTML=linkMaker(D.cdata); return; }
+  if(e.target.id==="dashLinkSrc"||e.target.id==="dashLinkPage"){ const v=$("#dashLinkSrc").value; D.link.adding=v==="__new"; if(v!=="__new") D.link.src=v; D.link.page=$("#dashLinkPage").value; D.link.msg=""; redrawLink(); return; }
   if(e.target.id==="dashCpref"){ D.cpref=e.target.value; const el=$("#dashCfac"); if(el) el.innerHTML=campFacRows(); return; }
   if(e.target.id!=="dashSample") return;
   D.sample=e.target.checked; await load(); render();
 });
 
 document.addEventListener("input",e=>{
-  if(A.tab==="dash"&&e.target.id==="dashLinkCode"){ D.link.code=e.target.value; const o=$("#dashLinkOut"); if(o) o.innerHTML=linkOut(D.cdata); return; }
   if(A.tab!=="dash"||e.target.id!=="dashCq") return;
   D.cq=e.target.value; const el=$("#dashCfac"); if(el) el.innerHTML=campFacRows();
 });
@@ -193,7 +193,7 @@ document.addEventListener("input",e=>{
 async function loadCamp(){
   D.cdata=null; D.csrc=null; D.csrcErr=""; D.rpt=null;
   if(D.sample){ D.cdata=campSample(D.camp); D.csrc=srcSample(); return; }
-  const sp=loadSrc(D.camp);
+  const sp=loadSrc(D.camp); await loadPlaces();
   const {data,error}=await A.client.rpc("admin_campaign_stats",{p_campaign:D.camp});
   const sr=await sp; D.csrc=sr.data; D.csrcErr=sr.err;
   if(error){ D.err=dbErr(error,"キャンペーン別の集計（admin_campaign_stats）がまだ本番に入っていません。supabase/migrations/2026-12-15-bs-feedback.sql を実行してください。"); return; }
@@ -270,7 +270,7 @@ function campSample(id){
 /* ---- 流入元（RPC admin_source_stats）：どこから来た人か。1人を最初に来た流入元1つで数える ---- */
 const SRC={instagram:"Instagram",bs:"ブレインスリープさんの告知",poster:"ポスター・チラシ",qr:"施設のQR POP",line:"LINE",x:"X",facebook:"Facebook",
   search:"検索（Google等）",web:"ほかのWebサイト",saucolle:"サウコレ！",direct:"直接（ブックマーク・URL入力など）",other:"その他",unknown:"計測を始める前から使っている人"};
-const srcName=k=>SRC[k]||`計測リンク「${k}」`;
+const srcName=k=>{ const p=(D.places||[]).find(x=>x.code===k); return p?p.label:SRC[k]||`計測リンク「${k}」`; };
 async function loadSrc(camp){
   try{
     const {data,error}=await A.client.rpc("admin_source_stats",camp?{p_campaign:camp}:{});
@@ -293,31 +293,74 @@ function srcBlock(x,err){
   ${(x.ref_hosts||[]).length?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer;font-weight:700">参照元のサイト（上位）</summary><div class="small" style="margin-top:4px">${x.ref_hosts.map(h=>`${esc(h.host)}：${n(h.people)}人`).join("<br>")}</div></details>`:""}`;
 }
 /* 計測リンク：https://rally.hidane.ne.jp/?from=instagram#camp/<ID>。読み込むと流入元が記録され、URLからは消える */
-const LINKS=[["instagram","サウコレ！のInstagram（プロフィール・投稿・ストーリー）"],["bs","ブレインスリープさんの告知（サイト・SNS・メール）"],["poster","ポスター・チラシ（印刷物のQR）"],["line","LINE"],["x","X"],["web","Webサイト・記事"],["custom","その他（英数字で名前を付ける）"]];
+const LINKS=[["instagram","サウコレ！のInstagram（プロフィール・投稿・ストーリー）"],["bs","ブレインスリープさんの告知（サイト・SNS・メール）"],["poster","ポスター・チラシ（印刷物のQR）"],["line","LINE"],["x","X"],["web","Webサイト・記事"]];
+/* 自分で追加した「載せる場所」（DBの link_sources、運営メンバーで共有）。名前は流入元の集計にも出る */
+async function loadPlaces(){
+  if(D.sample&&!A.client){ D.places=[]; return; }
+  try{
+    const {data,error}=await A.client.rpc("admin_link_sources");
+    if(error){ D.places=[]; D.placesErr=/admin_link_sources/.test(error.message)?"場所を追加する機能は、本番のSQL（supabase/migrations/2026-12-20-link-sources.sql）を流すと使えます。":error.message; return; }
+    D.places=data||[]; D.placesErr="";
+  }catch(e){ D.places=[]; D.placesErr=String(e.message||e); }
+}
 function appBase(){ return location.origin+location.pathname.replace(/admin\.html$/,""); }
 function linkURL(c){
-  const code=D.link.src==="custom"?String(D.link.code||"").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,32):D.link.src;
-  if(!code) return "";
+  const code=D.link.src; if(!code||D.link.adding) return "";
   return appBase()+"?from="+encodeURIComponent(code)+(D.link.page==="camp"&&c?"#camp/"+encodeURIComponent(c.id):"");
 }
+function redrawLink(){ const el=$("#dashLinkBox"); if(el) el.innerHTML=linkMaker(D.cdata); }
 function linkMaker(c){
+  const mine=D.places||[], isMine=mine.some(p=>p.code===D.link.src);
   return `<div class="row" style="gap:8px;align-items:flex-end">
-      <div><label for="dashLinkSrc">どこに載せるか</label><select id="dashLinkSrc">${LINKS.map(([k,l])=>`<option value="${k}" ${D.link.src===k?"selected":""}>${esc(l)}</option>`).join("")}</select></div>
-      ${D.link.src==="custom"?`<div><label for="dashLinkCode">名前（英数字）</label><input id="dashLinkCode" value="${esc(D.link.code)}" placeholder="例：magazine" maxlength="32" style="width:150px"></div>`:""}
+      <div><label for="dashLinkSrc">どこに載せるか</label><select id="dashLinkSrc">
+        <optgroup label="基本">${LINKS.map(([k,l])=>`<option value="${k}" ${!D.link.adding&&D.link.src===k?"selected":""}>${esc(l)}</option>`).join("")}</optgroup>
+        ${mine.length?`<optgroup label="追加した場所">${mine.map(p=>`<option value="${esc(p.code)}" ${!D.link.adding&&D.link.src===p.code?"selected":""}>${esc(p.label)}</option>`).join("")}</optgroup>`:""}
+        <option value="__new" ${D.link.adding?"selected":""}>＋ 載せる場所を追加する…</option></select></div>
       <div><label for="dashLinkPage">開くページ</label><select id="dashLinkPage"><option value="camp" ${D.link.page==="camp"?"selected":""}>このキャンペーンの画面</option><option value="top" ${D.link.page==="top"?"selected":""}>アプリのトップ</option></select></div>
-    </div><div id="dashLinkOut" style="margin-top:10px">${linkOut(c)}</div>
-    <p class="small muted" style="margin:8px 0 0">載せる場所ごとにリンクを分けると、上の「流入元」で比べられます。施設のQR POPは自動で「施設のQR POP」として数えるので、リンクは要りません。Instagramのアプリ内で開かれた場合は、リンクが無くても「Instagram」に入ります。</p>`;
+    </div>
+    ${D.link.adding?(D.placesErr?`<p class="small msg" style="margin-top:10px">${esc(D.placesErr)}</p>`:`<div class="row" style="gap:8px;align-items:flex-end;margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:10px">
+        <div style="flex:1;min-width:200px"><label for="dashPlaceLabel">載せる場所の名前</label><input id="dashPlaceLabel" maxlength="60" placeholder="例：サウナ雑誌 2月号の広告" style="width:100%"></div>
+        <div><label for="dashPlaceCode">リンクの目印（英数字・空欄なら自動）</label><input id="dashPlaceCode" maxlength="32" placeholder="例：magazine2" style="width:170px"></div>
+        <button class="btn" data-dash-link="add">追加する</button></div>`)
+      :`<div id="dashLinkOut" style="margin-top:10px">${linkOut(c)}</div>`}
+    ${isMine&&!D.link.adding?`<div class="small" style="margin-top:6px"><a href="#dash" data-dash-link="rename">名前を変える</a>　<a href="#dash" data-dash-link="del" style="color:var(--ng)">この場所を一覧から消す</a></div>`:""}
+    ${D.link.msg?`<p class="small" style="margin:6px 0 0;color:var(--ok);font-weight:700">${esc(D.link.msg)}</p>`:""}
+    <p class="small muted" style="margin:8px 0 0">載せる場所ごとにリンクを分けると、上の「流入元」で比べられます。追加した場所は運営メンバー全員の一覧に出て、流入元の集計にもその名前で出ます。施設のQR POPは自動で「施設のQR POP」として数えるので、リンクは要りません。</p>`;
 }
 function linkOut(c){
-  const u=linkURL(c); if(!u) return `<p class="small muted">名前を英数字で入れてください。</p>`;
+  const u=linkURL(c); if(!u) return "";
   return `<code id="dashLinkURL" style="display:block;padding:8px 10px">${esc(u)}</code>
     <div class="row" style="gap:6px;margin-top:8px"><button class="btn line" data-dash-link="copy">リンクをコピー</button><button class="btn line" data-dash-link="qr">QRコードを保存（PNG）</button></div>`;
+}
+const PERR={bad_label:"名前を1〜60文字で入れてください",bad_code:"目印は英小文字・数字・-・_ の32文字までにしてください",reserved:"その目印はアプリが自動で使うので、別のものにしてください",not_admin:"運営メンバーだけが追加できます"};
+async function placeAction(kind){
+  if(kind==="add"){
+    const label=$("#dashPlaceLabel").value.trim(), code=$("#dashPlaceCode").value.trim().toLowerCase();
+    if(!label) return alertBox("載せる場所の名前を入れてください");
+    if(code&&(LINKS.some(l=>l[0]===code)||(D.places||[]).some(p=>p.code===code))) return alertBox("その目印はもう使われています。別の目印にするか、空欄にしてください");
+    const {data,error}=await A.client.rpc("admin_save_link_source",{p_label:label,p_code:code||null});
+    if(error||!data||!data.ok) return alertBox(error?error.message:(PERR[data&&data.code]||"追加できませんでした"));
+    await loadPlaces(); D.link={...D.link,src:data.code,adding:false,msg:`「${label}」を追加しました`}; redrawLink(); return;
+  }
+  const p=(D.places||[]).find(x=>x.code===D.link.src); if(!p) return;
+  if(kind==="rename"){
+    const v=prompt("載せる場所の名前",p.label); if(v===null||!v.trim()) return;
+    const {data,error}=await A.client.rpc("admin_save_link_source",{p_label:v.trim(),p_code:p.code});
+    if(error||!data||!data.ok) return alertBox(error?error.message:(PERR[data&&data.code]||"変えられませんでした"));
+    await loadPlaces(); D.link.msg="名前を変えました"; redrawLink(); return;
+  }
+  if(kind==="del"){
+    if(!confirm(`「${p.label}」を一覧から消しますか？\nすでに配ったリンクはそのまま使え、記録も残ります（集計では目印「${p.code}」で表示されます）。`)) return;
+    const {error}=await A.client.rpc("admin_delete_link_source",{p_code:p.code}); if(error) return alertBox(error.message);
+    await loadPlaces(); D.link={...D.link,src:"instagram",msg:"一覧から消しました"}; redrawLink();
+  }
 }
 function loadQRLib(){
   if(window.qrcode) return Promise.resolve(window.qrcode);
   return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; s.integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"; s.crossOrigin="anonymous"; s.onload=()=>res(window.qrcode); s.onerror=rej; document.head.appendChild(s); });
 }
 async function linkAction(kind){
+  if(["add","rename","del"].includes(kind)) return placeAction(kind);
   const u=linkURL(D.cdata); if(!u) return;
   if(kind==="copy"){ try{ await navigator.clipboard.writeText(u); alertBox("リンクをコピーしました"); }catch(e){ alertBox("コピーできませんでした。表示されているリンクを選んでコピーしてください"); } return; }
   try{
@@ -325,7 +368,7 @@ async function linkAction(kind){
     const cells=qr.getModuleCount(), cell=Math.max(8,Math.floor(1024/(cells+8))), size=(cells+8)*cell, cv=document.createElement("canvas"); cv.width=cv.height=size;
     const g=cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,size,size); g.fillStyle="#000";
     for(let r=0;r<cells;r++) for(let c=0;c<cells;c++) if(qr.isDark(r,c)) g.fillRect((c+4)*cell,(r+4)*cell,cell,cell);
-    const a=document.createElement("a"); a.href=cv.toDataURL("image/png"); a.download=`QR_${(D.link.src==="custom"?D.link.code:D.link.src)||"link"}_${(D.cdata&&D.cdata.id)||"top"}.png`; a.click();
+    const a=document.createElement("a"); a.href=cv.toDataURL("image/png"); a.download=`QR_${D.link.src||"link"}_${(D.cdata&&D.cdata.id)||"top"}.png`; a.click();
   }catch(e){ alertBox("QRコードを作れませんでした："+(e.message||e)); }
 }
 function srcSample(){

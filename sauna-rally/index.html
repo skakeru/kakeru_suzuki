@@ -1065,13 +1065,13 @@ function openProfile(){
 }
 /* 景品の応募フォーム：お届け先は応募のたびに入力する（前回の内容を最初から入れておく）。
    送信時に profiles に保存してから apply_prize を呼ぶ（サーバーは profiles を prize_entries に写す） */
-const ADDR_REQ=["full_name","phone","postal_code","prefecture","address"];
+const ADDR_REQ=["full_name","phone","email","postal_code","prefecture","address"];  // メールは当選のご連絡に使うので必須（LINEはメールが取れないことがある）
 function addrFormHTML(p){
   const v=k=>esc(p[k]||"");
   const f=(k,label,attrs="",opt=false)=>`<label><span data-l="${label}">${label}${opt?' <span class="opt">任意</span>':' <span class="req">必須</span>'}</span><input name="${k}" value="${v(k)}" ${attrs}></label>`;
   return `<div class="two">${f("full_name","お名前",'autocomplete="name" maxlength="50" placeholder="例：佐藤 花子"')}${f("full_name_kana","フリガナ",'maxlength="50" placeholder="例：サトウ ハナコ"',true)}</div>
       ${f("phone","電話番号",'type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="例：090-1234-5678"')}
-      ${f("email","メールアドレス",'type="email" autocomplete="email" maxlength="120" placeholder="例：name@example.com"',true)}
+      ${f("email","メールアドレス",'type="email" autocomplete="email" maxlength="120" placeholder="例：name@example.com"')}
       <div class="two">${f("postal_code","郵便番号",'autocomplete="postal-code" inputmode="numeric" maxlength="8" placeholder="例：123-4567"')}${f("prefecture","都道府県",'autocomplete="address-level1" maxlength="10" placeholder="例：東京都"')}</div>
       ${f("address","市区町村・番地",'autocomplete="address-line1" maxlength="120" placeholder="例：千代田区丸の内1-1-1"')}
       ${f("building","建物名・部屋番号",'autocomplete="address-line2" maxlength="120"',true)}`;
@@ -1194,10 +1194,18 @@ function qrHTML(){
   const now=Date.now(); if(!S.qr) return "";
   const c=campById(S.qr.cid), f=S.F[S.qr.fid];
   if(!c||!f||!qrValid(c.id,f.id,now)||S.stamps.some(s=>s.fid===f.id&&s.cid===c.id)) return "";
+  // 開催期間の外（開始前・終了後）は、一般の人には「押す」やログインの誘いではなく期間を先に伝える（運営メンバーのデモは別）
+  const ph=phase(c,now), off=ph!=="open"&&!adminDemo(c.id);
   if(needLogin()) return `<div class="card"><h2>${icoQR}キャンペーンのQRを読み取りました</h2>
     <p style="margin:0 0 2px;font-weight:700">${esc(f.short)}</p><p class="small muted" style="margin:0 0 10px">${esc(c.name)}</p>
-    ${loginHTML("<b>キャンペーンに参加するには、ログインが必要です。</b> ログインすると、このままスタンプを押せます。")}
+    ${loginHTML(ph==="before"?`<b>このキャンペーンは${fmtJP(c.start)}から始まります。</b> 参加にはログインが必要です。先にログインしておくと、当日はQRを読むだけでスタンプを押せます。`
+      :ph==="after"?`<b>このキャンペーンは終了しました。</b>`
+      :"<b>キャンペーンに参加するには、ログインが必要です。</b> ログインすると、このままスタンプを押せます。")}
     <button class="btn btn-ghost btn-block" id="qrCancel" style="margin-top:10px">キャンセル</button></div>`;
+  if(off) return `<div class="card"><h2>${icoQR}キャンペーンのQRを読み取りました</h2>
+    <p style="margin:0 0 2px;font-weight:700">${esc(f.short)}</p><p class="small muted" style="margin:0 0 10px">${esc(c.name)}</p>
+    <p class="small" style="margin:0 0 4px">${ph==="before"?`<b>${fmtJP(c.start)}から押せます。</b> 開催期間になったら、施設の受付でもう一度QRを読み取ってください。`:"<b>このキャンペーンは終了しました。</b>"}</p>
+    <button class="btn btn-ghost btn-block" id="qrCancel" style="margin-top:10px">閉じる</button></div>`;
   return `<div class="card"><h2>${icoQR}キャンペーンのQRを読み取りました</h2>
     <p style="margin:0 0 2px;font-weight:700">${esc(f.short)}</p><p class="small muted" style="margin:0 0 10px">${esc(c.name)}</p>
     <button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" data-cid="${c.id}">キャンペーンのスタンプを押す</button>
@@ -1809,7 +1817,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   try{ S.facilities=await (await fetch("facilities.json")).json(); }catch(e){ S.facilities=window.FACILITIES||[]; }
   S.F=Object.fromEntries(S.facilities.map(f=>[f.id,f]));
   try{ S.campaigns=(await (await fetch("campaigns.json")).json()).filter(c=>c.published!==false).map(campNorm); }catch(e){ S.campaigns=[]; }
-  try{ const r=await fetch("qr-keys.json"); if(r.ok) S.qrKeys=await r.json(); }catch(e){}
+  if(!(window.SAUNA_RALLY_CONFIG||{}).supabaseUrl){ try{ const r=await fetch("qr-keys.json"); if(r.ok) S.qrKeys=await r.json(); }catch(e){} }  // 鍵はブラウザ内モードの確認用だけ（本番では公開していない）
   if(DEMO_URL&&!("geolocation" in navigator)) S.demo=true;
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
   if(S.demoSaved&&demoOK()) S.demo=true;   // 前回デモ中だった運営・?demo=1 だけ、デモを続ける

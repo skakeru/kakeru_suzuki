@@ -72,7 +72,7 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .hero .hlogo{position:absolute;right:4px;top:4px;width:116px;height:74px;object-fit:cover;transform:rotate(8deg)}
 @media (max-width:374px){.hero .hlogo{width:104px;height:68px;top:4px}}
 .hero h1 span{white-space:nowrap}
-.hero h1{margin:6px 0 8px;font-size:25px;line-height:1.35;font-weight:900;letter-spacing:.01em}
+.hero h1{margin:26px 0 10px;font-size:25px;line-height:1.35;font-weight:900;letter-spacing:.01em}
 .hero h1 em{font-style:normal;color:var(--sky)}
 .hero .lead{margin:0;font-size:13px;line-height:1.7;opacity:.88}
 .fan{position:relative;height:118px;margin:16px -4px 6px}
@@ -1266,7 +1266,7 @@ function heroHTML(){
   return `<section class="hero" aria-label="サウナコレクションスタンプラリーとは">
     <img class="hlogo" src="https://sauna-collection.vercel.app/saucolle_icon.png" alt="サウコレ！" onerror="this.remove()">
     <h1><span>全国のサウナで、</span><br><span><em>スタンプ</em>をコレクション</span></h1>
-    <p class="lead">サウコレ！が紹介してきたサウナを中心に、施設ごとのオリジナルスタンプを集めよう！行ったサウナの近くで現在地をONにするだけ。無料・登録なしで始められます。</p>
+    <p class="lead">サウコレ！が紹介してきたサウナを中心に、施設ごとのオリジナルスタンプを集めよう！<br>行ったサウナの近くで現在地をONにするだけ。</p>
     <div class="fan" aria-hidden="true">${heroStamps()}</div>
     <div class="hcta"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-wline" data-view="book">スタンプ帳を見る</button></div>
   </section>`;

@@ -46,7 +46,7 @@ async function draw(){
   const K=await keysFor(c.id);
   const pops=facs.map(f=>{
     const url=base+"?c="+encodeURIComponent(c.id)+"&s="+encodeURIComponent(f.id)+"."+encodeURIComponent(K[f.id]||"");
-    return `<div class="pop"><div class="ttl">サウコレ！× ${esc(c.name)}</div>${qrSVG(url)}<div class="nm">${esc(f.name)}</div><div class="hint">スマホのカメラで読み取ってスタンプを押そう（登録不要）</div></div>`;
+    return `<div class="pop"><div class="ttl">サウコレ！× ${esc(c.name)}</div>${qrSVG(url)}<div class="nm">${esc(f.name)}</div><div class="hint">スマホのカメラで読み取ってスタンプを押そう</div></div>`;
   });
   let html=""; for(let i=0;i<pops.length;i+=6) html+=`<div class="sheet">${pops.slice(i,i+6).join("")}</div>`;
   document.getElementById("out").innerHTML=html;

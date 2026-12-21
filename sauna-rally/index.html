@@ -69,7 +69,8 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 
 /* TOP：プラットフォームのファーストビュー（2026-12-21 Kakeru：キャンペーンのKVではなく、サウナコレクションのスタンプラリーだと分かる入口に） */
 .hero{position:relative;overflow:hidden;border-radius:20px;background:radial-gradient(120% 90% at 100% 0%,#1F4A9E 0%,rgba(31,74,158,0) 60%),linear-gradient(160deg,#0D2B6B 0%,#0A2154 100%);color:#fff;padding:22px 20px 20px;box-shadow:0 10px 28px rgba(13,43,107,.25)}
-.hero .steam{position:absolute;right:-10px;top:-6px;width:150px;opacity:.18;pointer-events:none}
+.hero .hlogo{position:absolute;right:16px;top:14px;width:64px;height:64px;object-fit:contain;transform:rotate(6deg)}
+.hero h1{padding-right:56px}
 .hero .eb{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:var(--sky)}
 .hero h1{margin:6px 0 8px;font-size:25px;line-height:1.35;font-weight:900;letter-spacing:.01em}
 .hero h1 em{font-style:normal;color:var(--sky)}
@@ -83,11 +84,6 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .fan .fs:nth-child(4){right:calc(25% - 22px);top:0;transform:rotate(9deg)}
 .fan .fs:nth-child(5){right:0;top:14px;transform:rotate(-7deg)}
 @media (max-width:380px){.fan .fs{width:84px;height:84px}.fan{height:104px}.fan .fs:nth-child(3){left:calc(50% - 42px)}}
-.hstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-.hstats div{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 4px;text-align:center;line-height:1.2}
-.hstats b{display:block;font-size:22px;font-weight:900}
-.hstats b small{font-size:11px;font-weight:700;margin-left:2px}
-.hstats span{font-size:10.5px;opacity:.8}
 .hcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .hcta .btn{min-height:46px;font-size:14px;padding:10px 8px}
 .btn-wline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
@@ -1269,15 +1265,12 @@ function heroStamps(){
   return order.map(k=>out[k]).filter(Boolean).map(([f,own],i)=>`<div class="fs">${stampSVG(f,{date:"x",foot:f.pref||REGION[f.region].name,k:"h"+i})}</div>`).join("");
 }
 function heroHTML(){
-  const live=S.facilities.filter(f=>!f.pending), prefs=new Set(live.map(f=>f.pref).filter(Boolean)).size;
-  const now=Date.now(), openN=S.campaigns.filter(c=>phase(c,now)!=="after").length;
   return `<section class="hero" aria-label="サウナコレクションスタンプラリーとは">
-    <svg class="steam" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M30 90c-10-12 10-18 0-30s10-18 0-30"/><path d="M52 90c-10-12 10-18 0-30s10-18 0-30"/><path d="M74 90c-10-12 10-18 0-30s10-18 0-30"/></svg>
+    <img class="hlogo" src="https://sauna-collection.vercel.app/saucolle_icon.png" alt="サウコレ！" onerror="this.remove()">
     <div class="eb">SAUNA COLLECTION STAMP RALLY</div>
     <h1>全国のサウナで、<br><em>スタンプ</em>を集めよう。</h1>
     <p class="lead">サウコレ！が紹介してきたサウナを中心に、施設ごとのオリジナルスタンプを集めるスタンプラリーです。行ったサウナの近くで現在地をONにするだけ。無料・登録なしで始められます。</p>
     <div class="fan" aria-hidden="true">${heroStamps()}</div>
-    <div class="hstats"><div><b class="num">${live.length}<small>施設</small></b><span>参加サウナ</span></div><div><b class="num">${prefs}<small>都道府県</small></b><span>全国に拡大中</span></div><div><b class="num">${openN}<small>件</small></b><span>キャンペーン</span></div></div>
     <div class="hcta"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-wline" data-view="book">スタンプ帳を見る</button></div>
   </section>`;
 }

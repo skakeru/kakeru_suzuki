@@ -1,6 +1,7 @@
 -- 2026-12-21 雲上整眠：第1弾の参加確定施設（竹内さん 12/21 一覧・38施設）を対象にし、QRの鍵を作り直す
 -- 第2弾は同じ鍵のまま、追加施設を設定ページで対象に足して、その分だけ qr.html で出す（この鍵の作り直しはもう流さない）。
 -- 実行すると、これまでに出したQR（12/20 デモ用99施設PDFを含む）はすべて使えなくなる。
+-- 12/21 19:4x（JST）Kakeruの了承（決定カード）でChromeのSQL Editorから実行済み：targets 38 / keys 437 / facilities 437。
 
 -- 1) 施設データに無かった2施設を追加（座標は Google マップの施設ピン）
 insert into public.facilities (id, name, short, region, lat, lng, radius_m, active, source, geo, addr, pref, city, published, created_at, updated_at)

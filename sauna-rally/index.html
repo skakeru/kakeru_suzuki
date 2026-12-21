@@ -67,6 +67,56 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .tier.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .next{margin-top:8px;font-size:12px;color:var(--muted)}
 
+/* TOP：プラットフォームのファーストビュー（2026-12-21 Kakeru：キャンペーンのKVではなく、サウナコレクションのスタンプラリーだと分かる入口に） */
+.hero{position:relative;overflow:hidden;border-radius:20px;background:radial-gradient(120% 90% at 100% 0%,#1F4A9E 0%,rgba(31,74,158,0) 60%),linear-gradient(160deg,#0D2B6B 0%,#0A2154 100%);color:#fff;padding:22px 20px 20px;box-shadow:0 10px 28px rgba(13,43,107,.25)}
+.hero .steam{position:absolute;right:-10px;top:-6px;width:150px;opacity:.18;pointer-events:none}
+.hero .eb{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:var(--sky)}
+.hero h1{margin:6px 0 8px;font-size:25px;line-height:1.35;font-weight:900;letter-spacing:.01em}
+.hero h1 em{font-style:normal;color:var(--sky)}
+.hero .lead{margin:0;font-size:13px;line-height:1.7;opacity:.88}
+.fan{position:relative;height:118px;margin:16px -4px 6px}
+.fan .fs{position:absolute;top:0;width:100px;height:100px;border-radius:50%;background:#FBFAF6;box-shadow:0 6px 16px rgba(0,0,0,.28);padding:2px}
+.fan .fs svg{width:100%;height:100%;display:block}
+.fan .fs:nth-child(1){left:0;top:14px;transform:rotate(-12deg)}
+.fan .fs:nth-child(2){left:calc(25% - 22px);top:2px;transform:rotate(5deg)}
+.fan .fs:nth-child(3){left:calc(50% - 50px);top:16px;transform:rotate(-4deg);z-index:2}
+.fan .fs:nth-child(4){right:calc(25% - 22px);top:0;transform:rotate(9deg)}
+.fan .fs:nth-child(5){right:0;top:14px;transform:rotate(-7deg)}
+@media (max-width:380px){.fan .fs{width:84px;height:84px}.fan{height:104px}.fan .fs:nth-child(3){left:calc(50% - 42px)}}
+.hstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.hstats div{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 4px;text-align:center;line-height:1.2}
+.hstats b{display:block;font-size:22px;font-weight:900}
+.hstats b small{font-size:11px;font-weight:700;margin-left:2px}
+.hstats span{font-size:10.5px;opacity:.8}
+.hcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.hcta .btn{min-height:46px;font-size:14px;padding:10px 8px}
+.btn-wline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
+.sec-h .ico,.hcta .ico{width:18px;height:18px;flex:none}
+.sec-h .sub{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted)}
+.sec-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.6}
+.ways{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.way{background:var(--card);border-radius:var(--r-card);padding:14px 14px 12px;box-shadow:0 1px 2px rgba(13,43,107,.06),0 6px 18px rgba(13,43,107,.06);display:flex;flex-direction:column;gap:6px}
+.way .wt{display:flex;align-items:center;gap:8px;font-weight:900;font-size:14px;color:var(--navy);line-height:1.3}
+.way .wi{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}
+.way .wi svg{width:20px;height:20px}
+.way p{margin:0;font-size:12px;line-height:1.6;color:var(--muted)}
+.way .wk{margin-top:auto;font-size:11px;font-weight:800;color:var(--navy);background:var(--sky-soft);border-radius:999px;padding:3px 10px;align-self:flex-start}
+.way.camp .wk{background:#FFF1D6;color:#8A5A08}
+.camp-list{display:flex;flex-direction:column;gap:10px}
+.camp-row{appearance:none;border:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--card);border-radius:var(--r-card);box-shadow:0 1px 2px rgba(13,43,107,.06),0 6px 18px rgba(13,43,107,.06);padding:10px;display:grid;grid-template-columns:124px 1fr;gap:12px;align-items:center}
+.camp-row .ci-kv{display:block;position:relative;aspect-ratio:2/1;border-radius:10px;overflow:hidden;background:var(--navy)}
+.camp-row .ci-kv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camp-row .ci-kv .deco{position:absolute;inset:0;width:100%;height:100%}
+.camp-row .ci-kv .kk{position:absolute;left:8px;bottom:6px;font-size:10px;font-weight:800}
+.camp-row.ended .ci-kv{filter:saturate(.55)}
+.camp-row .cn{display:block;font-weight:900;color:var(--navy);font-size:14px;line-height:1.35}
+.camp-row .cm{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.5}
+.camp-row .tag{display:table;margin:0 0 4px}
+.areas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.area{appearance:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 4px 7px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.25}
+.area b{font-size:12.5px;color:var(--ink)}
+.area span{font-size:10.5px;color:var(--muted)}
+.area i{width:18px;height:4px;border-radius:2px;margin-bottom:4px}
 /* location */
 .loc{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .loc-state{flex:1;min-width:180px;font-size:13px}
@@ -585,7 +635,7 @@ function stampSVG(f, opt={}){
       <circle cx="100" cy="100" r="82" fill="none" stroke-width="1.4"/>
       <path id="${uid}" d="M 30 100 A 70 70 0 0 1 170 100" fill="none" stroke="none"/>
       <text font-size="11" font-weight="700" letter-spacing="3" stroke="none"><textPath href="#${uid}" startOffset="50%" text-anchor="middle">${esc(opt.label||BASE_LABEL)}</textPath></text>
-      <text x="100" y="164" text-anchor="middle" font-size="12" font-weight="700" stroke="none" letter-spacing="1">${got?fmtDate(opt.date):"NOT YET"}</text>
+      <text x="100" y="164" text-anchor="middle" font-size="12" font-weight="700" stroke="none" letter-spacing="1">${got?esc(opt.foot||fmtDate(opt.date)):"NOT YET"}</text>
     </g>
     <image href="${esc(f.stamp)}" x="28" y="58" width="144" height="82" preserveAspectRatio="xMidYMid meet" ${got?"":'opacity=".35" style="filter:grayscale(1)"'}/>
   </g></svg>`;
@@ -604,7 +654,7 @@ function stampSVG(f, opt={}){
     <line x1="72" y1="80" x2="128" y2="80" stroke-width="2.4"/>
     <g stroke="none">${nameEls}</g>
     <line x1="60" y1="${lines.length===1?136:144}" x2="140" y2="${lines.length===1?136:144}" stroke-width="1.4"/>
-    <text x="100" y="${lines.length===1?156:162}" text-anchor="middle" font-size="12.5" font-weight="700" stroke="none" letter-spacing="1">${got?fmtDate(opt.date):"NOT YET"}</text>
+    <text x="100" y="${lines.length===1?156:162}" text-anchor="middle" font-size="12.5" font-weight="700" stroke="none" letter-spacing="1">${got?esc(opt.foot||fmtDate(opt.date)):"NOT YET"}</text>
     <text x="100" y="${lines.length===1?174:178}" text-anchor="middle" font-size="10" font-weight="700" stroke="none" letter-spacing="2">${esc(REGION[f.region].name)}</text>
   </g></svg>`;
 }
@@ -1168,22 +1218,6 @@ function kvCardHTML(c,tag){
     <span class="in"><span class="kk">${esc(b.kicker||c.organizer||"サウコレ！")}</span><span class="tt">${esc(c.name)}</span>
     <span class="dt"><span class="num">${fmtYMD(c.start)} → ${fmtYMD(c.end)}</span><span>対象${campFacilities(c).length}施設</span></span></span></${tag}>`;
 }
-function kvHTML(){
-  const now=Date.now(), rank={open:0,before:1,after:2};
-  const list=S.campaigns.slice().sort((a,b)=>rank[phase(a,now)]-rank[phase(b,now)]||Date.parse(a.start)-Date.parse(b.start));
-  if(!list.length) return "";
-  return `<section aria-label="キャンペーン"><div class="sec-h">${icoFlag}キャンペーン</div><div class="kv-wrap"><div class="kv${list.length===1?" one":""}" id="kv">${list.map(c=>kvCardHTML(c,"button")).join("")}</div></div>
-    ${list.length>1?`<div class="kv-dots" id="kvDots">${list.map((c,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`:""}</section>`;
-}
-let kvTimer=null;
-function kvStart(){
-  clearInterval(kvTimer); const kv=$("#kv"), dots=$("#kvDots"); if(!kv||!dots) return;
-  const cards=[...kv.children], cur=()=>{ const x=kv.scrollLeft+kv.clientWidth/2; let b=0,bd=1e9; cards.forEach((c,i)=>{ const d=Math.abs(c.offsetLeft+c.offsetWidth/2-x); if(d<bd){bd=d;b=i;} }); return b; };
-  kv.addEventListener("scroll",()=>{ const i=cur(); [...dots.children].forEach((d,j)=>d.classList.toggle("on",i===j)); },{passive:true});
-  const stop=()=>clearInterval(kvTimer); kv.addEventListener("pointerdown",stop,{once:true}); kv.addEventListener("touchstart",stop,{once:true,passive:true});
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  kvTimer=setInterval(()=>{ if(!document.body.contains(kv)) return clearInterval(kvTimer); const n=(cur()+1)%cards.length; kv.scrollTo({left:cards[n].offsetLeft-(kv.clientWidth-cards[n].offsetWidth)/2,behavior:"smooth"}); },5000);
-}
 // 一覧カード上部のキービジュアル。画像が無い・読めないときは、設定の背景色と見出しで代わりの帯を出す
 function campThumbHTML(c){
   const b=c.banner||{}, acc=b.accent||"#fff";
@@ -1221,21 +1255,72 @@ function qrHTML(cid){
     <button class="btn btn-ghost btn-block" id="qrCancel" style="margin-top:10px">キャンセル</button></div>`;
 }
 
+/* TOP（2026-12-21 Kakeru）：最初に「サウコレ！のサウナコレクション＝全国のサウナのスタンプラリー」だと分かるように。
+   キャンペーンのKVは先頭に固定せず、「開催中のキャンペーン」の一覧として下に置く（キャンペーンが増えても並ぶ） */
+function heroStamps(){
+  // 押したスタンプがあれば新しい順に自分のものを、なければ各地方の見本を並べる
+  const mine=[...S.stamps].filter(s=>!s.cid).sort((a,b)=>b.t-a.t).map(s=>S.F[s.fid]).filter(Boolean);
+  const seen=new Set(), out=[];
+  for(const f of mine){ if(!seen.has(f.id)){ seen.add(f.id); out.push([f,true]); } if(out.length>=5) break; }
+  if(out.length<5) for(const r of ["hokkaido","kanto","kinki","chubu","kyushu","tohoku","chushikoku","okinawa"]){
+    const f=S.facilities.find(x=>x.region===r&&x.stamp&&!x.pending&&!seen.has(x.id)); if(f){ seen.add(f.id); out.push([f,false]); } if(out.length>=5) break;
+  }
+  const order=[3,1,0,2,4]; // 真ん中に1枚目
+  return order.map(k=>out[k]).filter(Boolean).map(([f,own],i)=>`<div class="fs">${stampSVG(f,{date:"x",foot:f.pref||REGION[f.region].name,k:"h"+i})}</div>`).join("");
+}
+function heroHTML(){
+  const live=S.facilities.filter(f=>!f.pending), prefs=new Set(live.map(f=>f.pref).filter(Boolean)).size;
+  const now=Date.now(), openN=S.campaigns.filter(c=>phase(c,now)!=="after").length;
+  return `<section class="hero" aria-label="サウナコレクションスタンプラリーとは">
+    <svg class="steam" viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M30 90c-10-12 10-18 0-30s10-18 0-30"/><path d="M52 90c-10-12 10-18 0-30s10-18 0-30"/><path d="M74 90c-10-12 10-18 0-30s10-18 0-30"/></svg>
+    <div class="eb">SAUNA COLLECTION STAMP RALLY</div>
+    <h1>全国のサウナで、<br><em>スタンプ</em>を集めよう。</h1>
+    <p class="lead">サウコレ！が紹介してきたサウナを中心に、施設ごとのオリジナルスタンプを集めるスタンプラリーです。行ったサウナの近くで現在地をONにするだけ。無料・登録なしで始められます。</p>
+    <div class="fan" aria-hidden="true">${heroStamps()}</div>
+    <div class="hstats"><div><b class="num">${live.length}<small>施設</small></b><span>参加サウナ</span></div><div><b class="num">${prefs}<small>都道府県</small></b><span>全国に拡大中</span></div><div><b class="num">${openN}<small>件</small></b><span>キャンペーン</span></div></div>
+    <div class="hcta"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-wline" data-view="book">スタンプ帳を見る</button></div>
+  </section>`;
+}
+function waysHTML(){
+  const ic=(d,bg,col)=>`<span class="wi" style="background:${bg};color:${col}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span>`;
+  return `<section aria-label="2つの楽しみ方"><div class="sec-h">${icoSteam}2つの楽しみ方</div><div class="ways">
+    <div class="way">${ic('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><circle cx="12" cy="10" r="3.2"/>',"var(--sky-soft)","var(--navy)")}<div class="wt">いつでも<br>スタンプ集め</div><p>全国のサウナで、現在地をONにして1施設1個。地方ごとに色が変わるスタンプで、自分だけのサウナ帳に。</p><span class="wk">位置情報で押す</span></div>
+    <div class="way camp">${ic('<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/>',"#FFF1D6","#8A5A08")}<div class="wt">期間限定<br>キャンペーン</div><p>参加施設のQRコードでスタンプを集めると、集めた数に応じて景品に応募できます。</p><span class="wk">QRで押す・景品あり</span></div>
+  </div></section>`;
+}
+function campRowHTML(c){
+  const now=Date.now(), ph=phase(c,now), n=campStamps(c.id).length, next=c.tiers.find(t=>t.n>n);
+  const tag=ph==="open"?`<span class="tag on">開催中</span>`:ph==="before"?`<span class="tag">${fmtMD(c.start)}スタート</span>`:`<span class="tag">終了</span>`;
+  return `<button class="camp-row ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span style="min-width:0"><span class="cn">${tag}${esc(c.name)}</span>
+    <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}<br>対象${campFacilities(c).length}施設${n?`・${n}個押した`:""}${n&&next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span></span></button>`;
+}
+function campListHTML(){
+  const now=Date.now(), rank={open:0,before:1,after:2};
+  const list=S.campaigns.filter(c=>phase(c,now)!=="after").sort((a,b)=>rank[phase(a,now)]-rank[phase(b,now)]||Date.parse(a.start)-Date.parse(b.start));
+  return `<section aria-label="キャンペーン"><div class="sec-h">${icoFlag}開催中・開催予定のキャンペーン<button class="linkbtn sub" data-view="camp" style="font-size:12px">すべて見る</button></div>
+    ${list.length?`<div class="camp-list">${list.map(campRowHTML).join("")}</div>`:`<div class="card empty">いま開催中のキャンペーンはありません。</div>`}</section>`;
+}
+function areasHTML(){
+  const got=gotSet(), live=S.facilities.filter(f=>!f.pending);
+  return `<section aria-label="エリアから探す"><div class="sec-h">${icoPin}エリアから探す</div><div class="areas">${REGIONS.map(r=>{ const fl=live.filter(f=>f.region===r.id); if(!fl.length) return "";
+    const g=fl.filter(f=>got.has(f.id)).length;
+    return `<button class="area" data-area="${r.id}"><i style="background:${r.ink}"></i><b>${esc(r.name)}</b><span class="num">${g?`${g}/`:""}${fl.length}施設</span></button>`; }).join("")}</div></section>`;
+}
 function renderHome(){
-  const kvx=$("#kv")?$("#kv").scrollLeft:0;
   const n=gotSet().size, total=S.facilities.length, C=2*Math.PI*42, pct=total?n/total:0, today=jstDate(Date.now());
   const near=S.pos?withDist(S.facilities.filter(f=>!f.pending)).sort((a,b)=>a.d-b.d).slice(0,6).map(rowHTML).join(""):`<div class="empty">現在地を取得すると、近い施設から順に表示します。</div>`;
-  $("#view-home").innerHTML=`${kvHTML()}
+  $("#view-home").innerHTML=`${heroHTML()}
   <div class="card"><div class="rally">
     <div class="ring" aria-label="${n}/${total}施設"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#E4EBF3" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--sky)" stroke-width="9" stroke-linecap="round" ${n?"":"hidden"} stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}"/></svg>
       <div class="val"><b class="num">${n}</b><span class="num">/ ${total} 施設</span></div></div>
-    <div style="min-width:0"><div class="eyebrow" style="color:var(--muted)">サウナコレクション</div><div class="rally-name">全国のサウナをめぐってスタンプを集めよう</div>
-      <div class="next">施設の近くで現在地を取得すると押せます。</div></div></div></div>
+    <div style="min-width:0"><div class="eyebrow" style="color:var(--muted)">あなたのコレクション</div><div class="rally-name">${n?`${n}施設のサウナを制覇しました`:"まだスタンプはありません"}</div>
+      <div class="next">${n?"次のサウナでも、近くで現在地を取得して押しましょう。":"まずは近くのサウナを探して、1つ目のスタンプを押してみましょう。"}</div></div></div></div>
   ${playHTML()}
+  ${waysHTML()}
+  ${campListHTML()}
   ${locHTML()}
-  <div class="card"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.stamps.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2><div class="rows">${near}</div></div>`;
-  if($("#kv")){ $("#kv").scrollLeft=kvx; $("#kv").dispatchEvent(new Event("scroll")); }
-  kvStart();
+  <div class="card"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.stamps.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2><div class="rows">${near}</div></div>
+  ${areasHTML()}`;
 }
 function renderBook(){
   const got=gotSet(), list=S.facilities;
@@ -1720,7 +1805,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel");
+  const t=e.target.closest("[data-area],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -1729,6 +1814,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.scan!==undefined) return openScanner();
   if(t.dataset.camp!==undefined){ e.preventDefault(); return go("camp", t.dataset.camp); }
   if(t.dataset.demoqr){ const [c,f]=t.dataset.demoqr.split("|"); demoQR(c,f); if(!S.pos||!S.pos.demo) demoTeleport(f); return openFacility(f); }
+  if(t.dataset.area){ S.region=t.dataset.area; S.bookMode="fixed"; S.bookPref=""; return go("book"); }   // TOPのエリアから、スタンプ帳のその地方へ
   if(t.dataset.region){ S.region=t.dataset.region; S.bookPref=""; return render(); }
   if(t.dataset.bookmode){ S.bookMode=t.dataset.bookmode; return render(); }
   if(t.dataset.mapmode){ S.mapMode=t.dataset.mapmode; clearMaps(); $("#view-map").innerHTML=""; return renderMap(); }

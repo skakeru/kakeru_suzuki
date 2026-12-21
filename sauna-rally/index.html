@@ -69,8 +69,7 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 
 /* TOP：プラットフォームのファーストビュー（2026-12-21 Kakeru：キャンペーンのKVではなく、サウナコレクションのスタンプラリーだと分かる入口に） */
 .hero{position:relative;overflow:hidden;border-radius:20px;background:radial-gradient(120% 90% at 100% 0%,#1F4A9E 0%,rgba(31,74,158,0) 60%),linear-gradient(160deg,#0D2B6B 0%,#0A2154 100%);color:#fff;padding:22px 20px 20px;box-shadow:0 10px 28px rgba(13,43,107,.25)}
-.hero .hlogo{position:absolute;right:16px;top:14px;width:64px;height:64px;object-fit:contain;transform:rotate(6deg)}
-.hero h1{padding-right:56px}
+.hero .hlogo{display:block;width:150px;height:96px;object-fit:cover;margin:-6px 0 2px -8px}
 .hero .eb{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:var(--sky)}
 .hero h1{margin:6px 0 8px;font-size:25px;line-height:1.35;font-weight:900;letter-spacing:.01em}
 .hero h1 em{font-style:normal;color:var(--sky)}
@@ -1267,7 +1266,6 @@ function heroStamps(){
 function heroHTML(){
   return `<section class="hero" aria-label="サウナコレクションスタンプラリーとは">
     <img class="hlogo" src="https://sauna-collection.vercel.app/saucolle_icon.png" alt="サウコレ！" onerror="this.remove()">
-    <div class="eb">SAUNA COLLECTION STAMP RALLY</div>
     <h1>全国のサウナで、<br><em>スタンプ</em>を集めよう。</h1>
     <p class="lead">サウコレ！が紹介してきたサウナを中心に、施設ごとのオリジナルスタンプを集めるスタンプラリーです。行ったサウナの近くで現在地をONにするだけ。無料・登録なしで始められます。</p>
     <div class="fan" aria-hidden="true">${heroStamps()}</div>

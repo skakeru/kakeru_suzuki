@@ -663,10 +663,18 @@ function acceptQR(q){
 
 // QRを受け取ったら：開いて押す（URLから来たときも、アプリ内のカメラで読んだときも同じ）
 function handleQR(q){
-  const r=acceptQR(q); if(!r) return;
-  render();
-  if(S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)) return toast("このキャンペーンで、この施設のスタンプはもう押しています");
-  if(prejudge(r.f,r.c.id,Date.now()).ok) tryStamp(r.f.id,r.c.id); else openFacility(r.f.id);
+  const r=acceptQR(q); if(!r) return false;
+  go("camp",r.c.id);   // QRを読んだら、そのキャンペーンのページを開いて、その上に案内を出す（2026-12-21 Kakeru）
+  if(S.stamps.some(s=>s.fid===r.f.id&&s.cid===r.c.id)) { toast("このキャンペーンで、この施設のスタンプはもう押しています"); return true; }
+  qrGo(r.f,r.c); return true;
+}
+/* QRを読んだあと：押せればそのまま押す。ログインが必要・開催期間外のときは、キャンペーンのページ上部の「キャンペーンのQRを読み取りました」の案内だけを出す
+   （施設のシートも重ねて出すと、ログイン案内とボタンが二重になって迷わせるため。2026-12-21 Kakeru） */
+function qrGo(f,c){
+  const pre=prejudge(f,c.id,Date.now());
+  if(pre.ok) return tryStamp(f.id,c.id);
+  if(pre.code==="login_required"||pre.code==="out_of_period"){ window.scrollTo(0,0); return; }
+  openFacility(f.id);
 }
 // 施設のQRのURL（?c=<キャンペーン>&s=<施設>.<鍵>）を読み取る。BarcodeDetector があれば使い、なければ jsQR を読み込む
 function parseQRText(txt){
@@ -716,7 +724,7 @@ async function openScanner(){
     let txt=null; try{ txt=await detect(); }catch(e){}
     if(txt){
       const q=parseQRText(txt);
-      if(q){ closeScanner(); go("home"); handleQR(q); return; }
+      if(q){ closeScanner(); if(!handleQR(q)) go("home"); return; }
       if(Date.now()-warned>3000){ warned=Date.now(); msg("サウナコレクションの施設のQRではないようです。施設に置いてあるQRを読み取ってください。"); }
     }
     setTimeout(tick,200);
@@ -1190,8 +1198,8 @@ function campItemHTML(c){
     <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}・対象${campFacilities(c).length}施設${next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span>
     <span class="cp">${n}<small>個</small></span></span></button>`;
 }
-function qrHTML(){
-  const now=Date.now(); if(!S.qr) return "";
+function qrHTML(cid){
+  const now=Date.now(); if(!S.qr||S.qr.cid!==cid) return "";
   const c=campById(S.qr.cid), f=S.F[S.qr.fid];
   if(!c||!f||!qrValid(c.id,f.id,now)||S.stamps.some(s=>s.fid===f.id&&s.cid===c.id)) return "";
   // 開催期間の外（開始前・終了後）は、一般の人には「押す」やログインの誘いではなく期間を先に伝える（運営メンバーのデモは別）
@@ -1217,7 +1225,7 @@ function renderHome(){
   const kvx=$("#kv")?$("#kv").scrollLeft:0;
   const n=gotSet().size, total=S.facilities.length, C=2*Math.PI*42, pct=total?n/total:0, today=jstDate(Date.now());
   const near=S.pos?withDist(S.facilities.filter(f=>!f.pending)).sort((a,b)=>a.d-b.d).slice(0,6).map(rowHTML).join(""):`<div class="empty">現在地を取得すると、近い施設から順に表示します。</div>`;
-  $("#view-home").innerHTML=`${qrHTML()}${kvHTML()}
+  $("#view-home").innerHTML=`${kvHTML()}
   <div class="card"><div class="rally">
     <div class="ring" aria-label="${n}/${total}施設"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#E4EBF3" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--sky)" stroke-width="9" stroke-linecap="round" ${n?"":"hidden"} stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}"/></svg>
       <div class="val"><b class="num">${n}</b><span class="num">/ ${total} 施設</span></div></div>
@@ -1401,13 +1409,14 @@ function renderCamp(){
   const next=c.tiers.find(t=>t.n>n), max=c.tiers.length?c.tiers[c.tiers.length-1].n:(c.cardSlots||1);
   const perks=c.tiers.filter(t=>t.kind==="handout"&&!t.each&&n>=t.n), eachT=c.tiers.filter(t=>t.each&&n>=t.n);
   const banner=ph==="after"?`<div class="banner warn">このキャンペーンは終了しました。ご参加ありがとうございました。</div>`:"";
-  const fl=campFacilities(c);
+  const fl=campFacilities(c), qr=qrHTML(c.id);
   $("#view-camp").innerHTML=`
   <div><button class="btn btn-line" data-camp="" style="min-height:36px;padding:6px 12px;font-size:12px">← キャンペーン一覧</button></div>
+  ${qr}
   <div class="camp-kv">${kvCardHTML(c,"div")}</div>
   ${banner}
   ${adminDemo(c.id)?adminDemoHTML(c):""}
-  ${ph!=="after"&&needLogin()?`<div class="card">${loginHTML("<b>このキャンペーンに参加するには、ログインが必要です。</b> LINEかGoogleでログインすると、キャンペーンのスタンプを押して景品に応募できます。")}</div>`:""}
+  ${ph!=="after"&&needLogin()&&!qr?`<div class="card">${loginHTML("<b>このキャンペーンに参加するには、ログインが必要です。</b> LINEかGoogleでログインすると、キャンペーンのスタンプを押して景品に応募できます。")}</div>`:""}
   ${ph!=="after"?howtoHTML(c):""}
   ${ph!=="after"||S.demo?`<button class="btn btn-scan btn-stamp btn-block" data-scan="${c.id}"><span style="display:inline-flex;width:22px;height:22px">${icoQR}</span>QRコードを読み取る</button>`:""}
   <div class="card">
@@ -1764,7 +1773,7 @@ document.addEventListener("click",e=>{
   if(t.id==="resetAsk"){ $("#resetConfirm").hidden=false; return; }
   if(t.id==="resetCancel"){ $("#resetConfirm").hidden=true; return; }
   // QRの案内を閉じる（読み取りを取り消す。もう一度QRを読めばまた出る）
-  if(t.id==="qrCancel"){ S.qr=null; save(); render(); return; }
+  if(t.id==="qrCancel"){ S.qr=null; save(); if(S.view==="camp") rerenderCamp(); else render(); return; }
   if(t.id==="resetDo"){ S.stamps=[]; S.perks={}; S.qr=null; save(); render(); toast("記録をリセットしました"); return; }
 });
 document.addEventListener("input",e=>{ if(e.target.id==="q"){ S.query=e.target.value; renderMap(); } if(e.target.id==="cfQ"){ S.cfq=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); } });
@@ -1831,12 +1840,12 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   recordArrival();
   if(SERVER.openLoginAfterInit&&!SERVER.isMember()) setTimeout(()=>{ openLogin(); toast(extMergeToken()?"Googleでログインすると、アプリ内で押したスタンプも引き継がれます":"Googleでログインしてください"); },400);
   const q=readQRParam();
-  if(q){ go("home"); handleQR(q); }
+  if(q){ if(!handleQR(q)) go("home"); }
   else{
     route();
     // QRを読んだあとログインして戻ってきたら、そのままキャンペーンのスタンプを押しに行く（QRは読み取りから30分有効）
     if(SERVER.justLoggedIn && S.qr && !S.qr.demo){ const f=S.F[S.qr.fid], c=campById(S.qr.cid);
-      if(f&&c&&qrValid(c.id,f.id,Date.now())&&!S.stamps.some(s=>s.fid===f.id&&s.cid===c.id)){ go("home"); if(prejudge(f,c.id,Date.now()).ok) tryStamp(f.id,c.id); else openFacility(f.id); } }
+      if(f&&c&&qrValid(c.id,f.id,Date.now())&&!S.stamps.some(s=>s.fid===f.id&&s.cid===c.id)){ go("camp",c.id); qrGo(f,c); } }
   }
 })();
 </script>

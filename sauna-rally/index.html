@@ -98,16 +98,26 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .way p{margin:0;font-size:12px;line-height:1.6;color:var(--muted)}
 .way .wk{margin-top:auto;font-size:11px;font-weight:800;color:var(--navy);background:var(--sky-soft);border-radius:999px;padding:3px 10px;align-self:flex-start}
 .way.camp .wk{background:#FFF1D6;color:#8A5A08}
-.camp-list{display:flex;flex-direction:column;gap:10px}
-.camp-row{appearance:none;border:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--card);border-radius:var(--r-card);box-shadow:0 1px 2px rgba(13,43,107,.06),0 6px 18px rgba(13,43,107,.06);padding:10px;display:grid;grid-template-columns:124px 1fr;gap:12px;align-items:center}
-.camp-row .ci-kv{display:block;position:relative;aspect-ratio:2/1;border-radius:10px;overflow:hidden;background:var(--navy)}
+/* TOPのキャンペーン：KV＋説明のカードを横に並べたカルーセル（2026-12-21 Kakeru） */
+.camp-list{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.camp-list::-webkit-scrollbar{display:none}
+.camp-list .camp-row{flex:0 0 86%;scroll-snap-align:center}
+.camp-list.one .camp-row{flex-basis:100%}
+.camp-dots{display:flex;justify-content:center;gap:6px;margin-top:2px}
+.camp-dots i{width:7px;height:7px;border-radius:50%;background:#C3CCD9;transition:background .2s,transform .2s}
+.camp-dots i.on{background:var(--navy);transform:scale(1.25)}
+.camp-row{appearance:none;border:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--card);border-radius:var(--r-card);box-shadow:0 1px 2px rgba(13,43,107,.06),0 6px 18px rgba(13,43,107,.06);padding:0;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden}
+.camp-row .cb{flex:1;align-content:start}
+.camp-row .ci-kv{display:block;position:relative;aspect-ratio:2/1;overflow:hidden;background:var(--navy)}
 .camp-row .ci-kv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .camp-row .ci-kv .deco{position:absolute;inset:0;width:100%;height:100%}
-.camp-row .ci-kv .kk{position:absolute;left:8px;bottom:6px;font-size:10px;font-weight:800}
+.camp-row .ci-kv .kk{position:absolute;left:14px;bottom:10px;font-size:12px;font-weight:800}
 .camp-row.ended .ci-kv{filter:saturate(.55)}
-.camp-row .cn{display:block;font-weight:900;color:var(--navy);font-size:14px;line-height:1.35}
-.camp-row .cm{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.5}
+.camp-row .cb{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 16px 14px}
+.camp-row .cn{display:block;font-weight:900;color:var(--navy);font-size:16px;line-height:1.35}
+.camp-row .cm{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
 .camp-row .tag{display:table;margin:0 0 4px}
+.camp-row .go{font-size:12px;font-weight:800;color:var(--navy);background:var(--sky-soft);border-radius:999px;padding:6px 12px;white-space:nowrap}
 .areas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .area{appearance:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 4px 7px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.25}
 .area b{font-size:12.5px;color:var(--ink)}
@@ -1225,7 +1235,7 @@ function campItemHTML(c){
   const now=Date.now(), ph=phase(c,now), n=campStamps(c.id).length, next=c.tiers.find(t=>t.n>n);
   const tag=ph==="open"?`<span class="tag on">開催中</span>`:ph==="before"?`<span class="tag">${fmtMD(c.start)}スタート</span>`:`<span class="tag">終了</span>`;
   return `<button class="camp-item ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span class="ci-body"><span class="cn">${tag}${esc(c.name)}</span>
-    <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}・対象${campFacilities(c).length}施設${next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span>
+    <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}<br>対象${campFacilities(c).length}施設${next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span>
     <span class="cp">${n}<small>個</small></span></span></button>`;
 }
 function qrHTML(cid){
@@ -1281,14 +1291,14 @@ function waysHTML(){
 function campRowHTML(c){
   const now=Date.now(), ph=phase(c,now), n=campStamps(c.id).length, next=c.tiers.find(t=>t.n>n);
   const tag=ph==="open"?`<span class="tag on">開催中</span>`:ph==="before"?`<span class="tag">${fmtMD(c.start)}スタート</span>`:`<span class="tag">終了</span>`;
-  return `<button class="camp-row ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span style="min-width:0"><span class="cn">${tag}${esc(c.name)}</span>
-    <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}<br>対象${campFacilities(c).length}施設${n?`・${n}個押した`:""}${n&&next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span></span></button>`;
+  return `<button class="camp-row ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span class="cb"><span style="min-width:0"><span class="cn">${tag}${esc(c.name)}</span>
+    <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}<br>対象${campFacilities(c).length}施設${n?`・${n}個押した`:""}${n&&next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span></span><span class="go">詳しく見る</span></span></button>`;
 }
 function campListHTML(){
   const now=Date.now(), rank={open:0,before:1,after:2};
   const list=S.campaigns.filter(c=>phase(c,now)!=="after").sort((a,b)=>rank[phase(a,now)]-rank[phase(b,now)]||Date.parse(a.start)-Date.parse(b.start));
   return `<section aria-label="キャンペーン"><div class="sec-h">${icoFlag}開催中・開催予定のキャンペーン<button class="linkbtn sub" data-view="camp" style="font-size:12px">すべて見る</button></div>
-    ${list.length?`<div class="camp-list">${list.map(campRowHTML).join("")}</div>`:`<div class="card empty">いま開催中のキャンペーンはありません。</div>`}</section>`;
+    ${list.length?`<div class="camp-list${list.length===1?" one":""}" id="campList">${list.map(campRowHTML).join("")}</div>${list.length>1?`<div class="camp-dots" id="campDots">${list.map((c,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`:""}`:`<div class="card empty">いま開催中のキャンペーンはありません。</div>`}</section>`;
 }
 function areasHTML(){
   const got=gotSet(), live=S.facilities.filter(f=>!f.pending);
@@ -1311,6 +1321,8 @@ function renderHome(){
   ${locHTML()}
   <div class="card"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.stamps.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2><div class="rows">${near}</div></div>
   ${areasHTML()}`;
+  const cl=$("#campList"), dots=$("#campDots");
+  if(cl&&dots) cl.addEventListener("scroll",()=>{ const x=cl.scrollLeft+cl.clientWidth/2; let b=0,bd=1e9; [...cl.children].forEach((c,i)=>{ const d=Math.abs(c.offsetLeft+c.offsetWidth/2-x); if(d<bd){bd=d;b=i;} }); [...dots.children].forEach((d,j)=>d.classList.toggle("on",j===b)); },{passive:true});
 }
 function renderBook(){
   const got=gotSet(), list=S.facilities;

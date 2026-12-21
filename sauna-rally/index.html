@@ -1289,10 +1289,11 @@ function waysHTML(){
   </div></section>`;
 }
 function campRowHTML(c){
-  const now=Date.now(), ph=phase(c,now), n=campStamps(c.id).length, next=c.tiers.find(t=>t.n>n);
+  // TOPのカードはキャンペーン名と期間だけ（2026-12-21 Kakeru）。押した数・特典はキャンペーンのページで
+  const now=Date.now(), ph=phase(c,now);
   const tag=ph==="open"?`<span class="tag on">開催中</span>`:ph==="before"?`<span class="tag">${fmtMD(c.start)}スタート</span>`:`<span class="tag">終了</span>`;
   return `<button class="camp-row ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span class="cb"><span style="min-width:0"><span class="cn">${tag}${esc(c.name)}</span>
-    <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}<br>対象${campFacilities(c).length}施設${n?`・${n}個押した`:""}${n&&next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span></span><span class="go">詳しく見る</span></span></button>`;
+    <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}</span></span><span class="go">詳しく見る</span></span></button>`;
 }
 function campListHTML(){
   const now=Date.now(), rank={open:0,before:1,after:2};

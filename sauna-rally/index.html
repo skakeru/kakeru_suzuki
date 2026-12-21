@@ -69,11 +69,9 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 
 /* TOP：プラットフォームのファーストビュー（2026-12-21 Kakeru：キャンペーンのKVではなく、サウナコレクションのスタンプラリーだと分かる入口に） */
 .hero{position:relative;overflow:hidden;border-radius:20px;background:radial-gradient(120% 90% at 100% 0%,#1F4A9E 0%,rgba(31,74,158,0) 60%),linear-gradient(160deg,#0D2B6B 0%,#0A2154 100%);color:#fff;padding:22px 20px 20px;box-shadow:0 10px 28px rgba(13,43,107,.25)}
-.hero .hlogo{position:absolute;right:4px;top:6px;width:128px;height:84px;object-fit:cover;transform:rotate(8deg)}
-.hero h1{margin-top:34px}
-@media (max-width:374px){.hero .hlogo{width:104px;height:68px;top:4px}.hero h1{margin-top:26px}}
+.hero .hlogo{position:absolute;right:4px;top:4px;width:116px;height:74px;object-fit:cover;transform:rotate(8deg)}
+@media (max-width:374px){.hero .hlogo{width:104px;height:68px;top:4px}}
 .hero h1 span{white-space:nowrap}
-.hero .eb{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:var(--sky)}
 .hero h1{margin:6px 0 8px;font-size:25px;line-height:1.35;font-weight:900;letter-spacing:.01em}
 .hero h1 em{font-style:normal;color:var(--sky)}
 .hero .lead{margin:0;font-size:13px;line-height:1.7;opacity:.88}
@@ -1267,8 +1265,8 @@ function heroStamps(){
 function heroHTML(){
   return `<section class="hero" aria-label="サウナコレクションスタンプラリーとは">
     <img class="hlogo" src="https://sauna-collection.vercel.app/saucolle_icon.png" alt="サウコレ！" onerror="this.remove()">
-    <h1><span>全国のサウナで、</span><br><span><em>スタンプ</em>を集めよう。</span></h1>
-    <p class="lead">サウコレ！が紹介してきたサウナを中心に、施設ごとのオリジナルスタンプを集めるスタンプラリーです。行ったサウナの近くで現在地をONにするだけ。無料・登録なしで始められます。</p>
+    <h1><span>全国のサウナで、</span><br><span><em>スタンプ</em>をコレクション。</span></h1>
+    <p class="lead">サウコレ！が紹介してきたサウナを中心に、施設ごとのオリジナルスタンプを集めよう！行ったサウナの近くで現在地をONにするだけ。無料・登録なしで始められます。</p>
     <div class="fan" aria-hidden="true">${heroStamps()}</div>
     <div class="hcta"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-wline" data-view="book">スタンプ帳を見る</button></div>
   </section>`;

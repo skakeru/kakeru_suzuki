@@ -155,6 +155,9 @@ const JST=iso=>{ if(!iso) return ""; const d=new Date(Date.parse(iso)+9*3600e3);
 const ISO=v=>v?(v.length===16?v+":00":v)+"+09:00":null;
 const ymd=iso=>iso?new Date(Date.parse(iso)+9*3600e3).toISOString().slice(0,10).replace(/-/g,"/"):"";
 function newCamp(){ return {id:"",name:"",nameNote:"",organizer:"",summary:"",stampLabel:"",start:"",end:"",checkin:"qr+gps",radius:1000,cardSlots:10,facilities:[],tiers:[{n:1,label:"",kind:"handout",image:""}],tiersNote:"",survey:[],howto:"",apply:true,applyUntil:"",banner:{bg:"linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",ink:"#FFFFFF",accent:"#F4D27A",kicker:"",image:""},published:false,sort:(A.allCamps||[]).length,_new:true}; }
+/* 公開の状態：published＝公開、autoPublish＝開始日時を過ぎたらサーバー（campaign_list）が自動で出す */
+function isPublic(c){ return !!(c.published||(c.autoPublish&&Date.now()>=Date.parse(c.start))); }
+function pubPill(c){ return isPublic(c)?`<span class="pill pub">公開中</span>`:c.autoPublish?`<span class="pill draft">${esc(fmt(c.start))} に自動で公開</span>`:`<span class="pill draft">下書き</span>`; }
 function phaseLabel(c){ const n=Date.now(); return n<Date.parse(c.start)?"開始前":n>Date.parse(c.end)?"終了":"開催中"; }
 function imgURL(u){ return !u?"":/^https?:/.test(u)?u:u; }
 function drawCamps(){
@@ -163,7 +166,7 @@ function drawCamps(){
     <p class="small muted" style="margin:6px 0 12px">ここで保存した内容が、そのままアプリに出ます（下書きはアプリに出ません）。QRコードを置く施設を変えたら、「QR POP印刷」から印刷し直してください。</p>
     <div class="clist">${A.allCamps.map(c=>{ const b=c.banner||{}, nf=c.facilities==="all"?A.facilities.length:(c.facilities||[]).length;
       return `<div class="citem"><div class="kv" style="background:${b.image?`url('${esc(cssURL(imgURL(b.image)))}') center/cover`:esc(b.bg||"var(--navy)")}">${b.image?"":esc(c.name)}</div>
-      <div class="bd"><div><span class="pill ${c.published?"pub":"draft"}">${c.published?"公開中":"下書き"}</span> <span class="pill">${phaseLabel(c)}</span></div>
+      <div class="bd"><div>${pubPill(c)} <span class="pill">${phaseLabel(c)}</span></div>
         <b>${esc(c.name)}${esc(c.nameNote||"")}</b><span class="small muted">${ymd(c.start)}〜${ymd(c.end)}・対象${nf}施設・特典${(c.tiers||[]).length}段階</span>
         <div style="margin-top:auto;padding-top:6px;display:flex;gap:6px"><a class="btn" href="#camp/${esc(c.id)}" style="text-decoration:none">編集</a><a class="btn line" href="qr.html?c=${esc(c.id)}" target="_blank" style="text-decoration:none">QR印刷</a></div></div></div>`; }).join("")}</div></div>`;
 }
@@ -186,7 +189,7 @@ function drawEditor(){
     <div class="full"><label>説明（キャンペーン画面に出ます）</label><textarea data-k="summary">${v(c.summary)}</textarea></div>
     <div><label>開始（日本時間）</label><input type="datetime-local" step="1" data-k="start" value="${JST(c.start)}"></div>
     <div><label>終了（日本時間）</label><input type="datetime-local" step="1" data-k="end" value="${JST(c.end)}"></div>
-    <div><label class="chk"><input type="checkbox" data-k="published" ${c.published?"checked":""}> アプリに公開する（外すと下書き）</label></div>
+    <div><label>公開</label><select data-k="pub"><option value="on" ${c.published?"selected":""}>公開する（保存するとすぐ出ます）</option><option value="auto" ${!c.published&&c.autoPublish?"selected":""}>開始日時に自動で公開（それまでは下書き）</option><option value="off" ${!c.published&&!c.autoPublish?"selected":""}>下書き（アプリに出さない）</option></select></div>
     <div><label>表示の順番（小さいほど先）</label><input type="number" data-k="sort" value="${v(c.sort)}"></div>
 
     <div class="sec">スタンプの押し方</div>
@@ -256,6 +259,7 @@ function readForm(){
     else if(el.type==="number") c[k]=el.value===""?null:+el.value;
     else c[k]=el.value.trim();
   });
+  if(c.pub){ c.published=c.pub==="on"; c.autoPublish=c.pub==="auto"; delete c.pub; }
   document.querySelectorAll("#cform [data-b]").forEach(el=>{ c.banner[el.dataset.b]=el.value.trim(); });
   document.querySelectorAll("#cform [data-q]").forEach(el=>{ const q=c.survey[+el.dataset.q], k=el.dataset.qk;
     if(k==="required") q.required=el.checked; else if(k==="options") q.options=el.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean); else q[k]=el.value.trim(); });

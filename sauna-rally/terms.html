@@ -117,14 +117,14 @@
 (async()=>{
   const cfg=window.SAUNA_RALLY_CONFIG||{};
   const id=new URLSearchParams(location.search).get("c");
-  let list=[];
+  let list=null;
   try{
     if(cfg.supabaseUrl&&cfg.supabaseAnonKey){
-      const r=await fetch(cfg.supabaseUrl+"/rest/v1/rpc/campaign_list",{method:"POST",headers:{apikey:cfg.supabaseAnonKey,"content-type":"application/json"},body:"{}"});
+      const r=await fetch(cfg.supabaseUrl+"/rest/v1/rpc/campaign_list",{method:"POST",headers:{apikey:cfg.supabaseAnonKey,"content-type":"application/json",...cfg.restHeaders},body:"{}"});
       if(r.ok) list=await r.json();
     }
   }catch(e){ console.warn(e); }
-  if(!Array.isArray(list)||!list.length){ try{ list=await (await fetch("campaigns.json")).json(); list=list.filter(c=>c.published!==false); }catch(e){ list=[]; } }
+  if(!Array.isArray(list)){ try{ list=await (await fetch("campaigns.json")).json(); list=list.filter(c=>c.published!==false); }catch(e){ list=[]; } }
   const withPrizes=list.filter(c=>(c.tiers||[]).length);
   const c=id?list.find(x=>x.id===id):(withPrizes.length===1?withPrizes[0]:null);
   if(!c) return;

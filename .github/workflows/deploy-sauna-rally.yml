@@ -1,13 +1,15 @@
 # sauna-rally/ を公開用リポジトリ skakeru/sauna-rally（https://rally.hidane.ne.jp/）へコピーする。
 # このリポジトリの GitHub Pages はホームページ（skakeru.github.io/kakeru_suzuki/）なので、
 # 独自ドメインは公開用リポジトリ側に付けている。編集はこれまでどおり sauna-rally/ で行い、master にマージすると数十秒で反映される。
+# 本番（/）は master、ステージング（/staging/）は master に staging ブランチを重ねたもの。
+# 先にステージングだけで試すときは staging ブランチへ、本番にも出すときは master へ入れる（master の変更は両方に出る）。
 # 必要な設定：skakeru/sauna-rally の Deploy keys に書き込み可の公開鍵、このリポジトリの Actions secrets に
 # SAUNA_RALLY_DEPLOY_KEY（その秘密鍵）。手順は sauna-rally/README.md の「公開URL（rally.hidane.ne.jp）」。
 name: Deploy sauna-rally to rally.hidane.ne.jp
 
 on:
   push:
-    branches: [master]
+    branches: [master, staging]
     paths: ["sauna-rally/**", ".github/workflows/deploy-sauna-rally.yml"]
   workflow_dispatch:
 
@@ -20,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { ref: master, fetch-depth: 0 }
       - name: Push sauna-rally/ to skakeru/sauna-rally
         env:
           DEPLOY_KEY: ${{ secrets.SAUNA_RALLY_DEPLOY_KEY }}
@@ -32,9 +35,24 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes"
           git clone --depth 1 git@github.com:skakeru/sauna-rally.git out || { mkdir out && git -C out init -b main && git -C out remote add origin git@github.com:skakeru/sauna-rally.git; }
           git -C out checkout -B main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # サイトに要らないもの（SQL・Apps Script・道具・説明）は公開しない
+          strip() { rm -rf "$1"/{gas,supabase,tools,README.md,config.example.js,config.staging.js}; }
+          mkdir new && cp -a sauna-rally/. new/ && strip new
+          # ステージング：staging ブランチがあれば重ねる。ぶつかったら前回のステージングを残し、本番の公開は続ける
+          if ! git rev-parse -q --verify origin/staging >/dev/null || git merge --no-edit origin/staging; then
+            mkdir new/staging && cp -a sauna-rally/. new/staging/
+            cp sauna-rally/config.staging.js new/staging/config.js
+            strip new/staging && rm -f new/staging/CNAME
+            sed -i 's#<meta charset="utf-8">#&<meta name="robots" content="noindex,nofollow">#I' new/staging/*.html
+          else
+            git merge --abort || true
+            echo "::warning::staging ブランチが master とぶつかったため、ステージングは更新していません"
+            if [ -d out/staging ]; then cp -a out/staging new/staging; fi
+          fi
           find out -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -a sauna-rally/. out/
-          rm -rf out/gas   # Apps Script のコードは公開サイトに出さない
+          cp -a new/. out/
           cd out
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

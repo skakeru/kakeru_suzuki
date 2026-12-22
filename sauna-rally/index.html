@@ -849,7 +849,7 @@ const SERVER = { on:false, client:null, user:null,
   async init(){
     const c=window.SAUNA_RALLY_CONFIG; if(!c||!c.supabaseUrl||!c.supabaseAnonKey) return;
     await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; sc.integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5"; sc.crossOrigin="anonymous"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
-    this.client=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+    this.client=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{...c.clientOptions,auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
     { // アプリ内ブラウザから開き直したとき（?lg=google&mt=合言葉）：合言葉を覚えて、URLからは消す
       const q=new URLSearchParams(location.search);
       if(q.has("lg")||q.has("mt")||q.has("openExternalBrowser")){
@@ -1920,11 +1920,11 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   try{ await SERVER.init(); }catch(e){ console.warn("server off",e); }
   if(S.demoSaved&&demoOK()) S.demo=true;   // 前回デモ中だった運営・?demo=1 だけ、デモを続ける
   if(!S.demo&&S.qr&&S.qr.demo) S.qr=null;
-  // キャンペーンの正本はサーバー（スタンプラリー設定ページで編集）。読めなければ campaigns.json のまま
+  // キャンペーンの正本はサーバー（スタンプラリー設定ページで編集）。公開中が0件なら0件のまま出す（campaigns.json で補わない）
   // 施設の正本もサーバー（設定ページの「施設」タブで追加・編集）。読めなければ facilities.json のまま
   // キャンペーン専用スタンプの絵柄（stampArt）は、サーバーの設定に無ければ campaigns.json の同じIDのものを使う
   if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("facility_list"); if(!error&&Array.isArray(data)&&data.length){ S.facilities=data; S.F=Object.fromEntries(S.facilities.map(f=>[f.id,f])); } else if(error) console.warn("facility_list",error); }catch(e){ console.warn("facility_list",e); } }
-  if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("campaign_list"); if(!error&&Array.isArray(data)&&data.length){ const loc=Object.fromEntries(S.campaigns.map(c=>[c.id,c])); S.campaigns=data.map(c=>campNorm(c.stampArt||!loc[c.id]?.stampArt?c:{...c,stampArt:loc[c.id].stampArt})); } else if(error) console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } }
+  if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("campaign_list"); if(!error&&Array.isArray(data)){ const loc=Object.fromEntries(S.campaigns.map(c=>[c.id,c])); S.campaigns=data.map(c=>campNorm(c.stampArt||!loc[c.id]?.stampArt?c:{...c,stampArt:loc[c.id].stampArt})); } else if(error) console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } }
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   recordArrival();
   if(SERVER.openLoginAfterInit&&!SERVER.isMember()) setTimeout(()=>{ openLogin(); toast(extMergeToken()?"Googleでログインすると、アプリ内で押したスタンプも引き継がれます":"Googleでログインしてください"); },400);

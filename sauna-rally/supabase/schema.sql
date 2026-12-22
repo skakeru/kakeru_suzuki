@@ -2671,3 +2671,10 @@ commit;
 
 select (select count(*) from information_schema.columns where table_name = 'prize_entries' and column_name in ('win_mail_requested_at','ship_mail_requested_at')) as req_cols,
        (select count(*) from pg_proc where proname = 'admin_request_mails') as req_func;
+
+-- ============ 下書きを外から読めないようにする（2026-12-22） ============
+-- キャンペーンの表は直接読ませない。読むのは campaign_list() だけ（公開分だけを返し、下書きは担当の運営だけ）
+drop policy if exists "campaigns readable" on public.campaigns;
+drop policy if exists "campaign facilities readable" on public.campaign_facilities;
+drop policy if exists "campaign tiers readable" on public.campaign_tiers;
+revoke select on public.campaigns, public.campaign_facilities, public.campaign_tiers from anon, authenticated;

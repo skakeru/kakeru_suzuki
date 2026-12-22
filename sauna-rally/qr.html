@@ -57,7 +57,7 @@ document.getElementById("camp").onchange=draw;
 async function loadServer(){
   const c=window.SAUNA_RALLY_CONFIG; if(!c||!c.supabaseUrl) return null;
   await new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"; s.integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5"; s.crossOrigin="anonymous"; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
-  const sb=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const sb=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{...c.clientOptions,auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   const {data:{session}}=await sb.auth.getSession(); if(!session||session.user.is_anonymous) return null;
   const {data:isAdmin}=await sb.rpc("is_admin"); if(!isAdmin) return null;
   const {data:camps}=await sb.rpc("campaign_list",{p_all:true});

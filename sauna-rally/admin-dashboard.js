@@ -141,7 +141,7 @@ function attempts(a){
 function campTable(cs){
   if(!cs.length) return `<p class="muted">キャンペーンがありません</p>`;
   return `<div class="tbl"><table><thead><tr><th>キャンペーン</th><th>期間</th><th class="dash-num">施設</th><th class="dash-num">参加者</th><th class="dash-num">押印</th><th class="dash-num">応募</th><th class="dash-num">当選</th></tr></thead><tbody>
-    ${cs.map(c=>`<tr><td><a href="#dash" data-dash-camp="${esc(c.id)}">${esc(c.name)}</a>${c.published?"":` <span class="pill draft">下書き</span>`}</td><td>${esc(c.start.replace(/-/g,"/"))}〜${esc(c.end.slice(5).replace("-","/"))}</td>
+    ${cs.map(c=>`<tr><td><a href="#dash" data-dash-camp="${esc(c.id)}">${esc(c.name)}</a>${c.published||isPublic((A.allCamps||[]).find(x=>x.id===c.id)||{})?"":` <span class="pill draft">下書き</span>`}</td><td>${esc(c.start.replace(/-/g,"/"))}〜${esc(c.end.slice(5).replace("-","/"))}</td>
       <td class="dash-num">${n(c.facilities)}</td><td class="dash-num"><b>${n(c.participants)}</b></td><td class="dash-num">${n(c.stamps)}</td><td class="dash-num">${n(c.entries)}</td><td class="dash-num">${n(c.won)}</td></tr>`).join("")}
   </tbody></table></div>`;
 }

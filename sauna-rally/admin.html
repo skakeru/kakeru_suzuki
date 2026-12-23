@@ -155,9 +155,10 @@ const JST=iso=>{ if(!iso) return ""; const d=new Date(Date.parse(iso)+9*3600e3);
 const ISO=v=>v?(v.length===16?v+":00":v)+"+09:00":null;
 const ymd=iso=>iso?new Date(Date.parse(iso)+9*3600e3).toISOString().slice(0,10).replace(/-/g,"/"):"";
 function newCamp(){ return {id:"",name:"",nameNote:"",organizer:"",summary:"",stampLabel:"",start:"",end:"",checkin:"qr+gps",radius:1000,cardSlots:10,facilities:[],tiers:[{n:1,label:"",kind:"handout",image:""}],tiersNote:"",survey:[],howto:"",apply:true,applyUntil:"",banner:{bg:"linear-gradient(160deg,#0B1E4F 0%,#23407F 55%,#6C8FD0 100%)",ink:"#FFFFFF",accent:"#F4D27A",kicker:"",image:""},published:false,sort:(A.allCamps||[]).length,_new:true}; }
-/* 公開の状態：published＝公開、autoPublish＝開始日時を過ぎたらサーバー（campaign_list）が自動で出す */
-function isPublic(c){ return !!(c.published||(c.autoPublish&&Date.now()>=Date.parse(c.start))); }
-function pubPill(c){ return isPublic(c)?`<span class="pill pub">公開中</span>`:c.autoPublish?`<span class="pill draft">${esc(fmt(c.start))} に自動で公開</span>`:`<span class="pill draft">下書き</span>`; }
+/* 公開の状態：published＝公開、autoPublish＝公開日時（publishAt。空なら開始日時）を過ぎたらサーバー（campaign_list）が自動で出す */
+function pubAt(c){ return c.publishAt||c.start; }
+function isPublic(c){ return !!(c.published||(c.autoPublish&&Date.now()>=Date.parse(pubAt(c)))); }
+function pubPill(c){ return isPublic(c)?`<span class="pill pub">公開中</span>`:c.autoPublish?`<span class="pill draft">${esc(fmt(pubAt(c)))} に自動で公開</span>`:`<span class="pill draft">下書き</span>`; }
 function phaseLabel(c){ const n=Date.now(); return n<Date.parse(c.start)?"開始前":n>Date.parse(c.end)?"終了":"開催中"; }
 function imgURL(u){ return !u?"":/^https?:/.test(u)?u:u; }
 function drawCamps(){
@@ -189,7 +190,8 @@ function drawEditor(){
     <div class="full"><label>説明（キャンペーン画面に出ます）</label><textarea data-k="summary">${v(c.summary)}</textarea></div>
     <div><label>開始（日本時間）</label><input type="datetime-local" step="1" data-k="start" value="${JST(c.start)}"></div>
     <div><label>終了（日本時間）</label><input type="datetime-local" step="1" data-k="end" value="${JST(c.end)}"></div>
-    <div><label>公開</label><select data-k="pub"><option value="on" ${c.published?"selected":""}>公開する（保存するとすぐ出ます）</option><option value="auto" ${!c.published&&c.autoPublish?"selected":""}>開始日時に自動で公開（それまでは下書き）</option><option value="off" ${!c.published&&!c.autoPublish?"selected":""}>下書き（アプリに出さない）</option></select></div>
+    <div><label>公開</label><select data-k="pub"><option value="on" ${c.published?"selected":""}>公開する（保存するとすぐ出ます）</option><option value="auto" ${!c.published&&c.autoPublish?"selected":""}>日時を決めて自動で公開（それまでは下書き）</option><option value="off" ${!c.published&&!c.autoPublish?"selected":""}>下書き（アプリに出さない）</option></select></div>
+    <div><label>自動で公開する日時（日本時間。空なら開始日時。スタンプを押せるのは開始日時から）</label><input type="datetime-local" step="1" data-k="publishAt" value="${JST(c.publishAt)}"></div>
     <div><label>表示の順番（小さいほど先）</label><input type="number" data-k="sort" value="${v(c.sort)}"></div>
 
     <div class="sec">スタンプの押し方</div>

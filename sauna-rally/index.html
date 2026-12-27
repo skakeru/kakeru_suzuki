@@ -829,6 +829,16 @@ function demoTeleport(fid){
 function demoQR(cid,fid){ if(!demoOK()) return; S.demo=true; S.qr={cid,fid,key:S.qrKeys[fid]||"",t:Date.now(),demo:true}; save(); }
 
 /* ============ 押印 ============ */
+/* 「開始前に押したテストのスタンプを消す」で消せるのは開始前の分だけなので、QRなしのテストも開始前だけにする */
+function canTestNoQR(c,now){ return adminDemo(c.id) && rawPhase(c,now)==="before"; }
+/* 運営のテスト：施設のQRを読んだのと同じことを画面のボタンでする。鍵はサーバーが担当の運営メンバーにだけ返し（admin_qr_keys）、スタンプは本番に記録される */
+async function testStamp(cid,fid){
+  const c=campById(cid); if(!c||!canTestNoQR(c,Date.now())) return openFacility(fid);
+  const {data,error}=await SERVER.client.rpc("admin_qr_keys",{p_campaign:cid}); if(error) throw error;
+  const key=data&&data[fid]; if(!key){ openFacility(fid,{cid,v:{ok:false,code:"no_key",msg:"この施設のQRはまだ発行されていません。"}}); return; }
+  S.qr={cid,fid,key,t:Date.now(),demo:false}; save();
+  return tryStamp(fid,cid);
+}
 async function tryStamp(fid, cid){
   const f=S.F[fid]; cid=cid||null;
   const pre=prejudge(f,cid,Date.now());
@@ -1040,7 +1050,7 @@ const SERVER = { on:false, client:null, user:null,
   async logout(){
     await this.client.auth.signOut();
     const r=await this.client.auth.signInAnonymously(); if(r.error) throw r.error;
-    this.user=r.data.session.user; S.profile={}; S.entries=[]; this.isAdmin=false; if(!demoOK()){ S.demo=false; if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } if(S.qr&&S.qr.demo) S.qr=null; save(); } await this.loadStamps(); await this.loadPerks().catch(()=>{});
+    this.user=r.data.session.user; S.profile={}; S.entries=[]; this.isAdmin=false; this.adminCamps=null; S.campaigns=S.campaigns.filter(c=>!c.testOnly); if(S.campId&&!campById(S.campId)) S.campId=null; if(!demoOK()){ S.demo=false; if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } if(S.qr&&S.qr.demo) S.qr=null; save(); } await this.loadStamps(); await this.loadPerks().catch(()=>{});
   },
 };
 let NOTICE="";
@@ -1250,7 +1260,7 @@ function campThumbHTML(c){
 function campItemHTML(c){
   const now=Date.now(), ph=phase(c,now), n=campStamps(c.id).length, next=c.tiers.find(t=>t.n>n);
   const tag=ph==="open"?`<span class="tag on">開催中</span>`:ph==="before"?`<span class="tag">${fmtMD(c.start)}スタート</span>`:`<span class="tag">終了</span>`;
-  return `<button class="camp-item ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span class="ci-body"><span class="cn">${tag}${esc(c.name)}</span>
+  return `<button class="camp-item ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span class="ci-body"><span class="cn">${testTag(c)}${tag}${esc(c.name)}</span>
     <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}<br>対象${campFacilities(c).length}施設${next?`・あと${next.n-n}個で${esc(next.label)}`:""}</span>
     <span class="cp">${n}<small>個</small></span></span></button>`;
 }
@@ -1304,11 +1314,13 @@ function waysHTML(){
     <div class="way camp">${ic('<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/>',"#FFF1D6","#8A5A08")}<div class="wt">期間限定<br>キャンペーン</div><p>参加施設のQRコードでスタンプを集めると、集めた数に応じて景品に応募できます。</p><span class="wk">QRで押す・景品あり</span></div>
   </div></section>`;
 }
+/* 公開前のキャンペーンの印（運営メンバーにだけ出ている）。「開催中の表示」のときは、一般の人の見え方にそろえるため出さない */
+function testTag(c){ return c.testOnly&&!PREVIEW?`<span class="tag" style="background:#FFF4D6;color:#5A4200">公開前・運営だけに表示</span>`:""; }
 function campRowHTML(c){
   // TOPのカードはキャンペーン名と期間だけ（2026-12-21 Kakeru）。押した数・特典はキャンペーンのページで
   const now=Date.now(), ph=phase(c,now);
   const tag=ph==="open"?`<span class="tag on">開催中</span>`:ph==="before"?`<span class="tag">${fmtMD(c.start)}スタート</span>`:`<span class="tag">終了</span>`;
-  return `<button class="camp-row ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span class="cb"><span style="min-width:0"><span class="cn">${tag}${esc(c.name)}</span>
+  return `<button class="camp-row ${ph==="after"?"ended":""}" data-camp="${c.id}">${campThumbHTML(c)}<span class="cb"><span style="min-width:0"><span class="cn">${testTag(c)}${tag}${esc(c.name)}</span>
     <span class="cm">${fmtJP(c.start)}〜${fmtJP(c.end)}</span></span><span class="go">詳しく見る</span></span></button>`;
 }
 function campListHTML(){
@@ -1474,7 +1486,7 @@ function adminDemoHTML(c){
   if(PREVIEW && real!=="open") return `<div style="text-align:right;margin:-4px 0"><button class="btn btn-line" id="previewToggle" style="min-height:28px;padding:2px 10px;font-size:11px">運営：本来の表示に戻す</button></div>`;  // デモ中は目立たせない
   const label=real==="before"?`本来は${fmtMD(c.start)}スタート`:real==="after"?"本来は終了済み":"開催期間中";
   return `<div class="banner" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF4D6;color:#5A4200">
-    <span style="flex:1;min-width:180px">運営メンバーのデモ：位置情報なし・QRだけで押せます（${label}）。一般の人は期間内に${c.checkin.includes("gps")?"QR＋位置情報":"QR"}で押します。</span>
+    <span style="flex:1;min-width:180px">${c.testOnly?"公開前：運営メンバーにだけ見えています。":""}位置情報なし・期間外でも押せます（${label}）。${real==="before"?"QRがないときは、施設を開いて「テスト：QRなしで押す」。":""}</span>
     ${real!=="open"?`<button class="btn btn-line" id="previewToggle" style="min-height:32px;padding:4px 10px;font-size:12px">${PREVIEW?"本来の表示に戻す":"開催中の表示にする"}</button>`:""}
   </div>`;
 }
@@ -1765,7 +1777,8 @@ function openFacility(fid, opt={}){
       const canTry=v.ok||["no_location","too_far","low_accuracy","stale","loc_error","too_fast"].includes(v.code);
       if(v.code==="login_required") inner=`<div style="margin-top:2px">${loginHTML("<b>キャンペーンに参加するには、ログインが必要です。</b> LINEかGoogleでログインすると、キャンペーンのスタンプを押せます。")}</div>`;
       else inner=(v.ok&&testerOK(c,now)?`<div class="verdict info">テスト：開始前ですが、運営メンバーなので押せます。開始前に押したスタンプは、設定ページのキャンペーン編集から消せます。</div>`:"")+vBox(v.ok&&!v.msg?{ok:true,msg:"QRコードを確認しました。"}:v)+(canTry?`<button class="btn btn-primary btn-block" data-push="${f.id}" data-cid="${c.id}">キャンペーンのスタンプを押す</button>`:"")+
-        (S.demo&&v.code==="need_qr"?`<button class="btn btn-ghost btn-block" data-demoqr="${c.id}|${f.id}" style="margin-top:8px">デモ：この施設のQRを読み取ったことにする</button>`:"");
+        (S.demo&&v.code==="need_qr"?`<button class="btn btn-ghost btn-block" data-demoqr="${c.id}|${f.id}" style="margin-top:8px">デモ：この施設のQRを読み取ったことにする</button>`:"")+
+        (!S.demo&&SERVER.on&&v.code==="need_qr"&&canTestNoQR(c,now)?`<button class="btn btn-ghost btn-block" data-testqr="${c.id}|${f.id}" style="margin-top:8px">テスト：QRなしで押す</button>`:"");
     }
     return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="small" style="font-weight:700;color:var(--navy);margin-bottom:6px"><span class="tag ${phase(c,now)==="open"?"on":""}">キャンペーン</span><a href="#camp/${c.id}" data-camp="${c.id}" style="color:inherit">${esc(c.name)}</a></div>${inner}</div>`;
   }).join("");
@@ -1837,7 +1850,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-area],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel");
+  const t=e.target.closest("[data-area],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -1846,6 +1859,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.scan!==undefined) return openScanner();
   if(t.dataset.camp!==undefined){ e.preventDefault(); return go("camp", t.dataset.camp); }
   if(t.dataset.demoqr){ const [c,f]=t.dataset.demoqr.split("|"); demoQR(c,f); if(!S.pos||!S.pos.demo) demoTeleport(f); return openFacility(f); }
+  if(t.dataset.testqr){ const [c,f]=t.dataset.testqr.split("|"); t.disabled=true; testStamp(c,f).catch(err=>{ console.warn(err); toast("押せませんでした。時間をおいてお試しください。"); t.disabled=false; }); return; }
   if(t.dataset.area){ S.region=t.dataset.area; S.bookMode="fixed"; S.bookPref=""; return go("book"); }   // TOPのエリアから、スタンプ帳のその地方へ
   if(t.dataset.region){ S.region=t.dataset.region; S.bookPref=""; return render(); }
   if(t.dataset.bookmode){ S.bookMode=t.dataset.bookmode; return render(); }
@@ -1938,6 +1952,17 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeLayer(); });
 })();
 window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).split("/"); if(v!==S.view||(id||null)!==S.campId) route(); });
 
+/* 公開中のキャンペーンに加えて、運営メンバーには「日時を決めて自動で公開」にしてある公開前の担当キャンペーンも出す（本番で通しのテストをするため。2026-12-28 Kakeru）。
+   ただの下書きは出さない（設定ページでだけ見える）。一般の人にはサーバーが返さない（campaign_list の p_all は運営だけ） */
+async function loadCampaigns(){
+  const list=async args=>{ try{ const {data,error}=await SERVER.client.rpc("campaign_list",args); if(!error&&Array.isArray(data)) return data; console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } return null; };
+  const [pub,all]=await Promise.all([list(),SERVER.isAdmin?list({p_all:true}):null]);
+  if(!pub) return;
+  const seen=new Set(pub.map(c=>c.id)), loc=Object.fromEntries(S.campaigns.map(c=>[c.id,c]));
+  const pre=(all||[]).filter(c=>!seen.has(c.id)&&c.autoPublish===true).map(c=>({...c,testOnly:true}));
+  S.campaigns=[...pub,...pre].map(c=>campNorm(c.stampArt||!loc[c.id]?.stampArt?c:{...c,stampArt:loc[c.id].stampArt}));
+}
+
 /* ============ 起動 ============ */
 (async function start(){
   load();
@@ -1953,7 +1978,7 @@ window.addEventListener("hashchange",()=>{ const [v,id]=location.hash.slice(1).s
   // 施設の正本もサーバー（設定ページの「施設」タブで追加・編集）。読めなければ facilities.json のまま
   // キャンペーン専用スタンプの絵柄（stampArt）は、サーバーの設定に無ければ campaigns.json の同じIDのものを使う
   if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("facility_list"); if(!error&&Array.isArray(data)&&data.length){ S.facilities=data; S.F=Object.fromEntries(S.facilities.map(f=>[f.id,f])); } else if(error) console.warn("facility_list",error); }catch(e){ console.warn("facility_list",e); } }
-  if(SERVER.on){ try{ const {data,error}=await SERVER.client.rpc("campaign_list"); if(!error&&Array.isArray(data)){ const loc=Object.fromEntries(S.campaigns.map(c=>[c.id,c])); S.campaigns=data.map(c=>campNorm(c.stampArt||!loc[c.id]?.stampArt?c:{...c,stampArt:loc[c.id].stampArt})); } else if(error) console.warn("campaign_list",error); }catch(e){ console.warn("campaign_list",e); } }
+  if(SERVER.on) await loadCampaigns();
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   recordArrival();
   if(SERVER.openLoginAfterInit&&!SERVER.isMember()) setTimeout(()=>{ openLogin(); toast(extMergeToken()?"Googleでログインすると、アプリ内で押したスタンプも引き継がれます":"Googleでログインしてください"); },400);

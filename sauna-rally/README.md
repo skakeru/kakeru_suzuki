@@ -160,6 +160,8 @@ https://rally.hidane.ne.jp/admin.html 。運営メンバーがGoogle（または
 - **景品の応募**：一覧・抽選・発送済み・CSV
 - **運営メンバー**：Googleのメールで追加・削除（管理者のみ）
 
+2026-12-28 追加の設定（ブレインスリープさんの修正希望）：説明の下のリンク `summaryLink {label,url}`、景品の詳細に出す商品の説明とリンク `tierProducts {個数:{text,url}}`、景品一覧の下のお知らせバナー `promo {head,title,image,text,url,buttonSub,button,note}`。リンクは https だけ。名称はページの中では「ブレインスリープ 雲上整眠 スタンプラリー」、KV・リリース・SNSは末尾に「by サウナコレクション」。
+
 キャンペーンの正本は Supabase（`campaigns`・`campaign_facilities`・`campaign_tiers`、画面用の項目は `campaigns.config`）。アプリと `qr.html` は `campaign_list()` で読む。`campaigns.json` はサーバーにつながらないとき（お試し版）の予備で、設定ページの変更は反映されない。QRの鍵は保存時に、鍵のない対象施設へ自動で作る。`qr.html` は設定ページと同じブラウザで運営としてログインしていれば、サーバーの設定と鍵で印刷する。本番DBへの反映は `supabase/migrations/2026-12-05-campaign-settings.sql`。
 
 施設の正本も Supabase（`facilities`。`stamp`・`published` 列を追加）。アプリ・`qr.html`・設定ページは `facility_list()` で読む（`facilities.json` と同じ形。非公開の施設は運営にだけ返す）。`facilities.json` はサーバーにつながらないときの予備で、設定ページで足した施設は入らない。本番DBへの反映は `supabase/migrations/2026-12-05-facility-settings.sql`（435施設のスタンプ画像のパスもDBに入れる）。

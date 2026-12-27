@@ -61,7 +61,7 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .ring .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 .ring .val b{font-size:28px;font-weight:900;color:var(--navy)}
 .ring .val span{font-size:11px;color:var(--muted);margin-top:4px}
-.rally-name{font-weight:900;font-size:17px;line-height:1.35;color:var(--navy)}
+.rally-name{word-break:keep-all;overflow-wrap:anywhere;font-weight:900;font-size:17px;line-height:1.35;color:var(--navy)}
 .tiers{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .tier{font-size:11px;padding:3px 9px;border-radius:var(--r-pill);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .tier.on{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -114,6 +114,7 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .camp-row .ci-kv .kk{position:absolute;left:14px;bottom:10px;font-size:12px;font-weight:800}
 .camp-row.ended .ci-kv{filter:saturate(.55)}
 .camp-row .cb{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 16px 14px}
+.camp-row .cn,.camp-item .cn{word-break:keep-all;overflow-wrap:anywhere}
 .camp-row .cn{display:block;font-weight:900;color:var(--navy);font-size:16px;line-height:1.35}
 .camp-row .cm{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
 .camp-row .tag{display:table;margin:0 0 4px}
@@ -327,6 +328,21 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .gift[data-tier]:active{transform:scale(.98)}
 .gift .more{font-size:11px;font-weight:700;color:var(--navy);margin-top:2px}
 .tier-img{aspect-ratio:1;max-height:56vh;margin:4px auto 0;border-radius:16px;background:#F3F6FA center/contain no-repeat}
+.tier-img.sm{max-height:36vh}
+.more-link{display:inline-block;padding:8px 0;font-size:13px;font-weight:700;color:var(--navy);text-decoration:none}
+.prod{margin-top:12px;padding:12px 14px 6px;border-radius:12px;background:#F3F6FA;font-size:14px;line-height:1.7}
+.prod p{margin:0;white-space:pre-wrap}
+/* 景品一覧の下のお知らせバナー（config の promo） */
+.promo{border-radius:16px;overflow:hidden;background:#EDEADB;color:#1D1B1A}
+.promo .hd{background:#9C2335;color:#fff;font-size:13px;font-weight:700;text-align:center;padding:6px 12px}
+.promo .bd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px 0 16px}
+.promo .tt{flex:1;min-width:0;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;font-size:clamp(17px,5.2vw,20px);font-weight:900;line-height:1.4}
+.promo .bd img{flex:none;display:block;width:92px;height:auto}
+.promo .ft{padding:12px 16px 14px}
+.promo .sb{font-size:12px;line-height:1.6;margin:0 0 10px}
+.promo .btn{width:100%;text-decoration:none;line-height:1.35}
+.promo .btn small{display:block;font-size:12px}
+.promo .note{font-size:11px;line-height:1.6;margin:8px 0 0;color:#5A544B}
 .tier-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .tier-meta .nb{background:var(--navy);color:#fff;font-weight:900;font-size:12px;border-radius:999px;padding:2px 10px}
 .tier-meta .nb.on{background:var(--ok)}
@@ -519,8 +535,8 @@ function collection(){ const seen=new Set(); return S.stamps.slice().sort((a,b)=
 function campStamps(cid){ return S.stamps.filter(s=>s.cid===cid).sort((a,b)=>a.t-b.t); }
 function isSaucolle(f){ return Array.isArray(f.source)&&f.source.includes("saucolle"); }
 function campById(id){ return S.campaigns.find(c=>c.id===id); }
-/* キャンペーンの形をそろえる：特典の写真（config の tierImages）と詳細（tierDetails）、施設ごとに毎回渡す手渡し特典（tierEach）を各特典に、アンケート（survey）は配列に */
-function campNorm(c){ const im=c.tierImages||{}, dt=c.tierDetails||{}, ea=(c.tierEach||[]).map(Number); return {cardSlots:30,...c,tiers:(c.tiers||[]).map(t=>({...t,image:t.image||im[t.n]||"",detail:t.detail||dt[t.n]||"",each:t.kind==="handout"&&ea.includes(t.n)})),survey:Array.isArray(c.survey)?c.survey:[]}; }
+/* キャンペーンの形をそろえる：特典の写真（config の tierImages）と詳細（tierDetails）・商品の説明とリンク（tierProducts）、施設ごとに毎回渡す手渡し特典（tierEach）を各特典に、アンケート（survey）は配列に */
+function campNorm(c){ const im=c.tierImages||{}, dt=c.tierDetails||{}, pr=c.tierProducts||{}, ea=(c.tierEach||[]).map(Number); return {cardSlots:30,...c,tiers:(c.tiers||[]).map(t=>({...t,image:t.image||im[t.n]||"",detail:t.detail||dt[t.n]||"",product:pr[t.n]||null,each:t.kind==="handout"&&ea.includes(t.n)})),survey:Array.isArray(c.survey)?c.survey:[]}; }
 function perkAt(cid,n){ const k=cid+":"+n; return S.perksServer[k]||S.perks[k]||null; }
 function campFacilities(c){ return c.facilities==="all" ? S.facilities : S.facilities.filter(f=>c.facilities.includes(f.id)); }
 function inCamp(c,fid){ return c.facilities==="all" ? !!S.F[fid] : c.facilities.includes(fid); }
@@ -1383,14 +1399,26 @@ function prizeActHTML(c,t,n){
   return `<div class="gact">${a}</div>`;
 }
 function tierKindText(t){ return t.each?"スタンプを押した施設の受付で、施設ごとにお渡し":t.kind==="handout"?"施設の受付でその場でお渡し":t.kind==="lottery"?`後日抽選${t.winners?`（${t.winners}名）`:""}`:"応募した全員にお届け"; }
+/* 設定ページで入れた外部リンク（https だけ） */
+function extLink(url,label){ return /^https:\/\//i.test(url||"")?`<a class="more-link" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ›</a>`:""; }
+/* 景品一覧の下のお知らせバナー：config の promo {head,title,image,text,url,buttonSub,button,note}。リンクがなければ出さない */
+function promoHTML(c){
+  const p=c.promo||{}; if(!p.title||!/^https:\/\//i.test(p.url||"")) return "";
+  const line=/^https:\/\/(lin\.ee|line\.me|[a-z0-9-]+\.line\.me)\//i.test(p.url);
+  return `<section class="promo" aria-label="${esc(p.head||p.title)}">${p.head?`<div class="hd">${esc(p.head)}</div>`:""}
+    <div class="bd"><div class="tt">${esc(p.title)}</div>${p.image?`<img src="${esc(p.image)}" alt="" loading="lazy">`:""}</div>
+    <div class="ft">${p.text?`<p class="sb">${esc(p.text)}</p>`:""}<a class="btn ${line?"btn-lineapp":"btn-primary"}" href="${esc(p.url)}" target="_blank" rel="noopener">${line?icoLINE:""}<span>${p.buttonSub?`<small>${esc(p.buttonSub)}</small>`:""}${esc(p.button||"くわしく見る")}</span></a>
+    ${p.note?`<p class="note">${esc(p.note)}</p>`:""}</div></section>`;
+}
 /* 景品の詳細：カードを押すと大きな写真と説明をシートで出す */
 function openTier(cid,tn){
   const c=campById(cid), t=c&&c.tiers.find(x=>x.n===tn); if(!t) return;
-  const n=campStamps(c.id).length;
+  const n=campStamps(c.id).length, pr=t.product||{}, prod=(pr.text?`<p>${esc(pr.text)}</p>`:"")+extLink(pr.url,"商品をくわしく");
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet tier-sheet" role="dialog" aria-modal="true" aria-label="${esc(t.label)}"><div class="grab"></div>
-    ${t.image?`<div class="tier-img" style="background-image:url('${esc(cssURL(t.image))}')" role="img" aria-label="${esc(t.label)}"></div>`:""}
+    ${t.image?`<div class="tier-img ${prod?"sm":""}" style="background-image:url('${esc(cssURL(t.image))}')" role="img" aria-label="${esc(t.label)}"></div>`:""}
     <div class="tier-meta"><span class="nb ${n>=t.n?"on":""}">スタンプ${t.n}個</span><span class="small muted">${tierKindText(t)}</span></div>
     <h3 style="margin:6px 0 0">${esc(t.label)}</h3>
+    ${prod?`<div class="prod">${prod}</div>`:""}
     ${t.detail?`<p class="tier-detail">${esc(t.detail)}</p>`:""}
     <p class="small" style="margin:10px 0 0;color:${n>=t.n?"#0E6E53":"var(--muted)"};font-weight:700">${n>=t.n?"条件クリア！":`あと${t.n-n}個で条件クリア`}</p>
     <div class="tier-act">${prizeActHTML(c,t,n)}</div>
@@ -1470,8 +1498,8 @@ function stepsBox(title, steps, note){
 }
 function howtoHTML(c){
   const gps=c.checkin.includes("gps");
-  return stepsBox("スタンプの押し方",[["qr","施設の受付","QRコードを<br>探す"],["scan","読み取る",gps?"下のボタンか<br>カメラで（位置ON）":"下のボタンか<br>カメラで"],["stamp","スタンプGET","1施設1個<br>スタンプ帳にも"]],
-    `${c.howto?esc(c.howto)+"<br>":""}※ 会場ポスターのQRは案内用です（スタンプは押せません）`);
+  return stepsBox("スタンプの押し方",[["qr","施設で","ポスターか受付の<br>QRコードを探す"],["scan","読み取る",gps?"下のボタンか<br>カメラで（位置ON）":"下のボタンか<br>カメラで"],["stamp","スタンプGET","1施設1個<br>スタンプ帳にも"]],
+    `${c.howto?esc(c.howto)+"<br>":""}※ ポスターと受付、どちらのQRでもスタンプを押せます`);
 }
 /* TOP：サウナコレクション（ふだんのスタンプ帳）の遊び方 */
 function playHTML(){
@@ -1508,9 +1536,9 @@ function renderCamp(){
   ${ph!=="after"?howtoHTML(c):""}
   ${ph!=="after"||S.demo?`<button class="btn btn-scan btn-stamp btn-block" data-scan="${c.id}"><span style="display:inline-flex;width:22px;height:22px">${icoQR}</span>QRコードを読み取る</button>`:""}
   <div class="card">
-    <div class="eyebrow" style="color:var(--muted)">CAMPAIGN${c.organizer?"・"+esc(c.organizer):""}</div>
+    <div class="eyebrow" style="color:var(--muted)">CAMPAIGN${c.organizer&&!c.name.includes(c.organizer)?"・"+esc(c.organizer):""}</div>
     <div class="rally-name" style="margin-top:2px">${esc(c.name)}${esc(c.nameNote||"")}</div>
-    <p class="small muted" style="margin:6px 0 0">${esc(c.summary||"")}<br>${fmtJP(c.start)}〜${fmtJP(c.end)}・対象${fl.length}施設</p>
+    <p class="small muted" style="margin:6px 0 0">${esc(c.summary||"")}<br>${c.summaryLink?(l=>l&&l+"<br>")(extLink(c.summaryLink.url,c.summaryLink.label||"くわしく")):""}${fmtJP(c.start)}〜${fmtJP(c.end)}・対象${fl.length}施設</p>
     <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:12px">
       <div class="count"><b class="num">${n}</b><span>個</span></div>
       <div class="small muted" style="text-align:right">${next?`あと<b class="num" style="color:var(--navy);font-size:16px">${next.n-n}</b>個で<br>${esc(next.label)}${next.kind==="lottery"?"の抽選":next.kind==="gift"?"（全員）":""}`:n>=fl.length?"コンプリート！":`特典はすべて達成！<br>全${fl.length}施設まで あと<b class="num" style="color:var(--navy);font-size:16px">${fl.length-n}</b>個`}</div>
@@ -1525,6 +1553,7 @@ function renderCamp(){
     <div class="gifts">${c.tiers.map(t=>`<div class="gift ${n>=t.n?"on":""}" data-tier="${c.id}|${t.n}" role="button" tabindex="0" aria-label="${esc(t.label)}の詳細"><div class="ph ${t.image?"":"noimg"}" ${t.image?`style="background-image:url('${esc(cssURL(t.image))}')" role="img" aria-label="${esc(t.label)}"`:""}><span class="nb">${t.n}個</span>${t.image?"":"🎁"}</div>
       <div class="bd"><span class="nm">${esc(t.label)}</span><span class="kd">${tierKindText(t)}${n>=t.n?"・条件クリア":""}</span><span class="more">詳しく見る ›</span>${prizeActHTML(c,t,n)}</div></div>`).join("")}</div>
     ${c.tiersNote?`<p class="small muted" style="margin:8px 0 0">${esc(c.tiersNote)}</p>`:""}${prizeFootHTML(c,n)}</div>`:""}
+  ${ph!=="after"?promoHTML(c):""}
   <div class="card"><h2>対象施設<span class="small muted num" style="margin-left:auto;font-weight:500">${fl.length}施設</span></h2>
     <div id="cmap" class="lmap" role="region" aria-label="対象施設の地図"></div>
     <p class="small muted" style="margin:8px 0 0">水色のピンはこのキャンペーンでスタンプを押した施設です。</p></div>

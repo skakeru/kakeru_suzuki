@@ -813,8 +813,11 @@ function demoTeleport(fid){
 function demoQR(cid,fid){ if(!demoOK()) return; S.demo=true; S.qr={cid,fid,key:S.qrKeys[fid]||"",t:Date.now(),demo:true}; save(); }
 
 /* ============ 押印 ============ */
-/* 運営のテスト：開催期間外だけ、施設のQRを読んだのと同じことを画面のボタンでする。鍵はサーバーが担当の運営メンバーにだけ返し（admin_qr_keys）、スタンプは本番に記録される */
+/* 「開始前に押したテストのスタンプを消す」で消せるのは開始前の分だけなので、QRなしのテストも開始前だけにする */
+function canTestNoQR(c,now){ return adminDemo(c.id) && rawPhase(c,now)==="before"; }
+/* 運営のテスト：施設のQRを読んだのと同じことを画面のボタンでする。鍵はサーバーが担当の運営メンバーにだけ返し（admin_qr_keys）、スタンプは本番に記録される */
 async function testStamp(cid,fid){
+  const c=campById(cid); if(!c||!canTestNoQR(c,Date.now())) return openFacility(fid);
   const {data,error}=await SERVER.client.rpc("admin_qr_keys",{p_campaign:cid}); if(error) throw error;
   const key=data&&data[fid]; if(!key){ openFacility(fid,{cid,v:{ok:false,code:"no_key",msg:"この施設のQRはまだ発行されていません。"}}); return; }
   S.qr={cid,fid,key,t:Date.now(),demo:false}; save();
@@ -1455,7 +1458,7 @@ function adminDemoHTML(c){
   if(PREVIEW && real!=="open") return `<div style="text-align:right;margin:-4px 0"><button class="btn btn-line" id="previewToggle" style="min-height:28px;padding:2px 10px;font-size:11px">運営：本来の表示に戻す</button></div>`;  // デモ中は目立たせない
   const label=real==="before"?`本来は${fmtMD(c.start)}スタート`:real==="after"?"本来は終了済み":"開催期間中";
   return `<div class="banner" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF4D6;color:#5A4200">
-    <span style="flex:1;min-width:180px">${c.testOnly?"公開前：運営メンバーにだけ見えています。":""}位置情報なし・期間外でも押せます（${label}）。${real!=="open"?"QRがないときは、施設を開いて「テスト：QRなしで押す」。":""}</span>
+    <span style="flex:1;min-width:180px">${c.testOnly?"公開前：運営メンバーにだけ見えています。":""}位置情報なし・期間外でも押せます（${label}）。${real==="before"?"QRがないときは、施設を開いて「テスト：QRなしで押す」。":""}</span>
     ${real!=="open"?`<button class="btn btn-line" id="previewToggle" style="min-height:32px;padding:4px 10px;font-size:12px">${PREVIEW?"本来の表示に戻す":"開催中の表示にする"}</button>`:""}
   </div>`;
 }
@@ -1746,7 +1749,7 @@ function openFacility(fid, opt={}){
       if(v.code==="login_required") inner=`<div style="margin-top:2px">${loginHTML("<b>キャンペーンに参加するには、ログインが必要です。</b> LINEかGoogleでログインすると、キャンペーンのスタンプを押せます。")}</div>`;
       else inner=(v.ok&&testerOK(c,now)?`<div class="verdict info">テスト：開始前ですが、運営メンバーなので押せます。開始前に押したスタンプは、設定ページのキャンペーン編集から消せます。</div>`:"")+vBox(v.ok&&!v.msg?{ok:true,msg:"QRコードを確認しました。"}:v)+(canTry?`<button class="btn btn-primary btn-block" data-push="${f.id}" data-cid="${c.id}">キャンペーンのスタンプを押す</button>`:"")+
         (S.demo&&v.code==="need_qr"?`<button class="btn btn-ghost btn-block" data-demoqr="${c.id}|${f.id}" style="margin-top:8px">デモ：この施設のQRを読み取ったことにする</button>`:"")+
-        (!S.demo&&SERVER.on&&v.code==="need_qr"&&testerOK(c,now)?`<button class="btn btn-ghost btn-block" data-testqr="${c.id}|${f.id}" style="margin-top:8px">テスト：QRなしで押す</button>`:"");
+        (!S.demo&&SERVER.on&&v.code==="need_qr"&&canTestNoQR(c,now)?`<button class="btn btn-ghost btn-block" data-testqr="${c.id}|${f.id}" style="margin-top:8px">テスト：QRなしで押す</button>`:"");
     }
     return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="small" style="font-weight:700;color:var(--navy);margin-bottom:6px"><span class="tag ${phase(c,now)==="open"?"on":""}">キャンペーン</span><a href="#camp/${c.id}" data-camp="${c.id}" style="color:inherit">${esc(c.name)}</a></div>${inner}</div>`;
   }).join("");

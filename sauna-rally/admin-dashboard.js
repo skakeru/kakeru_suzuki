@@ -293,7 +293,7 @@ function srcBlock(x,err){
   ${(x.ref_hosts||[]).length?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer;font-weight:700">参照元のサイト（上位）</summary><div class="small" style="margin-top:4px">${x.ref_hosts.map(h=>`${esc(h.host)}：${n(h.people)}人`).join("<br>")}</div></details>`:""}`;
 }
 /* 計測リンク：https://rally.hidane.ne.jp/?from=instagram#camp/<ID>。読み込むと流入元が記録され、URLからは消える */
-const LINKS=[["instagram","サウコレ！のInstagram（プロフィール・投稿・ストーリー）"],["bs","ブレインスリープさんの告知（サイト・SNS・メール）"],["poster","ポスター・チラシ（印刷物のQR）"],["line","LINE"],["x","X"],["web","Webサイト・記事"]];
+const LINKS=[["instagram","サウコレ！のInstagram（プロフィール・投稿・ストーリー）"],["bs","ブレインスリープさんの告知（サイト・SNS・メール）"],["poster","チラシなどの印刷物（館内ポスターは「QR印刷」の施設ごとのQRを使う）"],["line","LINE"],["x","X"],["web","Webサイト・記事"]];
 /* 自分で追加した「載せる場所」（DBの link_sources、運営メンバーで共有）。名前は流入元の集計にも出る */
 async function loadPlaces(){
   if(D.sample&&!A.client){ D.places=[]; return; }

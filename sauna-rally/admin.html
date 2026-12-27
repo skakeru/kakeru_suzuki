@@ -144,7 +144,7 @@ window.addEventListener("hashchange",route);
 async function loadCamps(){
   const {data,error}=await A.client.rpc("campaign_list",{p_all:true});
   if(error) alertBox("キャンペーンを読み込めませんでした："+error.message);
-  A.allCamps=(data||[]).map(c=>{ const im=c.tierImages||{}, dt=c.tierDetails||{}; (c.tiers||[]).forEach(t=>{ t.image=im[t.n]||""; t.detail=dt[t.n]||""; if(t.kind==="handout"&&(c.tierEach||[]).map(Number).includes(t.n)) t.kind="each"; }); c.survey=c.survey||[]; return c; });
+  A.allCamps=(data||[]).map(c=>{ const im=c.tierImages||{}, dt=c.tierDetails||{}, pr=c.tierProducts||{}; (c.tiers||[]).forEach(t=>{ t.image=im[t.n]||""; t.detail=dt[t.n]||""; t.ptext=(pr[t.n]||{}).text||""; t.purl=(pr[t.n]||{}).url||""; if(t.kind==="handout"&&(c.tierEach||[]).map(Number).includes(t.n)) t.kind="each"; }); c.survey=c.survey||[]; return c; });
   A.campaigns=A.allCamps.filter(c=>c.apply!==false&&(c.tiers||[]).some(t=>t.kind!=="handout"));
   if(!A.campaigns.find(c=>c.id===A.cid)) A.cid=new URLSearchParams(location.search).get("c")||(A.campaigns[0]&&A.campaigns[0].id)||"";
 }
@@ -183,11 +183,13 @@ function drawEditor(){
   $("#main").innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${c._new?"新しいキャンペーン":"キャンペーンを編集"}</h2><a href="#camp" class="small">← 一覧に戻る</a></div>
   <div class="form" style="margin-top:12px" id="cform">
     <div class="sec">基本</div>
-    <div><label>キャンペーン名</label><input data-k="name" value="${v(c.name)}" placeholder="例：雲上整眠 サウナスタンプラリー"></div>
+    <div><label>キャンペーン名</label><input data-k="name" value="${v(c.name)}" placeholder="例：ブレインスリープ 雲上整眠 スタンプラリー"></div>
     <div><label>名前の後ろの補足（任意）</label><input data-k="nameNote" value="${v(c.nameNote)}" placeholder="例：（仮称）"></div>
     <div><label>ID（URLに使う英数字。保存後は変えられません）</label><input data-k="id" value="${v(c.id)}" ${c._new?"":"disabled"} placeholder="例：unjo-seimin-2027"></div>
     <div><label>主催</label><input data-k="organizer" value="${v(c.organizer)}" placeholder="例：ブレインスリープ"></div>
     <div class="full"><label>説明（キャンペーン画面に出ます）</label><textarea data-k="summary">${v(c.summary)}</textarea></div>
+    <div><label>説明の下のリンクの文字（任意）</label><input data-o="summaryLink.label" value="${v((c.summaryLink||{}).label)}" placeholder="例：雲上整眠をくわしく"></div>
+    <div><label>説明の下のリンク先（https://〜。空なら出ません）</label><input type="url" data-o="summaryLink.url" value="${v((c.summaryLink||{}).url)}" placeholder="https://"></div>
     <div><label>開始（日本時間）</label><input type="datetime-local" step="1" data-k="start" value="${JST(c.start)}"></div>
     <div><label>終了（日本時間）</label><input type="datetime-local" step="1" data-k="end" value="${JST(c.end)}"></div>
     <div><label>公開</label><select data-k="pub"><option value="on" ${c.published?"selected":""}>公開する（保存するとすぐ出ます）</option><option value="auto" ${!c.published&&c.autoPublish?"selected":""}>日時を決めて自動で公開（それまでは下書き）</option><option value="off" ${!c.published&&!c.autoPublish?"selected":""}>下書き（アプリに出さない）</option></select></div>
@@ -218,7 +220,9 @@ function drawEditor(){
       ${(c.tiers||[]).map((t,i)=>`<div class="tierrow"><label class="tierimg" title="特典の写真（正方形がおすすめ）" style="${t.image?`background-image:url('${esc(t.image)}')`:""}">${t.image?"":"写真を<br>選ぶ"}<input type="file" accept="image/*" data-timg="${i}"></label><input type="number" min="1" data-t="${i}" data-tk="n" value="${v(t.n)}"><input data-t="${i}" data-tk="label" value="${v(t.label)}" placeholder="例：オリジナルステッカー">
         <select data-t="${i}" data-tk="kind"><option value="handout" ${t.kind==="handout"?"selected":""}>受付で手渡し（1回）</option><option value="each" ${t.kind==="each"?"selected":""}>受付で手渡し（押した施設ごとに毎回）</option><option value="gift" ${t.kind==="gift"?"selected":""}>応募した全員に発送</option><option value="lottery" ${t.kind==="lottery"?"selected":""}>応募から抽選</option></select>
         <input type="number" min="0" data-t="${i}" data-tk="winners" value="${v(t.winners)}" ${t.kind!=="lottery"?"disabled":""}><button class="btn line" data-tdel="${i}" title="この特典を消す">×</button>
-        <textarea class="tierdetail" data-t="${i}" data-tk="detail" rows="2" placeholder="詳細（任意）：サイズ・色・素材・お届け時期など。キャンペーン画面で景品を押すと、大きな写真と一緒に出ます">${v(t.detail)}</textarea></div>`).join("")}
+        <textarea class="tierdetail" data-t="${i}" data-tk="detail" rows="2" placeholder="詳細（任意）：サイズ・色・素材・お届け時期など。キャンペーン画面で景品を押すと、大きな写真と一緒に出ます">${v(t.detail)}</textarea>
+        <textarea class="tierdetail" data-t="${i}" data-tk="ptext" rows="2" placeholder="商品の説明（任意）：景品を押すと、名前の下に出ます">${v(t.ptext)}</textarea>
+        <input class="tierdetail" type="url" data-t="${i}" data-tk="purl" value="${v(t.purl)}" placeholder="「商品をくわしく」のリンク先（任意）：https://"></div>`).join("")}
       <div class="row"><button class="btn line" id="tAdd">＋ 特典を足す</button>${(c.tiers||[]).some(t=>t.image)?`<button class="btn line" id="tImgClear">写真をすべて外す</button>`:""}</div>
       <p class="small muted" style="margin:6px 0 0">写真はキャンペーン画面に特典の一覧として出ます（何がもらえるか一目で分かるように）。正方形・800px程度がおすすめ。</p></div>
     <div class="full"><label>特典の注意書き（任意）</label><textarea data-k="tiersNote">${v(c.tiersNote)}</textarea></div>
@@ -230,6 +234,12 @@ function drawEditor(){
       <p class="small muted" style="margin:4px 0 0">当選メールとアプリの当選のお知らせに、そのまま出ます。発送時期が決まったら入れてください。</p></div>
 
     <div class="full"><label>押し方の補足（キャンペーン画面上部の「スタンプの押し方」の図の下に小さく出ます。空欄なら出ません）</label><textarea data-k="howto" placeholder="例：QRコードは各施設のフロントにあります。">${v(c.howto)}</textarea></div>
+
+    <div class="sec">特典の下のお知らせバナー（任意）</div>
+    <div class="full"><p class="small muted" style="margin:0">見出しとリンク先の両方を入れると、「もらえる景品」の下に出ます（終了後は出ません）。</p></div>
+    ${[["head","帯の文字","例：ダブルチャンス！"],["button","ボタンの文字","例：友だち追加してガチャに挑戦"],["url","リンク先（https://〜）","https://"],["buttonSub","ボタンの上の小さい文字",""],["image","画像のURL",""],["text","ボタンの上の説明",""]].map(([k,l,ph])=>`<div><label>${l}</label><input data-o="promo.${k}" value="${v((c.promo||{})[k])}" placeholder="${ph}"></div>`).join("")}
+    <div class="full"><label>見出し（改行できます）</label><textarea data-o="promo.title">${v((c.promo||{}).title)}</textarea></div>
+    <div class="full"><label>注意書き</label><textarea data-o="promo.note">${v((c.promo||{}).note)}</textarea></div>
 
     <div class="sec">応募時のアンケート（任意）</div>
     <div class="full"><p class="small muted" style="margin:0 0 8px">景品に応募するときに答えてもらう設問です（同じキャンペーンでは最初の応募のときだけ聞きます）。回答は「景品の応募」タブの集計とCSVで見られます。</p>
@@ -263,6 +273,7 @@ function readForm(){
   });
   if(c.pub){ c.published=c.pub==="on"; c.autoPublish=c.pub==="auto"; delete c.pub; }
   document.querySelectorAll("#cform [data-b]").forEach(el=>{ c.banner[el.dataset.b]=el.value.trim(); });
+  document.querySelectorAll("#cform [data-o]").forEach(el=>{ const [o,k]=el.dataset.o.split("."); (c[o]=c[o]||{})[k]=el.value.trim(); });
   document.querySelectorAll("#cform [data-q]").forEach(el=>{ const q=c.survey[+el.dataset.q], k=el.dataset.qk;
     if(k==="required") q.required=el.checked; else if(k==="options") q.options=el.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean); else q[k]=el.value.trim(); });
   document.querySelectorAll("#cform [data-t]").forEach(el=>{ const t=c.tiers[+el.dataset.t]; const k=el.dataset.tk; t[k]=el.type==="number"?(el.value===""?null:+el.value):el.value.trim(); });
@@ -270,6 +281,8 @@ function readForm(){
 const CERR={bad_id:"IDは小文字の英数字とハイフンで入れてください",need_name:"キャンペーン名を入れてください",bad_period:"開始と終了の日時を確かめてください",bad_tiers:"特典の「必要な数」「名前」を確かめてください（同じ数は2つ置けません）",tier_has_entries:"応募がある特典は消せません",in_use:"スタンプや応募があるキャンペーンは消せません。「アプリに公開する」を外して下書きにしてください",not_admin:"運営メンバーではありません"};
 async function saveCamp(){
   readForm(); const c=A.edit;
+  const badUrl=[(c.summaryLink||{}).url,(c.promo||{}).url,...(c.tiers||[]).map(t=>t.purl)].find(u=>u&&!/^https:\/\//i.test(u));
+  if(badUrl){ alertBox("リンク先は https:// から入れてください："+badUrl); window.scrollTo(0,0); return; }
   if(c.checkin==="qr") c.radius=c.radius||1000;
   c.tiers=(c.tiers||[]).filter(t=>t.label).sort((a,b)=>a.n-b.n);
   c.survey=(c.survey||[]).filter(q=>q.q).map((q,i)=>({id:q.id||"q"+Date.now().toString(36)+i,q:q.q,type:q.type||"one",required:!!q.required,...(q.type==="text"?{}:{options:q.options||[]})}));
@@ -279,8 +292,10 @@ async function saveCamp(){
   const p={...c}; delete p._new;
   p.tierImages=Object.fromEntries(c.tiers.filter(t=>t.image).map(t=>[t.n,t.image]));
   p.tierDetails=Object.fromEntries(c.tiers.filter(t=>t.detail).map(t=>[t.n,t.detail]));
+  p.tierProducts=Object.fromEntries(c.tiers.filter(t=>t.ptext||t.purl).map(t=>[t.n,{text:t.ptext||"",url:t.purl||""}]));
+  for(const k of ["summaryLink","promo"]) if(!Object.values(p[k]||{}).some(Boolean)) delete p[k];
   p.tierEach=c.tiers.filter(t=>t.kind==="each").map(t=>t.n);
-  p.tiers=c.tiers.map(({image,detail,...t})=>t.kind==="each"?{...t,kind:"handout"}:t);
+  p.tiers=c.tiers.map(({image,detail,ptext,purl,...t})=>t.kind==="each"?{...t,kind:"handout"}:t);
   const {data,error}=await A.client.rpc("admin_save_campaign",{p});
   if(error||!data||!data.ok){ alertBox(error?error.message:(CERR[data&&data.code]||data&&data.code||"保存できませんでした")+(data&&data.n?`（${data.n}個の特典）`:"")); window.scrollTo(0,0); return; }
   await loadCamps(); alertBox("保存しました。アプリに反映されています"); location.hash="#camp";

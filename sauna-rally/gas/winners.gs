@@ -91,7 +91,7 @@ function winMail_(it) {
 function testWinMail() {
   const me = Session.getActiveUser().getEmail();
   const sample = {
-    kind: 'win', lottery: true, shipped: false, campaign: '雲上整眠スタンプラリー', tier_n: 5, tier: 'TOTONOW×雲上整眠 コラボTシャツ（Lサイズ）',
+    kind: 'win', lottery: true, shipped: false, campaign: 'ブレインスリープ 雲上整眠 スタンプラリー', tier_n: 5, tier: 'TOTONOW×雲上整眠 コラボTシャツ（Lサイズ）',
     full_name: '見本 太郎', email: me, postal_code: '100-0001', prefecture: '東京都', address: '千代田区千代田1-1', building: '',
     share_to: '株式会社ブレインスリープ', reply_ask: '', ship_note: '2027年4月下旬ごろの発送を予定しています。',
   };

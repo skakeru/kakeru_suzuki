@@ -10,7 +10,7 @@ function dbErr(error,missing){
    データがまだ少ないうちは「サンプルを表示」で見た目を確かめられる（画面に「サンプル」と出す）。 */
 (function(){
 const D={days:30,sample:false,metric:"stamps",data:null,err:"",camp:"",cdata:null,cmetric:"stamps",cq:"",cpref:"",src:null,srcErr:"",csrc:null,csrcErr:"",rpt:null,link:{src:"instagram",page:"camp",adding:false,msg:""},places:null,placesErr:""};
-const RES={ok:"押せた",already:"押印済み",too_far:"施設から遠い",low_accuracy:"位置の精度が低い",too_fast:"移動が速すぎる",daily_limit:"1日の上限",
+const RES={ok:"押せた",today:"今日は押印済み",already:"押印済み",too_far:"施設から遠い",low_accuracy:"位置の精度が低い",too_fast:"移動が速すぎる",daily_limit:"1日の上限",
   bad_qr:"QRが違う",need_qr:"QRが必要",not_in_campaign:"キャンペーン対象外",out_of_period:"期間外",unknown_facility:"施設が不明"};
 const METRIC={stamps:"押印数",stampers:"押した人",new_participants:"新しい参加者",new_users:"新しいアカウント"};
 const n=v=>Number(v||0).toLocaleString("ja-JP");
@@ -86,6 +86,7 @@ function render(){
     ${kpi("参加者（1つ以上押した人）",n(p.total),"人",`ログイン済み ${n(p.signed_in)}人・匿名 ${n((p.total||0)-(p.signed_in||0))}人`)}
     ${kpi("直近7日に押した人",n(p.active_7d),"人",`今日 ${n(p.active_today)}人`)}
     ${kpi("押印数（合計）",n(s.total),"個",`今日 ${n(s.today)}・7日 ${n(s.last_7d)}・キャンペーン ${n(s.campaign)}`)}
+    ${x.visits?kpi("来店の記録",n(x.visits.total),"回",`2回目以降 ${n(x.visits.repeat)}回（${n(x.visits.repeaters)}人）・今日 ${n(x.visits.today)}・7日 ${n(x.visits.last_7d)}`):""}
     ${kpi("アカウント",n(u.total),"件",`ログイン済み ${n(u.signed_in)}・匿名 ${n(u.anonymous)}・7日で+${n(u.new_7d)}`)}
     ${kpi("押された施設",n(s.facilities),"施設",`全${n(x.facilities_total)}施設の ${pct(s.facilities,x.facilities_total)}`)}
     ${kpi("1人あたりの押印",p.total?(s.total/p.total).toFixed(1):"–","個","参加者1人の平均")}
@@ -482,7 +483,7 @@ function summaryPage(fs){
       ${rkpi("押印数",n(t.stamps),"個","このキャンペーンで押されたスタンプ")}
       ${rkpi("参加者",n(t.participants),"人","1つ以上押した人（ユニーク）")}
       ${rkpi("押された施設",n(stamped),"施設",`対象${n(fs.length)}施設の ${pct(stamped,fs.length)}`)}
-      ${rkpi("1人あたり",t.participants?(t.stamps/t.participants).toFixed(1):"–","施設","参加者1人が回った施設の平均")}
+      ${rkpi("1人あたり",t.participants?(t.stamps/t.participants).toFixed(1):"–",D.rpt.count_by==="visits"?"回":"施設",D.rpt.count_by==="visits"?"参加者1人の来店回数の平均":"参加者1人が回った施設の平均")}
       ${rkpi("特典の受け渡し",n(perks),"件","受付で「受け渡し済み」にした数")}
       ${rkpi("応募",n((c.tiers||[]).reduce((a,x)=>a+(x.kind==="handout"?0:x.entries),0)),"件",(c.tiers||[]).filter(x=>x.kind!=="handout").map(x=>`${x.n}個 ${n(x.entries)}`).join("・"))}
     </div>
@@ -509,7 +510,7 @@ function facPage(f,fs){
       ${rkpi("ここから始めた人",n(f.first_here),"人","キャンペーンの最初の1つをここで押した人")}
       ${rkpi("QR POPから参加した人",n(f.pop_start),"人","この施設のQR POPで初めてアプリを開いた人")}
       ${rkpi("特典の受け渡し",n(f.perks),"件","受付で「受け渡し済み」にした数")}
-      ${rkpi("ここで押した人が回った施設",f.avg_cards!=null?Number(f.avg_cards).toFixed(1):"–","施設","この施設を含む平均")}
+      ${rkpi(D.rpt.count_by==="visits"?"ここで押した人の来店回数":"ここで押した人が回った施設",f.avg_cards!=null?Number(f.avg_cards).toFixed(1):"–",D.rpt.count_by==="visits"?"回":"施設",D.rpt.count_by==="visits"?"1人あたりの平均（1日1回）":"この施設を含む平均")}
     </div>
     <div><h3>週ごとの押印数（オレンジの線は対象施設の平均）</h3>${bars(f.weekly||[],wk,{w:640,h:150,ref:Math.max(...wavg)>0?+(wavg.reduce((a,b)=>a+b,0)/wavg.length).toFixed(1):0,refLabel:"施設平均（1週）"})}
       ${f.stamps?`<div class="small muted">いちばん多かった週：${esc(wk[best])}（${n((f.weekly||[])[best])}個）</div>`:""}</div>
@@ -518,7 +519,7 @@ function facPage(f,fs){
       <div><h3>時間帯別</h3>${bars(hours,hourBins.map(b=>b[1]),{w:300,h:130,color:"#2E6FB7"})}</div>
     </div>
     ${att.length?`<div><h3>QRを読んだが押せなかった件数</h3><div class="small">${att.map(([k,v])=>`${esc(RES[k]||k)} ${n(v)}件`).join("・")}</div><div class="small muted">「QRが違う」が多いときはPOPの貼り替え漏れ、「施設から遠い」が多いときは位置の確認が必要なことがあります。</div></div>`:""}
-    <div class="rpt-note">数字はアプリで押されたスタンプなどの件数で、施設の実際の来館者数ではありません（スタンプは1人1施設1つ）。個人を特定できる情報は含みません。集計：サウナコレクション スタンプラリー</div></section>`;
+    <div class="rpt-note">数字はアプリで押されたスタンプなどの件数で、施設の実際の来館者数ではありません（スタンプは1人1施設1つ。来店の回数で貯めるキャンペーンは1人1日1つ）。個人を特定できる情報は含みません。集計：サウナコレクション スタンプラリー</div></section>`;
 }
 function rptSample(c){
   let seed=5; const rnd=()=>((seed=seed*16807%2147483647)/2147483647);

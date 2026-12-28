@@ -2771,7 +2771,8 @@ insert into public.visits (user_id, facility_id, campaign_id, visited_at, visit_
 select user_id, facility_id, campaign_id, stamped_at, stamp_date, lat, lng, accuracy_m, distance_m from public.stamps
 on conflict do nothing;
 
--- キャンペーンのスタンプの一覧（数え方に合わせて、施設の数なら stamps、来店の回数なら visits）。集計と特典の判定はこれを使う
+-- キャンペーンのスタンプの一覧（数え方に合わせて、施設の数なら stamps、来店の回数なら visits）。集計と特典の判定はこれを使う。
+-- p_campaign を null にすると、全体の押した記録（ふだん・キャンペーン、2回目以降の来店も含む）
 create or replace function public.camp_presses(p_campaign text)
 returns table (id bigint, user_id uuid, facility_id text, campaign_id text, stamped_at timestamptz, stamp_date date,
                lat double precision, lng double precision, accuracy_m double precision, distance_m double precision)
@@ -2787,8 +2788,8 @@ as $$
   union all
   select v.id, v.user_id, v.facility_id, v.campaign_id, v.visited_at, v.visit_date, v.lat, v.lng, v.accuracy_m, v.distance_m
     from visits v
-   where v.campaign_id = p_campaign
-     and exists (select 1 from campaigns c where c.id = p_campaign and c.config->>'countBy' = 'visits')
+   where p_campaign is null
+      or (v.campaign_id = p_campaign and exists (select 1 from campaigns c where c.id = p_campaign and c.config->>'countBy' = 'visits'))
 $$;
 revoke all on function public.camp_presses(text) from public, anon, authenticated;
 
@@ -3166,7 +3167,7 @@ begin
       'perks', (select count(*) from perk_receipts p where p.campaign_id = p_campaign and p.facility_id = fac.id),
       'first_here', (select count(*) from firsts where firsts.facility_id = fac.id),
       'pop_start', (select count(*) from ft where ft.source = 'qr' and ft.facility_id = fac.id),
-      'avg_cards', (select round(avg(pu.n), 1) from st join pu on pu.user_id = st.user_id where st.facility_id = fac.id),
+      'avg_cards', (select round(avg(pu.n), 1) from pu where exists (select 1 from st where st.user_id = pu.user_id and st.facility_id = fac.id)),
       'weekly', (select jsonb_agg(coalesce(q.c, 0) order by w) from generate_series(0, v_weeks - 1) w
                    left join (select (st.stamp_date - v_from) / 7 wk, count(*) c from st where st.facility_id = fac.id group by 1) q on q.wk = w),
       'dow', (select jsonb_agg(coalesce(q.c, 0) order by d) from generate_series(1, 7) d
@@ -3180,7 +3181,7 @@ begin
     ) order by fac.id), '[]'::jsonb)
     into v from fac;
   return jsonb_build_object(
-    'generated_at', now(), 'id', v_c.id, 'name', v_c.name,
+    'generated_at', now(), 'id', v_c.id, 'name', v_c.name, 'count_by', coalesce(v_c.config->>'countBy', 'facilities'),
     'start', to_char(v_c.starts_at at time zone 'Asia/Tokyo', 'YYYY-MM-DD'),
     'end',   to_char(v_c.ends_at   at time zone 'Asia/Tokyo', 'YYYY-MM-DD'),
     'from', to_char(v_from, 'YYYY-MM-DD'), 'weeks', v_weeks,
@@ -3211,6 +3212,7 @@ begin
            count(*) filter (where accuracy_m is not null) as with_acc,
            count(distinct accuracy_m) filter (where accuracy_m is not null) as acc_kinds,
            count(*) filter (where prev_at is not null and prev_f <> facility_id and stamped_at - prev_at < interval '20 minutes') as rapid,
+           count(distinct facility_id) as facs,   -- 同じ施設に通うと精度がそろいやすいので、3施設以上のときだけ見る
            max(stamped_at) as last_at
       from st group by user_id
   ), sd as (
@@ -3227,7 +3229,7 @@ begin
   ), u as (
     select coalesce(su.user_id, at.user_id) as user_id,
            coalesce(su.stamps, 0) stamps, coalesce(su.exact_pos, 0) exact_pos,
-           (coalesce(su.with_acc, 0) >= 3 and su.acc_kinds = 1) as same_acc,
+           (coalesce(su.with_acc, 0) >= 3 and su.acc_kinds = 1 and su.facs >= 3) as same_acc,
            coalesce(su.rapid, 0) rapid, coalesce(sd.max_day, 0) max_day, su.last_at,
            coalesce(at.bad_qr, 0) bad_qr, coalesce(at.no_location, 0) no_location, coalesce(at.too_far, 0) too_far,
            coalesce(at.too_fast, 0) too_fast, coalesce(at.low_accuracy, 0) low_accuracy, coalesce(at.daily_limit, 0) daily_limit
@@ -3264,6 +3266,66 @@ begin
 end;
 $$;
 
+create or replace function public.admin_source_stats(p_campaign text default null)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v jsonb;
+begin
+  if p_campaign is null then
+    if not is_full_admin() then return null; end if;
+  elsif not is_campaign_admin(p_campaign) then
+    return null;
+  end if;
+  with pop as (   -- 数える人：このキャンペーンの画面・QRに来た人と、このキャンペーンで押した人
+    select user_id from visit_sources where p_campaign is null or campaign_id = p_campaign
+    union
+    select user_id from camp_presses(p_campaign)
+  ), fs as (
+    select user_id, min(stamped_at) t, count(*) n from camp_presses(p_campaign) group by user_id
+  ), ft as (
+    select distinct on (v.user_id) v.user_id, v.source, v.facility_id
+      from visit_sources v join pop on pop.user_id = v.user_id left join fs on fs.user_id = v.user_id
+     where fs.t is null or v.at <= fs.t + interval '5 minutes'
+     order by v.user_id, v.at, v.id
+  ), en as (
+    select distinct user_id from prize_entries where (p_campaign is null or campaign_id = p_campaign) and status <> 'canceled'
+  ), x as (
+    select pop.user_id, coalesce(ft.source, 'unknown') as source, ft.facility_id,
+           fs.user_id is not null as stamped, en.user_id is not null as entered, coalesce(fs.n, 0) as n
+      from pop left join ft on ft.user_id = pop.user_id left join fs on fs.user_id = pop.user_id left join en on en.user_id = pop.user_id
+  )
+  select jsonb_build_object(
+    'generated_at', now(), 'campaign', p_campaign,
+    'totals', (select jsonb_build_object('people', count(*), 'stamped', count(*) filter (where stamped), 'entered', count(*) filter (where entered),
+                                         'measured', count(*) filter (where source <> 'unknown')) from x),
+    'sources', (select coalesce(jsonb_agg(r order by (r->>'people')::int desc), '[]'::jsonb) from (
+        select jsonb_build_object('source', source, 'people', count(*), 'stamped', count(*) filter (where stamped),
+                                  'entered', count(*) filter (where entered), 'stamps', sum(n)) r
+          from x group by source) y),
+    -- 施設のQR POPから始めた人（施設別）
+    'qr_facilities', (select coalesce(jsonb_agg(r order by (r->>'people')::int desc), '[]'::jsonb) from (
+        select jsonb_build_object('id', x.facility_id, 'name', coalesce(f.name, x.facility_id), 'people', count(*), 'stamped', count(*) filter (where stamped)) r
+          from x left join facilities f on f.id = x.facility_id where x.source = 'qr' and x.facility_id is not null group by x.facility_id, f.name) y),
+    -- 1回でもその流入元から来た人（最初でなくても数える。1人が複数に入る）
+    'touches', (select coalesce(jsonb_object_agg(source, n), '{}'::jsonb) from (
+        select v.source, count(distinct v.user_id) n from visit_sources v join pop on pop.user_id = v.user_id
+         where p_campaign is null or v.campaign_id = p_campaign or v.campaign_id is null group by v.source) y),
+    -- 計測リンクを使わずに来た人の参照元（上位15）
+    'ref_hosts', (select coalesce(jsonb_agg(jsonb_build_object('host', ref_host, 'people', n) order by n desc), '[]'::jsonb) from (
+        select v.ref_host, count(distinct v.user_id) n from visit_sources v join pop on pop.user_id = v.user_id
+         where v.ref_host is not null and (p_campaign is null or v.campaign_id = p_campaign or v.campaign_id is null)
+         group by v.ref_host order by n desc limit 15) y)
+  ) into v;
+  return v;
+end;
+$$;
+
+-- ダッシュボード：押した数・人は、2回目以降の来店も含めて数える
 create or replace function public.admin_dashboard(p_days integer default 30)
 returns jsonb
 language plpgsql
@@ -3295,7 +3357,7 @@ begin
         'signed_in', count(*) filter (where not coalesce(u.is_anonymous, true)),
         'active_7d', count(*) filter (where p.last_date > v_today - 7),
         'active_today', count(*) filter (where p.last_date = v_today))
-      from (select s.user_id, max(s.stamp_date) as last_date from stamps s group by s.user_id) p
+      from (select s.user_id, max(s.stamp_date) as last_date from camp_presses(null) s group by s.user_id) p
       left join auth.users u on u.id = p.user_id),
     'stamps', (select jsonb_build_object(
         'total',    count(*),
@@ -3304,7 +3366,7 @@ begin
         'today',    count(*) filter (where s.stamp_date = v_today),
         'last_7d',  count(*) filter (where s.stamp_date > v_today - 7),
         'facilities', count(distinct s.facility_id))
-      from stamps s),
+      from camp_presses(null) s),
     -- 来店の記録（同じ人・同じ施設・同じ日は1回と数える）。repeat＝2回目以降
     'visits', (select jsonb_build_object(
         'total',    coalesce(sum(x.n), 0),
@@ -3325,8 +3387,8 @@ begin
           'new_participants', coalesce(np.n, 0),
           'new_users', coalesce(nu.n, 0)) order by g.d), '[]'::jsonb)
       from generate_series(v_from, v_today, interval '1 day') as g(d)
-      left join (select stamp_date, count(*) n, count(distinct user_id) u from stamps where stamp_date >= v_from group by stamp_date) st on st.stamp_date = g.d::date
-      left join (select f, count(*) n from (select min(stamp_date) f from stamps group by user_id) x where f >= v_from group by f) np on np.f = g.d::date
+      left join (select stamp_date, count(*) n, count(distinct user_id) u from camp_presses(null) where stamp_date >= v_from group by stamp_date) st on st.stamp_date = g.d::date
+      left join (select f, count(*) n from (select min(stamp_date) f from camp_presses(null) group by user_id) x where f >= v_from group by f) np on np.f = g.d::date
       left join (select (created_at at time zone 'Asia/Tokyo')::date c, count(*) n from auth.users where (created_at at time zone 'Asia/Tokyo')::date >= v_from group by 1) nu on nu.c = g.d::date),
     -- スタンプの数ごとの人数
     'buckets', (select jsonb_build_object(
@@ -3334,27 +3396,27 @@ begin
         '2-4',  count(*) filter (where n between 2 and 4),
         '5-9',  count(*) filter (where n between 5 and 9),
         '10+',  count(*) filter (where n >= 10))
-      from (select count(*) n from stamps group by user_id) x),
+      from (select count(*) n from camp_presses(null) group by user_id) x),
     'campaigns', (select coalesce(jsonb_agg(jsonb_build_object(
           'id', c.id, 'name', c.name, 'published', c.published,
           'start', to_char(c.starts_at at time zone 'Asia/Tokyo', 'YYYY-MM-DD'),
           'end',   to_char(c.ends_at   at time zone 'Asia/Tokyo', 'YYYY-MM-DD'),
           'facilities', case when c.facilities_all then (select count(*) from facilities where active)
                         else (select count(*) from campaign_facilities cf where cf.campaign_id = c.id) end,
-          'participants', (select count(distinct s.user_id) from stamps s where s.campaign_id = c.id),
-          'stamps',       (select count(*) from stamps s where s.campaign_id = c.id),
+          'participants', (select count(distinct s.user_id) from camp_presses(c.id) s),
+          'stamps',       (select count(*) from camp_presses(c.id) s),
           'entries',      (select count(*) from prize_entries e where e.campaign_id = c.id and e.status <> 'canceled'),
           'won',          (select count(*) from prize_entries e where e.campaign_id = c.id and e.status in ('won','shipped'))
         ) order by c.sort, c.starts_at), '[]'::jsonb)
       from campaigns c),
     'top_facilities', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'pref', t.pref, 'stamps', t.n, 'users', t.u) order by t.n desc, t.id), '[]'::jsonb) from (
         select f.id, f.name, f.pref, count(*) n, count(distinct s.user_id) u
-        from stamps s join facilities f on f.id = s.facility_id
+        from camp_presses(null) s join facilities f on f.id = s.facility_id
         group by f.id, f.name, f.pref order by n desc, f.id limit 20) t),
     'prefs', (select coalesce(jsonb_agg(jsonb_build_object('pref', p.pref, 'facilities', p.fac, 'stamped_facilities', p.sf, 'stamps', p.st, 'users', p.us)
           order by p.st desc, p.fac desc), '[]'::jsonb)
       from (select coalesce(f.pref, '不明') pref, count(distinct f.id) fac, count(distinct s.facility_id) sf, count(s.id) st, count(distinct s.user_id) us
-            from facilities f left join stamps s on s.facility_id = f.id
+            from facilities f left join camp_presses(null) s on s.facility_id = f.id
             where f.active group by 1) p),
     -- 押印の試行（不合格を含む）の結果別件数（期間内）
     'attempts', (select coalesce(jsonb_object_agg(result, n), '{}'::jsonb)
@@ -3380,6 +3442,11 @@ begin
   delete from stamps where campaign_id = p_campaign and stamped_at < v_start;
   get diagnostics v_s = row_count;
   delete from visits where campaign_id = p_campaign and visited_at < v_start;
+  -- テストのあと、期間に入ってからも押した人は、期間中の最初の来店をスタンプとして残す
+  insert into stamps (user_id, facility_id, campaign_id, stamped_at, stamp_date, lat, lng, accuracy_m, distance_m)
+  select distinct on (user_id, facility_id) user_id, facility_id, campaign_id, visited_at, visit_date, lat, lng, accuracy_m, distance_m
+    from visits where campaign_id = p_campaign order by user_id, facility_id, visited_at
+  on conflict do nothing;
   delete from perk_receipts where campaign_id = p_campaign and received_at < v_start;
   get diagnostics v_p = row_count;
   delete from checkin_attempts where campaign_id = p_campaign and at < v_start;

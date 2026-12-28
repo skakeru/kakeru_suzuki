@@ -483,7 +483,7 @@ function summaryPage(fs){
       ${rkpi("押印数",n(t.stamps),"個","このキャンペーンで押されたスタンプ")}
       ${rkpi("参加者",n(t.participants),"人","1つ以上押した人（ユニーク）")}
       ${rkpi("押された施設",n(stamped),"施設",`対象${n(fs.length)}施設の ${pct(stamped,fs.length)}`)}
-      ${rkpi("1人あたり",t.participants?(t.stamps/t.participants).toFixed(1):"–","施設","参加者1人が回った施設の平均")}
+      ${rkpi("1人あたり",t.participants?(t.stamps/t.participants).toFixed(1):"–",D.rpt.count_by==="visits"?"回":"施設",D.rpt.count_by==="visits"?"参加者1人の来店回数の平均":"参加者1人が回った施設の平均")}
       ${rkpi("特典の受け渡し",n(perks),"件","受付で「受け渡し済み」にした数")}
       ${rkpi("応募",n((c.tiers||[]).reduce((a,x)=>a+(x.kind==="handout"?0:x.entries),0)),"件",(c.tiers||[]).filter(x=>x.kind!=="handout").map(x=>`${x.n}個 ${n(x.entries)}`).join("・"))}
     </div>
@@ -510,7 +510,7 @@ function facPage(f,fs){
       ${rkpi("ここから始めた人",n(f.first_here),"人","キャンペーンの最初の1つをここで押した人")}
       ${rkpi("QR POPから参加した人",n(f.pop_start),"人","この施設のQR POPで初めてアプリを開いた人")}
       ${rkpi("特典の受け渡し",n(f.perks),"件","受付で「受け渡し済み」にした数")}
-      ${rkpi("ここで押した人が回った施設",f.avg_cards!=null?Number(f.avg_cards).toFixed(1):"–","施設","この施設を含む平均")}
+      ${rkpi(D.rpt.count_by==="visits"?"ここで押した人の来店回数":"ここで押した人が回った施設",f.avg_cards!=null?Number(f.avg_cards).toFixed(1):"–",D.rpt.count_by==="visits"?"回":"施設",D.rpt.count_by==="visits"?"1人あたりの平均（1日1回）":"この施設を含む平均")}
     </div>
     <div><h3>週ごとの押印数（オレンジの線は対象施設の平均）</h3>${bars(f.weekly||[],wk,{w:640,h:150,ref:Math.max(...wavg)>0?+(wavg.reduce((a,b)=>a+b,0)/wavg.length).toFixed(1):0,refLabel:"施設平均（1週）"})}
       ${f.stamps?`<div class="small muted">いちばん多かった週：${esc(wk[best])}（${n((f.weekly||[])[best])}個）</div>`:""}</div>

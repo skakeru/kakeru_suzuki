@@ -948,12 +948,13 @@ const SERVER = { on:false, client:null, user:null,
   },
   /* 来店の記録（1日1回）。サーバーにまだ visits がないときは、スタンプを1回目の来店とみなして今までどおり動く */
   visitsOn:false,
-  async loadVisits(){
+  async loadVisits(retry){
     this.visitsOn=false; S.visits=S.stamps.map(s=>({...s}));
     const out=[];
     for(let i=0;;i+=1000){   // 1回に読めるのは1000行まで
       const {data,error}=await this.client.from("visits").select("facility_id,campaign_id,visited_at,visit_date,lat,lng").order("visited_at").order("id").range(i,i+999);
-      if(error){ console.warn("visits",error); return; }
+      if(error){ if(["42P01","PGRST205"].includes(error.code)){ console.warn("visits",error); return; }   // 表がまだないサーバー
+        if(!retry) return this.loadVisits(true); throw error; }   // 通信の不調を「記録なし」と取り違えない
       out.push(...data); if(data.length<1000) break;
     }
     S.visits=out.map(r=>({fid:r.facility_id,cid:r.campaign_id,t:Date.parse(r.visited_at),date:r.visit_date,lat:r.lat,lng:r.lng,demo:false})); this.visitsOn=true;
@@ -1660,7 +1661,7 @@ function openStamp(fid,cid,t0){
   const c=campById(cid); if(!c) return openFacility(fid);
   const mine=campStamps(cid).filter(s=>s.fid===fid), st=mine.find(s=>s.t===+t0)||(byVisits(c)?mine[mine.length-1]:mine[0]); if(!st) return openFacility(fid);
   S.stampOpen=fid+"|"+cid+"|"+st.t;
-  const idx=campStamps(cid).findIndex(s=>s===st)+1, each=c.tiers.filter(t=>t.each);
+  const idx=campStamps(cid).findIndex(s=>s===st)+1, each=st===mine[0]?c.tiers.filter(t=>t.each):[];   // 施設ごとの手渡しは、その施設の1個目のページだけ
   const today=fmtDate(st.t)===fmtDate(Date.now());
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)} ${esc(f.short)}のスタンプ"><div class="grab"></div>
     <div class="small" style="font-weight:700;color:var(--navy)"><span class="tag on">キャンペーン</span>${esc(c.name)}</div>
@@ -1832,17 +1833,17 @@ function openFacility(fid, opt={}){
   const f=S.F[fid]; if(!f) return; S.stampOpen=null;
   const now=Date.now(), fs=firstStamp(f.id), d=S.pos?distM(S.pos,f):null;
   const vBox=v=>`<div class="verdict ${v.ok?"ok":["no_location","need_qr"].includes(v.code)?"info":"ng"}">${esc(v.msg)}</div>`;
+  // キャンペーンのQRを読み取った直後は、キャンペーンだけを出す（ふだんの位置情報のスタンプの判定は出さない）
+  const qrCamp=campsFor(f.id,now).some(c=>qrValid(c.id,f.id,now)&&canPress(f.id,c.id));
   // ふだんのスタンプ
   let base;
   if(f.pending) base=`<div class="verdict info">${esc(prejudge(f,null,now).msg)}</div>`;
   else if(fs){ const ps=pressState(f.id,null,now), v=opt.v&&!opt.cid?opt.v:null;
     base=`<div class="verdict ok">${fmtDate(fs.t)} ${fmtTime(fs.t)}にスタンプを押しました${fs.demo?"（デモ）":""}。${ps==="already"?"":`<br>この施設の来店：<b>${visitDays(f.id).length}回</b>${ps==="today"?"（今日の分は記録済み）":""}`}</div>`
-      +(v&&!v.ok&&v.code!=="today"?vBox(v):"")+(ps==="visit"&&!(v&&v.code==="daily_limit")?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">今日の来店スタンプを押す</button>`:"")+(ps==="today"?nextDayHTML():""); }
+      +(v&&!v.ok&&v.code!=="today"?vBox(v):"")+(ps==="visit"&&!qrCamp&&!opt.cid&&!(v&&v.code==="daily_limit")?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">今日の来店スタンプを押す</button>`:"")+(ps==="today"?nextDayHTML():""); }
   else { const fresh=S.pos&&now-S.pos.time<=RULES.maxAgeMs, pre=prejudge(f,null,now); const v=(opt.v&&!opt.cid)?opt.v:(fresh?judge(f,null,S.pos,now):pre.ok?null:pre);
     base=(v?vBox(v):`<div class="verdict info">施設のそばで「スタンプを押す」を押すと、その場で現在地を確かめて押します。</div>`)+
       (v&&!v.ok&&["already","daily_limit"].includes(v.code)?"":`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">スタンプを押す</button>`); }
-  // キャンペーンのQRを読み取った直後は、キャンペーンだけを出す（ふだんの位置情報のスタンプの判定は出さない）
-  const qrCamp=campsFor(f.id,now).some(c=>qrValid(c.id,f.id,now)&&canPress(f.id,c.id));
   // キャンペーンのQRから来たときは、紹介投稿・Googleマップのボタンを出さない（ノイズになるため）
   const fromQR=qrCamp||!!opt.cid;
   if(qrCamp&&!fs) base=`<div class="small muted" style="margin-top:4px">キャンペーンのスタンプを押すと、サウナコレクションのスタンプ帳にも入ります。</div>`;

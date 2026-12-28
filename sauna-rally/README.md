@@ -142,7 +142,7 @@ LINEのIDトークンの検証でうまくいかないときは、6を Auto-disc
 
 - 先にステージングだけで試すコードは `staging` ブランチへ、本番にも出すコードは master へ。どちらも `deploy-sauna-rally.yml` が公開する。`config.staging.js` がステージングの `config.js` になる
 - ステージングのDBを本番の設定から作り直す：`supabase/staging/build.sql`（ステージングのスタンプ・編集は消える。合言葉は残る）。本番は読むだけ
-- 本番DBを変えるSQLは、先に `public.` を `staging.` に読み替えてステージングで試す
+- 本番DBを変えるSQLは、先にステージングで試す。`public.` → `staging.` と `search_path = public` → `search_path = staging` の**両方**を読み替える（片方だけだと、ステージングの関数が本番の表を書き換える）：`sed -E 's/search_path = public/search_path = staging/; s/\bpublic\./staging./g'`
 - 合言葉は `staging_private.view_codes`（SQL Editor で見る・足す・消す）。このリポジトリには書かない
 - ステージングで直したキャンペーンを本番へ写す：`supabase/staging/promote-campaign.sql`（公開／下書きとQRの鍵は変えない）
 - 公開する日：設定ページの「公開」を「日時を決めて自動で公開」にしておくと、「自動で公開する日時」（日本時間。空なら開始日時）に自動で出る（`config.autoPublish`・`publishAt`、判定は `campaign_list()`）。ページが出ても、スタンプと応募は開始日時から。前もって出すときは「公開する」にして保存する。施設に配ったQRは本番のURLなので、公開後にそのまま使える（公開前に読むと「対象ではありません」と出る）

@@ -131,6 +131,13 @@ $$;
 revoke all on function staging.view_check() from public;
 grant execute on function staging.view_check() to anon, authenticated;
 
+-- 来店スタンプ（2回目以降）は、ステージングでは全員が押せる（本番は public.visits_open() のとおり）
+do $$ begin
+  if to_regprocedure('staging.visits_open()') is not null then
+    create or replace function staging.visits_open() returns boolean language sql stable security definer set search_path = '' as 'select true';
+  end if;
+end $$;
+
 -- campaign_list：本番と同じ中身を、合言葉か運営の担当で絞る
 alter function staging.campaign_list(boolean) set schema staging_private;
 revoke all on function staging_private.campaign_list(boolean) from public, anon, authenticated;

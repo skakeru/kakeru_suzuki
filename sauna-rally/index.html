@@ -171,6 +171,11 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .region-head:first-child{margin-top:4px}
 
 .search{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 14px;font:inherit;background:#fff;color:var(--ink)}
+.sbox{position:relative;margin-bottom:10px}
+.sbox>svg{position:absolute;left:13px;top:50%;width:20px;height:20px;transform:translateY(-50%);color:var(--navy);pointer-events:none}
+.sbox .search{font-size:16px;padding:13px 46px 13px 42px;border:2px solid var(--navy);-webkit-appearance:none;appearance:none} /* 16px未満だとiPhoneで入力時に画面が拡大する */
+.sbox .search::-webkit-search-cancel-button{display:none}
+.sbox button{position:absolute;right:2px;top:50%;width:44px;height:44px;transform:translateY(-50%);appearance:none;border:0;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
 
 /* rules */
 .rule-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
@@ -467,7 +472,7 @@ button.fcard-h{appearance:none;background:none;border-width:0 0 1.5px;font:inher
     <button class="tab on" data-view="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg>TOP</button>
     <button class="tab" data-view="book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><circle cx="12" cy="10" r="3.2"/></svg>スタンプ帳</button>
     <button class="tab" data-view="camp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/></svg>キャンペーン</button>
-    <button class="tab" data-view="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>地図</button>
+    <button class="tab" data-view="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>検索</button>
     <button class="tab" data-view="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>マイページ</button>
   </div>
 </nav>
@@ -1609,7 +1614,7 @@ function howtoHTML(c){
 }
 /* TOP：サウナコレクション（ふだんのスタンプ帳）の遊び方 */
 function playHTML(){
-  return stepsBox("遊び方",[["pin","サウナへ","地図で<br>施設を探す"],["here","近くで押す",`${RULES.radius}m以内で<br>現在地ON`],["book","スタンプ帳へ","1施設1個<br>全国制覇へ"]]);
+  return stepsBox("遊び方",[["pin","サウナへ","名前や地図で<br>施設を探す"],["here","近くで押す",`${RULES.radius}m以内で<br>現在地ON`],["book","スタンプ帳へ","1施設1個<br>全国制覇へ"]]);
 }
 function renderCamp(){
   const c=S.campId&&campById(S.campId);
@@ -1751,26 +1756,45 @@ function drawMap(id, facs, got, near){
     // 現在地のまわり半径5kmを最初に見せる。5km内が5施設未満なら、近い順に5施設が入るまで広げる
     const ds=facs.filter(f=>!f.pending).map(f=>distM(S.pos,f)).sort((a,b)=>a-b);
     const r=Math.max(5000, (ds[Math.min(4,ds.length-1)]||0)*1.1);
-    m.fitBounds(L.latLng(S.pos.lat,S.pos.lng).toBounds(r*2),{padding:[10,10]});
-  } else if(pts.length) m.fitBounds(pts,{padding:[20,20]});
+    m.fitBounds(L.latLng(S.pos.lat,S.pos.lng).toBounds(r*2),{padding:[10,10],animate:false});
+  } else if(pts.length) m.fitBounds(pts,{padding:[20,20],animate:false});
 }
+/* 検索用にそろえる：全角半角・大文字小文字・ひらがなカタカナ・空白の違いを無視する */
+function searchKey(x){ return (x||"").normalize("NFKC").toLowerCase().replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60)).replace(/\s+/g,""); }
+/* 施設の検索：空白で区切った言葉をすべて含む施設。施設名に当たったものを先に、地名だけに当たったものを後に */
+function searchFacilities(list,query){
+  const ws=query.normalize("NFKC").split(/\s+/).map(searchKey).filter(Boolean); if(!ws.length) return list;
+  const hit=[];
+  for(const x of list){ const f=x.f, nm=searchKey(f.name)+"\n"+searchKey(f.short), all=nm+"\n"+searchKey((f.pref||"")+(f.city||""))+"\n"+searchKey(REGION[f.region].name);
+    // 「京都」で「東京都」が出ないように、東京都の施設では都道府県名を外して見る
+    const has=w=>f.pref==="東京都"&&w.startsWith("京都")?(nm+"\n"+searchKey(f.city)).includes(w):all.includes(w);
+    if(ws.every(has)) hit.push([ws.every(w=>nm.includes(w))?0:1,x]); }
+  return hit.sort((a,b)=>a[0]-b[0]).map(h=>h[1]);
+}
+/* 検索タブ：施設名の検索欄をいちばん上に出す（2026-12-30 Kakeru）。文字が入っている間は、地図の代わりに検索結果を出す。
+   検索欄は入力中に作り直さない（日本語の変換が途切れるため）。書き換えるのは #mapBody だけ */
 function renderMap(){
   const c=S.mapCamp&&campById(S.mapCamp);
   const base=c?campFacilities(c):S.facilities;
   const got=c?new Set(campStamps(c.id).map(s=>s.fid)):gotSet();
-  const q=S.query.trim().toLowerCase();
-  let list=withDist(base).filter(({f})=>!q||f.name.toLowerCase().includes(q)||REGION[f.region].name.includes(q));
-  list.sort((a,b)=>S.pos?a.d-b.d:REGIONS.findIndex(r=>r.id===a.f.region)-REGIONS.findIndex(r=>r.id===b.f.region));
-  const rowsEl=$("#view-map").querySelector("#spotRows");
-  const rows=list.length?list.map(rowHTML).join(""):`<div class="empty">「${esc(S.query)}」に当てはまる施設はありません。</div>`;
-  if(rowsEl){ rowsEl.innerHTML=rows; return; }
-  const sel=`<select id="mapCamp" aria-label="表示する施設" style="margin-bottom:10px"><option value="">すべての施設（${S.facilities.length}）</option>${S.campaigns.map(x=>`<option value="${x.id}" ${x.id===S.mapCamp?"selected":""}>キャンペーン：${esc(x.name)}（${campFacilities(x).length}）</option>`).join("")}</select>`;
+  const q=S.query.trim();
+  if(!$("#q")){
+    const sel=`<select id="mapCamp" aria-label="表示する施設"><option value="">すべての施設（${S.facilities.length}）</option>${S.campaigns.map(x=>`<option value="${x.id}" ${x.id===S.mapCamp?"selected":""}>キャンペーン：${esc(x.name)}（${campFacilities(x).length}）</option>`).join("")}</select>`;
+    $("#view-map").innerHTML=`<div class="card"><h2>施設をさがす<span class="small muted num" style="margin-left:auto;font-weight:500">${base.length}施設</span></h2>
+    <div class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="施設名・地名で検索" value="${esc(S.query)}" aria-label="施設名・地名で検索"><button type="button" id="qClear" aria-label="検索の文字を消す" hidden>×</button></div>
+    ${sel}<div id="mapBody" style="margin-top:10px"></div></div>`;
+  }
+  $("#qClear").hidden=!S.query;
+  const body=$("#mapBody");
+  if(!q&&S.mapMode==="map"&&$("#map")) return; // 地図は表示中に描き直さない
+  clearMaps();
   const seg=`<div class="seg"><button class="${S.mapMode==="map"?"on":""}" data-mapmode="map">地図</button><button class="${S.mapMode==="list"?"on":""}" data-mapmode="list">一覧</button></div>`;
-  $("#view-map").innerHTML=`<div class="card"><h2>施設をさがす<span class="small muted num" style="margin-left:auto;font-weight:500">${base.length}施設</span></h2>
-    ${sel}${seg}
-    ${S.mapMode==="map"?`<div id="map" class="lmap" role="region" aria-label="施設の地図"></div><p class="small muted" style="margin:8px 0 0">水色のピンはスタンプ取得済みの施設です。${base.some(f=>f.pending)?`位置を確認中の${base.filter(f=>f.pending).length}施設は、一覧にだけ表示しています。`:""}</p>`:
-    `<input class="search" id="q" type="search" placeholder="施設名・地方で探す" value="${esc(S.query)}" aria-label="施設を検索" style="margin-top:10px"><div class="rows" id="spotRows" style="margin-top:8px">${rows}</div>`}</div>`;
-  if(S.mapMode==="map") drawMap("map", base, got, !c);
+  if(!q&&S.mapMode==="map"){
+    body.innerHTML=`${seg}<div id="map" class="lmap" role="region" aria-label="施設の地図"></div><p class="small muted" style="margin:8px 0 0">水色のピンはスタンプ取得済みの施設です。${base.some(f=>f.pending)?`位置を確認中の${base.filter(f=>f.pending).length}施設は、一覧にだけ表示しています。`:""}</p>`;
+    return drawMap("map", base, got, !c);
+  }
+  const list=searchFacilities(withDist(base).sort((a,b)=>S.pos?a.d-b.d:REGIONS.findIndex(r=>r.id===a.f.region)-REGIONS.findIndex(r=>r.id===b.f.region)),q);
+  body.innerHTML=`${q?`<div class="small muted num" role="status">「${esc(q)}」の検索結果 ${list.length}施設</div>`:seg}<div class="rows" id="spotRows" style="margin-top:8px">${list.length?list.map(rowHTML).join(""):`<div class="empty">当てはまる施設はありません。${c?"上の欄を「すべての施設」にすると、ほかの施設も探せます。":"名前の一部だけでも探せます。"}</div>`}</div>`;
 }
 /* マイページ：アカウント・自分の記録・あそびかた */
 function myStatsHTML(){
@@ -1968,7 +1992,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-area],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel");
+  const t=e.target.closest("[data-area],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -1981,7 +2005,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.area){ S.region=t.dataset.area; S.bookMode="fixed"; S.bookPref=""; return go("book"); }   // TOPのエリアから、スタンプ帳のその地方へ
   if(t.dataset.region){ S.region=t.dataset.region; S.bookPref=""; return render(); }
   if(t.dataset.bookmode){ S.bookMode=t.dataset.bookmode; return render(); }
-  if(t.dataset.mapmode){ S.mapMode=t.dataset.mapmode; clearMaps(); $("#view-map").innerHTML=""; return renderMap(); }
+  if(t.dataset.mapmode){ S.mapMode=t.dataset.mapmode; return renderMap(); }
   if(t.dataset.cal){ const [y,m]=(S.calM||jstDate(Date.now()).slice(0,7)).split("-").map(Number); S.calM=new Date(Date.UTC(y,m-1+ +t.dataset.cal,1)).toISOString().slice(0,7); S.calD=null; return renderMy(); }
   if(t.dataset.calday){ S.calD=S.calD===t.dataset.calday?null:t.dataset.calday; return renderMy(); }
   if(t.dataset.nextday){ t.disabled=true; testNextDay().catch(err=>{ console.warn(err); toast("日付を進められませんでした"); t.disabled=false; }); return; }
@@ -2019,6 +2043,7 @@ document.addEventListener("click",e=>{
   if(t.id==="logoutAsk"){ $("#logoutConfirm").hidden=false; return; }
   if(t.id==="logoutCancel"){ $("#logoutConfirm").hidden=true; return; }
   if(t.id==="logoutDo"){ t.disabled=true; SERVER.logout().then(()=>{ closeLayer(); render(); toast("ログアウトしました"); }).catch(err=>{ console.warn(err); toast("ログアウトできませんでした"); render(); }); return; }
+  if(t.id==="qClear"){ S.query=""; const i=$("#q"); i.value=""; renderMap(); i.focus(); return; }
   if(t.id==="locate"){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
   if(t.id==="demoGo"){ demoTeleport($("#demoSel").value); toast("デモ位置に移動しました"); return; }
   if(t.id==="previewToggle"){ setPreview(!PREVIEW); clearMaps(); $("#view-camp").innerHTML=""; render(); toast(PREVIEW?"この端末だけ、開催中の表示にしました":"本来の表示に戻しました"); return; }
@@ -2031,7 +2056,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("input",e=>{ if(e.target.id==="q"){ S.query=e.target.value; renderMap(); } if(e.target.id==="cfQ"){ S.cfq=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); } });
 document.addEventListener("change",e=>{ if(e.target.id==="cfPref"){ S.cfpref=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); return; } if(e.target.id==="bookPref"){ S.bookPref=e.target.value; renderBook(); return; } if(e.target.id==="mapCamp"){ S.mapCamp=e.target.value; clearMaps(); $("#view-map").innerHTML=""; renderMap(); } });
-document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeLayer(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeLayer(); if(e.key==="Enter"&&e.target.id==="q"&&!e.isComposing&&e.keyCode!==229) e.target.blur(); }); // 検索欄の確定でキーボードを閉じる
 // 下から出るシートは、下へスワイプして閉じる（中身が一番上までスクロールされているとき）
 (()=>{
   let d=null;

@@ -269,7 +269,7 @@ function campSample(id){
 
 
 /* ---- 流入元（RPC admin_source_stats）：どこから来た人か。1人を最初に来た流入元1つで数える ---- */
-const SRC={instagram:"Instagram",bs:"ブレインスリープさんの告知",poster:"ポスター・チラシ",qr:"施設のQR POP",line:"LINE",x:"X",facebook:"Facebook",
+const SRC={instagram:"Instagram",share:"利用者のシェア",bs:"ブレインスリープさんの告知",poster:"ポスター・チラシ",qr:"施設のQR POP",line:"LINE",x:"X",facebook:"Facebook",
   search:"検索（Google等）",web:"ほかのWebサイト",saucolle:"サウコレ！",direct:"直接（ブックマーク・URL入力など）",other:"その他",unknown:"計測を始める前から使っている人"};
 const srcName=k=>{ const p=(D.places||[]).find(x=>x.code===k); return p?p.label:SRC[k]||`計測リンク「${k}」`; };
 async function loadSrc(camp){

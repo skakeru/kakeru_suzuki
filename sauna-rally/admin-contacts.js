@@ -10,6 +10,16 @@ const CONTACTS = (() => {
     const { data, error } = await A.client.rpc("admin_list_contacts");
     if (error) { C.rows = []; C.err = error.message; return; }
     C.rows = data || []; C.err = "";
+    const q = await A.client.rpc("admin_facility_requests"); C.reqs = q.error ? [] : (q.data || []); C.reqErr = q.error ? q.error.message : "";
+  }
+  /* 施設の追加リクエスト：同じ名前をまとめて、多い順 */
+  function reqHTML() {
+    const rs = C.reqs || [];
+    return `<div class="card"><h2 style="margin:0 0 4px">施設の追加リクエスト（${rs.length}施設）</h2>
+      <p class="small muted">アプリの「追加をリクエスト」から届いたサウナです。同じ名前はまとめて、多い順に並べています。</p>
+      ${C.reqErr ? `<p class="small" style="color:#B3261E">読み込めませんでした：${esc(C.reqErr)}</p>` : ""}
+      ${rs.length ? rs.map(r => `<div class="row" style="border-top:1px solid #E3E8F0;padding:10px 0;justify-content:space-between;gap:8px"><span><b>${esc(r.name)}</b>${r.areas ? `<span class="small muted">　${esc(r.areas)}</span>` : ""}<br><span class="small muted">${r.n}人・最新 ${fmt(r.last_at)}</span></span>
+        <button class="btn line" data-reqdone="${esc(r.key)}">対応済みにする</button></div>`).join("") : C.reqErr ? "" : `<p class="small muted">未対応のリクエストはありません。</p>`}</div>`;
   }
   function count() { return (C.rows || []).filter(r => r.status === "new").length; }
   function draw() {
@@ -25,13 +35,19 @@ const CONTACTS = (() => {
         <div style="white-space:pre-wrap;background:#F5F7FA;border-radius:8px;padding:8px 10px;font-size:14px">${esc(r.body)}</div>
         <div class="row" style="margin-top:6px;gap:6px"><select data-ctst="${r.id}">${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${r.status === k ? "selected" : ""}>${l}</option>`).join("")}</select>
           <input data-ctnote="${r.id}" value="${esc(r.note || "")}" placeholder="メモ（運営だけ）" style="flex:1;min-width:160px"><button class="btn line" data-ctsave="${r.id}">保存</button></div></div>`).join("")
-        : `<p class="small muted">該当するお問い合わせはありません。</p>`}</div>`;
+        : `<p class="small muted">該当するお問い合わせはありません。</p>`}</div>${reqHTML()}`;
   }
   async function route() { if (!C.rows) { $("#main").innerHTML = `<div class="card">読み込んでいます…</div>`; await load(); } draw(); }
   document.addEventListener("change", e => { if (e.target.id === "ctFilter") { C.filter = e.target.value; draw(); } });
   document.addEventListener("click", async e => {
     const t = e.target;
     if (t.id === "ctReload") { await load(); return draw(); }
+    if (t.dataset && t.dataset.reqdone !== undefined) {
+      t.disabled = true;
+      const { data, error } = await A.client.rpc("admin_facility_request_done", { p_key: t.dataset.reqdone });
+      if (error || !data || !data.ok) { alertBox("保存できませんでした" + (error ? "：" + error.message : "")); t.disabled = false; return; }
+      C.reqs = C.reqs.filter(r => r.key !== t.dataset.reqdone); return draw();
+    }
     if (t.dataset && t.dataset.ctsave) {
       const id = +t.dataset.ctsave, st = document.querySelector(`[data-ctst="${id}"]`).value, note = document.querySelector(`[data-ctnote="${id}"]`).value;
       t.disabled = true;

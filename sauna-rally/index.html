@@ -91,10 +91,10 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .nr-push:hover{background:#12906C}
 .near-loc{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
 .near-loc .linkbtn{margin-left:auto;font-size:12px;white-space:nowrap}
-.near-go{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.near-go .btn{min-height:48px;font-size:14px;padding:10px 8px}
+.hcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.hcta .btn{min-height:44px;font-size:14px;padding:8px 8px}
 .btn-wline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
-.sec-h .ico,.near .ico,.near-go .ico{width:18px;height:18px;flex:none}
+.sec-h .ico,.near .ico,.hcta .ico{width:18px;height:18px;flex:none}
 .sec-h .sub{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted)}
 .sec-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.6}
 .ways{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1395,6 +1395,7 @@ function heroHTML(){
     <h1><span>全国のサウナで、</span><br><span><em>スタンプ</em>をコレクション</span></h1>
     <p class="lead">施設ごとのオリジナルスタンプを集めよう！</p>
     <div class="fan" aria-hidden="true">${heroStamps()}</div>
+    <div class="hcta"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-wline" data-view="book">スタンプ帳を見る</button></div>
   </section>`;
 }
 function waysHTML(){
@@ -1428,7 +1429,7 @@ function areasHTML(){
 /* TOP：ちかくのサウナ3件。押せる施設はその場の「押す」1タップで押す（2026-12-29 Kakeru） */
 function nearRowHTML({f,d}){
   const now=Date.now(), v=S.pos?judge(f,null,S.pos,now):null, ps=pressState(f.id,null,now), fs=firstStamp(f.id);
-  const act=v&&v.ok?`<button class="btn nr-push" data-push="${f.id}">${ps==="visit"?"来店を押す":"押す"}</button>`
+  const act=v&&v.ok?`<button class="btn nr-push" data-push="${f.id}">スタンプを押す</button>`
     :ps==="today"?`<span class="pill done">今日は押した</span>`:ps==="already"?`<span class="pill done">取得済み</span>`
     :v&&v.code==="daily_limit"?`<span class="pill far">今日は上限</span>`:`<span class="pill far">${fs?"取得済み":"範囲外"}</span>`;
   return `<div class="nrow"><button class="nr-info" data-open="${f.id}"><span class="mini">${stampSVG(f,{date:fs?.t,k:"n"})}</span>
@@ -1447,7 +1448,7 @@ function nearHTML(){
   }
   const demo=S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():"";
   return `<div class="card near"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2>${body}${loc}${demo}</div>
-  <div class="near-go"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-line" data-view="book">スタンプ帳を見る</button></div>`;
+`;
 }
 function renderHome(){
   const n=gotSet().size, total=S.facilities.length, C=2*Math.PI*42, pct=total?n/total:0, today=jstDate(Date.now());
@@ -1747,7 +1748,7 @@ function openBaseStamp(fid){
     ${!repeatOK()?"":`<div class="vcount">この施設の来店 <b class="num">${days.length}</b> 回${ng&&ps!=="already"?`<br><span class="small muted">あと${ng.n-days.length}回で、スタンプが${ng.name}に育ちます</span>`:""}</div>`}
     ${repeatOK()?facCardHTML(f,{k:"sc"}):""}
     <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
-    ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" style="margin-top:12px">今日の来店スタンプを押す</button>`:""}
+    ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" style="margin-top:12px">スタンプを押す</button>`:""}
     <div class="actions" style="margin-top:14px"><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
@@ -1919,7 +1920,7 @@ function openFacility(fid, opt={}){
   if(f.pending) base=`<div class="verdict info">${esc(prejudge(f,null,now).msg)}</div>`;
   else if(fs){ const ps=pressState(f.id,null,now), v=opt.v&&!opt.cid?opt.v:null;
     base=`<div class="verdict ok">${fmtDate(fs.t)} ${fmtTime(fs.t)}にスタンプを押しました${fs.demo?"（デモ）":""}。${ps==="already"?"":`<br>この施設の来店：<b>${visitDays(f.id).length}回</b>${ps==="today"?"（今日の分は記録済み）":""}`}</div>`
-      +(v&&!v.ok&&v.code!=="today"?vBox(v):"")+(ps==="visit"&&!qrCamp&&!opt.cid&&!(v&&v.code==="daily_limit")?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">今日の来店スタンプを押す</button>`:"")+(ps==="today"?nextDayHTML():""); }
+      +(v&&!v.ok&&v.code!=="today"?vBox(v):"")+(ps==="visit"&&!qrCamp&&!opt.cid&&!(v&&v.code==="daily_limit")?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">スタンプを押す</button>`:"")+(ps==="today"?nextDayHTML():""); }
   else { const fresh=S.pos&&now-S.pos.time<=RULES.maxAgeMs, pre=prejudge(f,null,now); const v=(opt.v&&!opt.cid)?opt.v:(fresh?judge(f,null,S.pos,now):pre.ok?null:pre);
     base=(v?vBox(v):`<div class="verdict info">施設のそばで「スタンプを押す」を押すと、その場で現在地を確かめて押します。</div>`)+
       (v&&!v.ok&&["already","daily_limit"].includes(v.code)?"":`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">スタンプを押す</button>`); }

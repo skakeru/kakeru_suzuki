@@ -9,6 +9,15 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="サウナを巡ってスタンプを集める、サウコレ！の「サウナコレクションスタンプラリー」。開催中のキャンペーンと対象施設もここで見られます。">
 <meta name="theme-color" content="#0D2B6B">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="サウナコレクションスタンプラリー">
+<meta property="og:title" content="全国のサウナで、スタンプをコレクション">
+<meta property="og:description" content="サウナに行ったらスマホでスタンプ。インストール不要、無料で始められます。">
+<meta property="og:url" content="https://rally.hidane.ne.jp/">
+<meta property="og:image" content="https://rally.hidane.ne.jp/img/ogp.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
@@ -89,10 +98,13 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .nr-info .meta{font-size:12px;color:var(--muted)}
 .nr-push{min-height:44px;padding:8px 16px;font-size:14px;border-radius:12px;white-space:nowrap;background:var(--ok);color:#fff;box-shadow:0 3px 10px rgba(22,162,122,.3)}
 .nr-push:hover{background:#12906C}
+.nr-retry{min-height:44px;padding:8px 14px;font-size:13px;white-space:nowrap}
 .near-loc{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
 .near-loc .linkbtn{margin-left:auto;font-size:12px;white-space:nowrap}
 /* 探す・スタンプ帳は「ちかくのサウナ」の下（2026-12-30 Kakeru：いちばん押してほしいのは位置ONとスタンプを押す） */
 .near-go{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.banner.policy{display:flex;align-items:center;gap:10px;font-weight:500;font-size:12px}.banner.policy .linkbtn{margin-left:auto;white-space:nowrap;padding:8px 4px}
+.near-req{display:block;margin:-2px auto 0;padding:10px 4px;font-size:13px;font-weight:500}
 .near-go .btn{min-height:46px;font-size:14px;padding:8px}
 .btn-wline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
 .sec-h .ico,.near .ico,.near-go .ico{width:18px;height:18px;flex:none}
@@ -234,6 +246,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .get .gcard{width:100%;max-width:360px}.get .gcard .fcard{margin:0;border:0;box-shadow:0 20px 40px rgba(0,0,0,.25)}
 .get .head{font-size:13px;letter-spacing:.2em;color:var(--sky);font-weight:700}
 .get .title{font-size:24px;font-weight:900;line-height:1.3;max-width:320px}
+.get .gbtns{display:grid;gap:10px;width:100%;max-width:300px}
 @keyframes slam{0%{transform:scale(2.4) rotate(-18deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(var(--rot,0deg));opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 /* campaign banner */
@@ -500,8 +513,10 @@ button.fcard-h{appearance:none;background:none;border-width:0 0 1.5px;font:inher
    キャンペーンの位置チェックは不正防止（出回ったQRを遠くから使われない）ためだけなので、半径を広く取る（2026-12-05 本人指示で1km） */
 const RULES = {
   radius: 300,          // 判定半径（m）。施設ごとに facilities.json の radius で上書き可
-  maxAccuracy: 150,     // これより精度が悪い（±m が大きい）位置では押せない
-  accuracyGrace: 50,    // 精度の誤差ぶんを最大この値まで距離から差し引く
+  maxAccuracy: 500,     // これより精度が悪い（±m が大きい）位置では押せない（館内・地下でも押せるように 150→500。2026-12-30）
+  accuracyGrace: 200,   // 精度の誤差ぶんを最大この値まで距離から差し引く（50→200。2026-12-30）
+  goodAccuracy: 100,    // これより粗い位置しか取れないときは、数秒だけ取り直しを続ける
+  waitBetterMs: 5000,
   maxAgeMs: 2 * 60 * 1000, // 2分より古い位置は使わない
   qrMaxAgeMs: 30 * 60 * 1000, // キャンペーン：QRを読んでから押せる時間（30分）
   dailyLimit: 5,        // 1日に押せるスタンプ数（キャンペーンのスタンプも含む）
@@ -577,8 +592,8 @@ function byVisits(c){ return !!c && c.countBy==="visits"; }
 function campStamps(cid){ return (byVisits(campById(cid))?S.visits:S.stamps).filter(s=>s.cid===cid).sort((a,b)=>a.t-b.t); }
 /* 来た日の一覧（同じ日はキャンペーンの分とあわせて1回） */
 function visitDays(fid){ return [...new Set(S.visits.filter(v=>v.fid===fid).map(v=>v.date))].sort(); }
-/* 2回目以降の来店スタンプを出すか：本番はまず運営メンバーだけ（サーバーの visits_open() と同じ。2026-12-30）。ステージングとデモは全員 */
-function repeatOK(){ return !SERVER.on||S.demo||(SERVER.visitsOn&&(STAGING||SERVER.isAdmin)); }
+/* 2回目以降の来店スタンプを出すか：2026-12-30 から全員（サーバーの visits_open() と同じ） */
+function repeatOK(){ return !SERVER.on||S.demo||SERVER.visitsOn; }
 /* 押せる状態：new＝はじめて、visit＝2回目以降（今日はまだ）、today＝今日はもう押した、already＝もう押せない（サーバーが来店の記録にまだ対応していないとき） */
 function pressState(fid,cid,now){
   if(!S.stamps.some(s=>s.fid===fid&&(!cid||s.cid===cid))) return "new";
@@ -659,6 +674,8 @@ function needLogin(){ return SERVER.on && !SERVER.isMember() && !S.demo; }
 function adminDemo(cid){ const a=SERVER.isAdmin&&SERVER.adminCamps; return !!(cid && a && (a.all || (a.ids||[]).includes(cid))); }
 function testerOK(c,now){ return adminDemo(c.id) && rawPhase(c,now)!=="open"; }
 function needsGPS(cid){ if(!cid) return true; if(adminDemo(cid)) return false; const c=campById(cid); return !c || c.checkin.includes("gps"); }
+/* 位置が粗くて押せないとき：何をすればよいかまで伝える（1km以上ずれるのは、iPhoneの「正確な位置情報」がオフのことが多い） */
+function accuracyMsg(a){ return `現在地がはっきり分かりません（誤差 ±${fmtDist(a)}）。Wi-Fiをオンにして、入口や窓の近くで取り直してください。${a>=1000?"スマホの設定で、ブラウザの「正確な位置情報」がオフになっていないかも確かめてください。":""}`; }
 function judge(f, cid, pos, now){
   const pre=prejudge(f,cid,now); if(!pre.ok) return pre;
   if(!needsGPS(cid)) return {ok:true, code:"ok", dist:null, msg:"QRコードを確認しました。スタンプを押せます。"};
@@ -666,7 +683,7 @@ function judge(f, cid, pos, now){
   const radius=c?(c.radius||RULES.campRadius):(f.radius||RULES.radius), maxAcc=c?RULES.campMaxAccuracy:RULES.maxAccuracy, grace=c?RULES.campGrace:RULES.accuracyGrace;
   if(!pos) return {ok:false, code:"no_location", msg:"施設の近くにいるか確かめるため、現在地を取得します。"};
   if(now-pos.time > RULES.maxAgeMs) return {ok:false, code:"stale", msg:"位置情報が古くなりました。もう一度取得してください。"};
-  if(pos.accuracy > maxAcc) return {ok:false, code:"low_accuracy", msg:`位置の精度が低いため押せません（誤差 ±${Math.round(pos.accuracy)}m）。入口や窓の近くで取り直してください。`};
+  if(pos.accuracy > maxAcc) return {ok:false, code:"low_accuracy", msg:accuracyMsg(pos.accuracy)};
   const d=distM(pos,f), eff=d-Math.min(pos.accuracy,grace);
   if(eff > radius) return {ok:false, code:"too_far", dist:d, msg:`施設まで約${fmtDist(d)}あります。施設から半径${fmtDist(radius)}以内で押せます。`};
   const last=S.visits.filter(s=>s.lat!=null).sort((a,b)=>b.t-a.t)[0];
@@ -883,19 +900,45 @@ async function openScanner(){
 }
 
 /* ============ 位置情報 ============ */
+/* 位置を取る。最初の1回が粗いとき（館内ではWi-Fiや基地局の位置になりがち）は、数秒だけ待っていちばん良いものを使う */
+function locateBest(){
+  return new Promise((res,rej)=>{
+    let best=null, id=null, timer=null, over=false;
+    const end=()=>{ if(over) return; over=true; clearTimeout(timer); if(id!=null) navigator.geolocation.clearWatch(id); };
+    navigator.geolocation.getCurrentPosition(p=>{
+      if(p.coords.accuracy<=RULES.goodAccuracy) return res(p);
+      best=p; timer=setTimeout(()=>{ end(); res(best); },RULES.waitBetterMs);
+      id=navigator.geolocation.watchPosition(q=>{ if(over) return; if(q.coords.accuracy<best.coords.accuracy) best=q; if(best.coords.accuracy<=RULES.goodAccuracy){ end(); res(best); } },()=>{},{enableHighAccuracy:true,maximumAge:0});
+      if(over) navigator.geolocation.clearWatch(id);
+    },rej,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  });
+}
+/* 位置情報を一度許可した人は、トップを開いたら自動で現在地を取る（2026-12-30）。はじめての人に、いきなり許可を求める画面は出さない。
+   Safari は許可済みでも "prompt" と答えることがあるので、この端末で前に取れたかどうか（LOC_OK_KEY）も見る */
+const LOC_OK_KEY="saucolle-loc-ok";
+function locFlag(v){ try{ if(v===undefined) return localStorage.getItem(LOC_OK_KEY)==="1"; v?localStorage.setItem(LOC_OK_KEY,"1"):localStorage.removeItem(LOC_OK_KEY); }catch(e){} return false; }
+async function autoLocate(){
+  const ready=()=>S.view==="home"&&!S.demo&&!document.hidden&&S.locState!=="wait"&&!$("#layer").innerHTML&&!document.querySelector(".get,.scan")&&!(S.pos&&Date.now()-S.pos.time<RULES.maxAgeMs);
+  if(!ready()||!("geolocation" in navigator)) return;
+  let st=""; try{ st=(await navigator.permissions.query({name:"geolocation"})).state; }catch(e){}
+  if(st==="denied"||(st!=="granted"&&!locFlag())||!ready()) return;
+  try{ await getPosition(); }
+  catch(e){ if(S.locState==="error"&&e&&e.code===1) locFlag(false); if(!S.pos){ S.locState="idle"; S.locError=""; } if(S.view==="home") render(); }   // 自動で取れなかったときは、エラーを出さずボタンに戻す
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) autoLocate(); });
 function getPosition(){
   if(S.demo && S.pos && S.pos.demo){ S.pos.time=Date.now(); return Promise.resolve(S.pos); }
   if(!("geolocation" in navigator)){ S.locState="unsupported"; S.locError="この端末・ブラウザでは位置情報が使えません。位置情報をオンにするか、別のブラウザでお試しください。"; render(); return Promise.reject(); }
   S.locState="wait"; S.locError=""; render();
   return new Promise((res,rej)=>{
-    navigator.geolocation.getCurrentPosition(p=>{
+    locateBest().then(p=>{
       S.pos={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy,time:Date.now(),demo:false};
-      S.locState="ok"; render(); res(S.pos);
+      S.locState="ok"; locFlag(true); render(); res(S.pos);
     },err=>{
       S.locState="error";
-      S.locError=err.code===1?"位置情報の利用が許可されていません。スマホの設定とブラウザで位置情報をオンにしてから、もう一度「現在地を取得」を押してください。":err.code===3?"位置情報の取得に時間がかかりました。もう一度お試しください。":"位置情報を取得できませんでした。";
+      S.locError=err.code===1?"位置情報の利用が許可されていません。スマホの設定とブラウザで位置情報をオンにしてから、もう一度「現在地をONにする」を押してください。":err.code===3?"位置情報の取得に時間がかかりました。もう一度お試しください。":"位置情報を取得できませんでした。";
       render(); rej(err);
-    },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    });
   });
 }
 function demoTeleport(fid){
@@ -929,17 +972,20 @@ async function tryStamp(fid, cid){
   const f=S.F[fid]; cid=cid||null;
   const pre=prejudge(f,cid,Date.now());
   if(!pre.ok){ openFacility(fid,{cid,v:pre}); return; }
-  if(needsGPS(cid)){ try{ await getPosition(); }catch(e){ openFacility(fid,{cid,v:{ok:false,code:"loc_error",msg:S.locError||"位置情報を取得できませんでした。"}}); return; } }
+  // トップで取ったばかりの位置で押せるなら、取り直さずにすぐ押す
+  const fail=v=>{ if(S.view==="home") render(); openFacility(fid,{cid,v}); };   // 位置を取り直さないと画面が描き直されず、押したボタンが「確かめています…」のまま残るため
+  const quick=S.pos&&!S.pos.demo&&Date.now()-S.pos.time<60000&&judge(f,cid,S.pos,Date.now()).ok;
+  if(needsGPS(cid)&&!quick){ try{ await getPosition(); }catch(e){ openFacility(fid,{cid,v:{ok:false,code:"loc_error",msg:S.locError||"位置情報を取得できませんでした。"}}); return; } }
   const now=Date.now(), v=judge(f,cid,S.pos,now);
-  if(!v.ok){ openFacility(fid,{cid,v}); return; }
+  if(!v.ok){ fail(v); return; }
   const p=needsGPS(cid)?S.pos:null, wasNew=!gotSet().has(f.id); let isNew=pressState(f.id,cid,now)==="new";
   const s={fid:f.id,cid,t:now,date:jstDate(now),lat:p?+p.lat.toFixed(6):null,lng:p?+p.lng.toFixed(6):null,acc:p?Math.round(p.accuracy):null,dist:v.dist!=null?Math.round(v.dist):null,demo:!!(p&&p.demo)||!!(cid&&S.qr&&S.qr.demo)};
   if(SERVER.on && !s.demo){
     try{
       const r=await SERVER.checkin(f.id,cid,cid&&S.qr?S.qr.key:null,p);
-      if(!r.ok){ openFacility(fid,{cid,v:{ok:false,code:r.code,msg:SERVER_MSG[r.code]||"スタンプを押せませんでした。時間をおいてお試しください。"}}); return; }
+      if(!r.ok){ fail({ok:false,code:r.code,msg:SERVER_MSG[r.code]||"スタンプを押せませんでした。時間をおいてお試しください。"}); return; }
       s.dist=r.distance_m; isNew=r.code!=="visit";
-    }catch(e){ openFacility(fid,{cid,v:{ok:false,code:"network",msg:"通信できませんでした。電波のよい場所でもう一度お試しください。"}}); return; }
+    }catch(e){ fail({ok:false,code:"network",msg:"通信できませんでした。電波のよい場所でもう一度お試しください。"}); return; }
   }
   if(isNew) S.stamps.push(s); S.visits.push({...s}); if(cid) S.qr=null; save();
   closeLayer(); celebrate(f,s,wasNew,isNew); if(S.view==="camp") rerenderCamp(); else render();
@@ -1280,6 +1326,44 @@ function readAddrForm(fm){
   return {p};
 }
 
+/* シェア：スタンプ入りの画像（1080×1920）をその場で作り、スマホの共有メニューに渡す。共有できないブラウザではリンクをコピーする。
+   画像には施設名・日付・スタンプだけを入れる（位置や時刻は入れない）。リンクの ?from=share で、シェアから来た人が分かる */
+const SHARE_URL="https://rally.hidane.ne.jp/?from=share";
+async function dataURL(u){ const b=await (await fetch(u)).blob(); return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); }); }
+async function loadImg(src){ const im=new Image(); im.src=src; await im.decode(); return im; }
+async function stampImage(f,t){
+  let svg=stampSVG(f,{date:t,k:"share",foot:fmtDate(t)});
+  if(f.stamp){ const d=await dataURL(f.stamp); await loadImg(d); svg=svg.split(`href="${esc(f.stamp)}"`).join(`href="${d}"`); }
+  const ink=document.querySelector("#ink").outerHTML;
+  svg=svg.replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" ').replace(/(<svg[^>]*>)/,`$1<defs>${ink}</defs>`);
+  const im=await loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg));
+  await new Promise(r=>setTimeout(r,80));   // Safari は SVG の中の画像が1拍遅れて出る
+  const cv=document.createElement("canvas"); cv.width=1080; cv.height=1920; const x=cv.getContext("2d");
+  const g=x.createLinearGradient(0,0,0,1920); g.addColorStop(0,"#0A2154"); g.addColorStop(1,"#1B4496"); x.fillStyle=g; x.fillRect(0,0,1080,1920);
+  const font=(w,z)=>`${w} ${z}px "Noto Sans JP","Hiragino Sans",sans-serif`; x.textAlign="center";
+  x.fillStyle="#4FC3F7"; x.font=font(700,40); x.fillText("サウナコレクションスタンプラリー",540,330);
+  x.fillStyle="#fff"; x.font=font(900,68); x.fillText("スタンプを押しました",540,430);
+  x.fillStyle="#FBFAF6"; x.beginPath(); if(x.roundRect) x.roundRect(110,510,860,860,56); else x.rect(110,510,860,860); x.fill();
+  x.drawImage(im,140,540,800,800);
+  let z=64; x.fillStyle="#fff"; do{ x.font=font(900,z); z-=2; }while(x.measureText(f.short).width>920&&z>28); x.fillText(f.short,540,1480);
+  x.fillStyle="#CFE3F7"; x.font=font(500,40); x.fillText(`${f.pref||REGION[f.region].name}　${fmtDate(t)}`,540,1555);
+  x.font=font(700,38); x.fillText("rally.hidane.ne.jp",540,1650);
+  const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.9)); if(!blob) throw new Error("toBlob");
+  return new File([blob],"sauna-stamp.jpg",{type:"image/jpeg"});
+}
+const SHARE_IMG={};   // 押した直後に作っておく（共有メニューは、タップから間が空くと開けないため）
+function prepShare(f,t){ const k=f.id+"|"+fmtDate(t); return SHARE_IMG[k]=SHARE_IMG[k]||{p:stampImage(f,t).then(x=>SHARE_IMG[k].file=x,e=>{ console.warn("share",e); delete SHARE_IMG[k]; })}; }
+async function shareStamp(f,t,btn){
+  if(!f) return; const it=prepShare(f,t), text=`${f.short}でスタンプを押しました！ #サウコレ #サウナコレクション`;
+  if(!it.file){ btn.disabled=true; await Promise.race([it.p,new Promise(r=>setTimeout(r,2500))]); btn.disabled=false; }
+  const full={files:[it.file],text:`${text}\n${SHARE_URL}`}, link={text,url:SHARE_URL};
+  try{
+    if(it.file&&navigator.canShare&&navigator.canShare(full)) return await navigator.share(full);
+    if(navigator.share) return await navigator.share(link);
+  }catch(e){ if(e&&e.name==="AbortError") return; console.warn("share",e); }   // 共有メニューを閉じただけなら何もしない
+  try{ await navigator.clipboard.writeText(`${text}\n${SHARE_URL}`); toast("シェア用の文とリンクをコピーしました"); }catch(e){ toast("このブラウザではシェアできません"); }
+}
+
 function celebrate(f,s,wasNew,isNew=true){
   const c=s.cid?campById(s.cid):null, vn=visitDays(f.id).length, gr=GRADES.find(g=>g.n===vn), counts=isNew||byVisits(c), card=!c&&!isNew&&repeatOK();   // 2回目以降は、貯まっていくカードを見せる
   const n=c?campStamps(c.id).length:gotSet().size;
@@ -1292,9 +1376,10 @@ function celebrate(f,s,wasNew,isNew=true){
     ${vn>1?`<div style="font-weight:900;font-size:18px">この施設 ${vn}回目の来店</div>${gr?`<div class="small">スタンプ帳のスタンプが${gr.name}に育ちました</div>`:""}`:""}
     ${!counts?`<div class="small">来店の記録を残しました（${c?"キャンペーンのスタンプ":"集めた施設"}の数は変わりません）</div>`:c?`<div class="small">${esc(c.name)}：${n}個目${wasNew?"（コレクションにも追加）":""}</div>`:`<div class="small">コレクション ${n} / ${S.facilities.length} 施設</div>`}
     ${tier?`<div class="pill done" style="font-size:13px;white-space:normal;text-align:center;line-height:1.5;border-radius:14px;max-width:100%;box-sizing:border-box">${n}個達成！「${esc(tier.label)}」${tier.kind==="lottery"?"の抽選に応募できます":"をもらえます"}</div>`:""}
-    <button class="btn btn-sky" id="getClose">${c?"キャンペーンのカードを見る":"スタンプ帳を見る"}</button>`;
+    <div class="gbtns"><button class="btn btn-sky" id="getShare">${icoShare}シェアする</button><button class="btn btn-wline" id="getClose">${c?"キャンペーンのカードを見る":"スタンプ帳を見る"}</button></div>`;
   document.body.appendChild(el);
   try{ navigator.vibrate && navigator.vibrate([30,40,80]); }catch(e){}
+  prepShare(f,s.t); el.querySelector("#getShare").onclick=e=>shareStamp(f,s.t,e.currentTarget);
   el.querySelector("#getClose").onclick=()=>{ el.remove(); if(card) S.bookMode="card"; c?go("camp",c.id):go("book"); };
   el.addEventListener("click",e=>{ if(e.target===el) el.remove(); });
 }
@@ -1302,6 +1387,7 @@ function celebrate(f,s,wasNew,isNew=true){
 /* ============ 画面 ============ */
 const $=s=>document.querySelector(s);
 const icoPin=`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
+const icoShare=`<svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/></svg>`;
 const icoSteam=`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 14q-2-2 0-4t0-4M12 14q-2-2 0-4t0-4M16 14q-2-2 0-4t0-4M4 19h16"/></svg>`;
 const PREFS="北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県".split(" ");
 const icoIG=`<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor"/></svg>`;
@@ -1401,7 +1487,7 @@ function heroHTML(){
 function waysHTML(){
   const ic=(d,bg,col)=>`<span class="wi" style="background:${bg};color:${col}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span>`;
   return `<section aria-label="2つの楽しみ方"><div class="sec-h">${icoSteam}2つの楽しみ方</div><div class="ways">
-    <div class="way">${ic('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><circle cx="12" cy="10" r="3.2"/>',"var(--sky-soft)","var(--navy)")}<div class="wt">いつでも<br>スタンプ集め</div><p>全国のサウナで、現在地をONにして1施設1個。地方ごとに色が変わるスタンプで、自分だけのサウナ帳に。</p><span class="wk">位置情報で押す</span></div>
+    <div class="way">${ic('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><circle cx="12" cy="10" r="3.2"/>',"var(--sky-soft)","var(--navy)")}<div class="wt">いつでも<br>スタンプ集め</div><p>全国のサウナで、行くたびに1日1回押せます。地方ごとに色が変わるスタンプで、自分だけのサウナ帳に。</p><span class="wk">位置情報で押す</span></div>
     <div class="way camp">${ic('<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z"/>',"#FFF1D6","#8A5A08")}<div class="wt">期間限定<br>キャンペーン</div><p>参加施設のQRコードでスタンプを集めると、集めた数に応じて景品に応募できます。</p><span class="wk">QRで押す・景品あり</span></div>
   </div></section>`;
 }
@@ -1431,7 +1517,8 @@ function nearRowHTML({f,d}){
   const now=Date.now(), v=S.pos?judge(f,null,S.pos,now):null, ps=pressState(f.id,null,now), fs=firstStamp(f.id);
   const act=v&&v.ok?`<button class="btn nr-push" data-push="${f.id}">スタンプを押す</button>`
     :ps==="today"?`<span class="pill done">今日は押した</span>`:ps==="already"?`<span class="pill done">取得済み</span>`
-    :v&&v.code==="daily_limit"?`<span class="pill far">今日は上限</span>`:`<span class="pill far">${fs?"取得済み":"範囲外"}</span>`;
+    :v&&v.code==="daily_limit"?`<span class="pill far">今日は上限</span>`
+    :v&&["low_accuracy","stale"].includes(v.code)&&d-S.pos.accuracy<=(f.radius||RULES.radius)?`<button class="btn btn-line nr-retry" data-locate="1">取り直す</button>`:`<span class="pill far">${fs?"取得済み":"範囲外"}</span>`;
   return `<div class="nrow"><button class="nr-info" data-open="${f.id}"><span class="mini">${stampSVG(f,{date:fs?.t,k:"n"})}</span>
     <span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${d!=null?fmtDist(d)+"・":""}${esc(f.pref||REGION[f.region].name)}</span></span></button>${act}</div>`;
 }
@@ -1441,19 +1528,28 @@ function nearHTML(){
   if(p){
     body=withDist(S.facilities.filter(f=>!f.pending)).sort((a,b)=>a.d-b.d).slice(0,3).map(nearRowHTML).join("");
     const st=p.demo?`デモ位置：${esc(nearestName(p))}の近く`:`現在地 ${fmtTime(p.time)}（誤差±${Math.round(p.accuracy)}m）`;
-    loc=`<div class="near-loc"><span class="dot ${p.demo||p.accuracy<=RULES.maxAccuracy?"ok":"ng"}"></span><span>${st}</span><button class="linkbtn" id="locate">取り直す</button></div>`;
+    loc=`<div class="near-loc"><span class="dot ${p.demo||p.accuracy<=RULES.maxAccuracy?"ok":"ng"}"></span><span>${st}</span><button class="linkbtn" id="locate" ${S.locState==="wait"?"disabled":""}>${S.locState==="wait"?"取得中…":"取り直す"}</button></div>${!p.demo&&p.accuracy>RULES.maxAccuracy?`<div class="verdict info" style="margin:8px 0 0">${esc(accuracyMsg(p.accuracy))}</div>`:""}`;
   } else {
     const msg=S.locState==="wait"?"現在地を取得しています…":(S.locState==="error"||S.locState==="unsupported")?esc(S.locError):"現在地をONにすると、近いサウナが出て、その場でスタンプを押せます。";
     body=`<p class="small muted" style="margin:0 0 10px">${msg}</p><button class="btn btn-primary btn-block btn-stamp" id="locate" ${S.locState==="wait"?"disabled":""}>${icoPin}現在地をONにする</button>`;
   }
   const demo=S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():"";
   return `<div class="card near"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2>${body}${loc}${demo}</div>
-  <div class="near-go"><button class="btn btn-line" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-line" data-view="book">スタンプ帳を見る</button></div>`;
+  <div class="near-go"><button class="btn btn-line" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-line" data-view="book">スタンプ帳を見る</button></div>
+  <button class="linkbtn near-req" data-reqfac="">行ったサウナが見つからないときは、追加をリクエスト</button>`;
+}
+/* プライバシーポリシーの大きな変更は画面で知らせる（ポリシーの「改定」のとおり）。前から使っている人にだけ、閉じるか期限まで出す */
+const POLICY_NOTICE={key:"saucolle-policy-20261230",until:Date.parse("2027-01-31T23:59:59+09:00"),before:Date.parse("2026-12-30T12:00:00+09:00")};
+function policyNoticeHTML(){
+  try{ if(localStorage.getItem(POLICY_NOTICE.key)) return ""; }catch(e){}
+  if(Date.now()>POLICY_NOTICE.until||!S.stamps.some(s=>s.t<POLICY_NOTICE.before)) return "";
+  return `<div class="banner policy"><span><a href="privacy.html">プライバシーポリシー</a>を更新しました（来店の記録と位置情報の使い方）</span><button type="button" class="linkbtn" id="policyOk">閉じる</button></div>`;
 }
 function renderHome(){
   const n=gotSet().size, total=S.facilities.length, C=2*Math.PI*42, pct=total?n/total:0, today=jstDate(Date.now());
   $("#view-home").innerHTML=`${heroHTML()}
   ${nearHTML()}
+  ${policyNoticeHTML()}
   ${campListHTML()}
   <div class="card"><div class="rally">
     <div class="ring" aria-label="${n}/${total}施設"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#E4EBF3" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--sky)" stroke-width="9" stroke-linecap="round" ${n?"":"hidden"} stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}"/></svg>
@@ -1632,7 +1728,7 @@ function howtoHTML(c){
 }
 /* TOP：サウナコレクション（ふだんのスタンプ帳）の遊び方 */
 function playHTML(){
-  return stepsBox("遊び方",[["pin","サウナへ","名前や地図で<br>施設を探す"],["here","近くで押す",`${RULES.radius}m以内で<br>現在地ON`],["book","スタンプ帳へ","1施設1個<br>全国制覇へ"]]);
+  return stepsBox("遊び方",[["pin","サウナへ","名前や地図で<br>施設を探す"],["here","近くで押す",`${RULES.radius}m以内で<br>現在地ON`],["book","スタンプ帳へ","次に行った日も<br>1日1回押せる"]]);
 }
 function renderCamp(){
   const c=S.campId&&campById(S.campId);
@@ -1740,6 +1836,7 @@ function openBaseStamp(fid){
   S.stampOpen=null;
   const days=visitDays(fid), ps=pressState(fid,null,Date.now()), ng=GRADES.find(g=>g.n>days.length);
   const idx=collection().findIndex(s=>s.fid===fid)+1, today=fmtDate(st.t)===fmtDate(Date.now()), c=st.cid?campById(st.cid):null;
+  const shareT=Date.parse(days[days.length-1]+"T12:00:00+09:00")||st.t; prepShare(f,shareT);
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(f.short)}のスタンプ"><div class="grab"></div>
     <div class="small" style="font-weight:700;color:var(--navy)"><span class="tag">スタンプ帳</span>サウナコレクション</div>
     <div class="stamp-big">${stampSVG(f,{date:st.t,k:"sp"})}</div>
@@ -1749,7 +1846,7 @@ function openBaseStamp(fid){
     ${repeatOK()?facCardHTML(f,{k:"sc"}):""}
     <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
     ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" style="margin-top:12px">スタンプを押す</button>`:""}
-    <div class="actions" style="margin-top:14px"><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}シェアする</button><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
 function fmtYMDHM(t){ const d=new Date(t+9*3600e3); return `${d.getUTCFullYear()}年${d.getUTCMonth()+1}月${d.getUTCDate()}日 ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2,"0")}`; }
@@ -1812,7 +1909,7 @@ function renderMap(){
     return drawMap("map", base, got, !c);
   }
   const list=searchFacilities(withDist(base).sort((a,b)=>S.pos?a.d-b.d:REGIONS.findIndex(r=>r.id===a.f.region)-REGIONS.findIndex(r=>r.id===b.f.region)),q);
-  body.innerHTML=`${q?`<div class="small muted num" role="status">「${esc(q)}」の検索結果 ${list.length}施設</div>`:seg}<div class="rows" id="spotRows" style="margin-top:8px">${list.length?list.map(rowHTML).join(""):`<div class="empty">当てはまる施設はありません。${c?"上の欄を「すべての施設」にすると、ほかの施設も探せます。":"名前の一部だけでも探せます。"}</div>`}</div>`;
+  body.innerHTML=`${q?`<div class="small muted num" role="status">「${esc(q)}」の検索結果 ${list.length}施設</div>`:seg}<div class="rows" id="spotRows" style="margin-top:8px">${list.length?list.map(rowHTML).join(""):`<div class="empty">当てはまる施設はありません。${c?"上の欄を「すべての施設」にすると、ほかの施設も探せます。":"名前の一部だけでも探せます。"}</div>`}</div>${q&&!c&&list.length<4?`<div style="margin-top:12px"><p class="small muted" style="margin:0 0 8px">探しているサウナが見つかりませんか？</p>${reqLinkHTML(q,"このサウナの追加をリクエスト")}</div>`:""}`;
 }
 /* マイページ：アカウント・自分の記録・あそびかた */
 function myStatsHTML(){
@@ -1849,6 +1946,31 @@ function myHistoryHTML(){
     ${list.length?`<div class="rows">${head.map(row).join("")}</div>
       ${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map((x,i)=>row(x,i+10)).join("")}</div></details>`:""}`
     :`<p class="small muted" style="margin:0">まだスタンプがありません。サウナに着いたら、施設の画面から押してみましょう。</p>`}</div>`;
+}
+/* 載っていないサウナの追加リクエスト（submit_facility_request → 設定ページの「お問い合わせ」タブで多い順に見る） */
+function reqLinkHTML(name,label){ return `<button class="btn btn-line btn-block" data-reqfac="${esc(name||"")}">${esc(label)}</button>`; }
+function openRequest(name){
+  if(!SERVER.on||S.demo){ toast("いまはリクエストを送れません。時間をおいてお試しください"); return; }
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="サウナの追加をリクエスト"><div class="grab"></div>
+    <h3>サウナの追加をリクエスト</h3><p class="small muted" style="margin:6px 0 0">行ったサウナ、行きたいサウナを教えてください。リクエストをもとに、載せるサウナを増やしていきます。</p>
+    <form class="form" id="reqForm" novalidate>
+      <label><span>サウナの名前</span><input name="name" maxlength="60" value="${esc(name||"")}" placeholder="例：サウナ〇〇"></label>
+      <label><span>場所 <span class="opt">任意</span></span><input name="area" maxlength="60" placeholder="例：静岡市"></label>
+      <div id="reqErr" class="verdict ng" hidden></div>
+      <button class="btn btn-primary btn-block" type="submit" id="reqSend">リクエストする</button>
+      <button class="btn btn-line btn-block" type="button" data-closelayer="1">閉じる</button></form></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
+  $("#reqForm").addEventListener("submit",async e=>{
+    e.preventDefault(); const fm=e.currentTarget, er=$("#reqErr"), b=$("#reqSend"), show=m=>{ er.hidden=false; er.textContent=m; b.disabled=false; b.textContent="リクエストする"; };
+    const fmFail=m=>fm.isConnected?show(m):toast(m);   // 送信中に画面を閉じて別の画面を開いていたら、そちらは触らず下に出す
+    const nm=fm.elements.name.value.trim(); if(nm.length<2) return show("サウナの名前を入れてください。");
+    b.disabled=true; b.textContent="送信しています…";
+    try{
+      const {data,error}=await SERVER.client.rpc("submit_facility_request",{p_name:nm,p_area:fm.elements.area.value.trim()||null}); if(error) throw error;
+      if(!data||!data.ok) return fmFail(data&&data.code==="too_many"?"今日はたくさんリクエストをいただきました。明日またお送りください。":"送れませんでした。サウナの名前を確かめてください。");
+      if(fm.isConnected) closeLayer(); toast("リクエストを受け付けました。ありがとうございます");
+    }catch(x){ console.warn(x); fmFail("送れませんでした。電波のよい場所でもう一度お試しください。"); }
+  });
 }
 /* マイページ：お問い合わせ。フォームの内容は submit_contact で contacts に保存し、設定ページの「お問い合わせ」タブで見る。
    CONTACT_MAIL はアプリにつながらないとき用（ユーザー向けの窓口アドレスが決まったらここを差し替える） */
@@ -2010,7 +2132,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-area],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
+  const t=e.target.closest("[data-area],[data-locate],[data-share],[data-reqfac],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -2054,6 +2176,9 @@ document.addEventListener("click",e=>{
   if(t.dataset.closelayer){ closeLayer(); if(t.getAttribute("href")) return; e.preventDefault(); return; }
   if(t.dataset.login==="google-ext"){ t.disabled=true; openExternalForGoogle().catch(err=>{ console.warn(err); toast("うまく開けませんでした。Safari/Chromeでこのページを開き直してください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
+  if(t.dataset.reqfac!==undefined) return openRequest(t.dataset.reqfac);
+  if(t.dataset.share){ const [fid,ts]=t.dataset.share.split("|"); return shareStamp(S.F[fid],+ts,t); }
+  if(t.id==="policyOk"){ try{ localStorage.setItem(POLICY_NOTICE.key,"1"); }catch(e){} t.closest(".banner").remove(); return; }
   if(t.id==="profEdit") return openProfile();
   if(t.id==="contactOpen") return openContact();
   if(t.id==="contactSend") return sendContact(t);
@@ -2062,7 +2187,7 @@ document.addEventListener("click",e=>{
   if(t.id==="logoutCancel"){ $("#logoutConfirm").hidden=true; return; }
   if(t.id==="logoutDo"){ t.disabled=true; SERVER.logout().then(()=>{ closeLayer(); render(); toast("ログアウトしました"); }).catch(err=>{ console.warn(err); toast("ログアウトできませんでした"); render(); }); return; }
   if(t.id==="qClear"){ S.query=""; const i=$("#q"); i.value=""; renderMap(); i.focus(); return; }
-  if(t.id==="locate"){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
+  if(t.id==="locate"||t.dataset.locate){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
   if(t.id==="demoGo"){ demoTeleport($("#demoSel").value); toast("デモ位置に移動しました"); return; }
   if(t.id==="previewToggle"){ setPreview(!PREVIEW); clearMaps(); $("#view-camp").innerHTML=""; render(); toast(PREVIEW?"この端末だけ、開催中の表示にしました":"本来の表示に戻しました"); return; }
   if(t.id==="demoToggle"){ if(!S.demo&&!demoOK()) return; S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。TOPで施設を選べます":"デモをオフにしました"); return; }
@@ -2145,6 +2270,7 @@ async function loadCampaigns(){
   if(SERVER.on) await loadCampaigns();
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   recordArrival();
+  setTimeout(autoLocate,0);   // このあとの route() / QR の処理が済んでから
   if(SERVER.openLoginAfterInit&&!SERVER.isMember()) setTimeout(()=>{ openLogin(); toast(extMergeToken()?"Googleでログインすると、アプリ内で押したスタンプも引き継がれます":"Googleでログインしてください"); },400);
   const q=readQRParam();
   if(q){ if(!handleQR(q)) go("home"); }

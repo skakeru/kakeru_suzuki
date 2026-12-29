@@ -2793,16 +2793,14 @@ as $$
 $$;
 revoke all on function public.camp_presses(text) from public, anon, authenticated;
 
--- 2回目以降の来店スタンプを押せる人（2026-12-30）：まず運営メンバーだけ。一般の人は今までどおり1施設1つ（already）。
--- 全員に開くときは、中身を select true に変え、index.html の repeatOK() と、プライバシーポリシー・利用規約・FAQ の追加文も一緒に出す。
--- ステージングは staging.visits_open() が true を返す（build.sql）
+-- 2回目以降の来店スタンプを押せる人：2026-12-30 から全員（それまでは運営メンバーだけ）
 create or replace function public.visits_open()
 returns boolean
 language sql
 stable
 security definer
 set search_path = public
-as $$ select public.is_admin() $$;
+as $$ select true $$;
 revoke all on function public.visits_open() from public, anon, authenticated;
 
 -- 押印：同じ施設でも日が変われば「来店」として残す。今日の分がもうあれば today
@@ -2813,8 +2811,8 @@ security definer
 set search_path = public
 as $$
 declare
-  c_max_accuracy  constant double precision := 150;
-  c_grace         constant double precision := 50;
+  c_max_accuracy  constant double precision := 500;  -- 館内・地下でも押せるように（150→500。2026-12-30）
+  c_grace         constant double precision := 200;  -- 50→200（同上）
   c_daily_limit   constant integer := 5;   -- 2026-12-20 10→5
   c_max_speed_kmh constant double precision := 250;
   c_camp_max_acc  constant double precision := 1000; -- キャンペーン：館内・地下の粗い位置でも押せるように
@@ -3065,6 +3063,10 @@ begin
    where a.user_id = v_anon and t.user_id = v_uid and a.source = t.source and a.at_date = t.at_date
      and coalesce(a.campaign_id, '') = coalesce(t.campaign_id, '') and coalesce(a.facility_id, '') = coalesce(t.facility_id, '');
   update visit_sources set user_id = v_uid where user_id = v_anon;
+  -- 施設の追加リクエストも移す（同じ名前が両方にあればログイン先を残す）
+  delete from facility_requests a using facility_requests t
+   where a.user_id = v_anon and t.user_id = v_uid and request_key(a.name) = request_key(t.name);
+  update facility_requests set user_id = v_uid where user_id = v_anon;
   -- 匿名のうちに決めた表示名は、ログイン先にまだ表示名がなければ引き継ぐ
   insert into profiles (user_id, display_name)
     select v_uid, display_name from profiles where user_id = v_anon and display_name is not null
@@ -3508,3 +3510,83 @@ begin
   return jsonb_build_object('ok', found, 'code', case when found then 'deleted' else 'not_found' end);
 end;
 $$;
+
+-- ============ 施設の追加リクエスト（2026-12-30） ============
+-- 載っていないサウナを利用者が教える。書き込みは submit_facility_request() だけ、読むのは管理者だけ
+create table if not exists public.facility_requests (
+  id          bigint generated always as identity primary key,
+  user_id     uuid references auth.users(id) on delete set null,
+  name        text not null,
+  area        text,
+  status      text not null default 'new' check (status in ('new','done')),
+  created_at  timestamptz not null default now()
+);
+create index if not exists facility_requests_user_idx on public.facility_requests (user_id, created_at desc);
+alter table public.facility_requests enable row level security;
+revoke all on public.facility_requests from anon, authenticated;
+
+-- 同じ名前をまとめるための形（全角半角・大文字小文字・空白の違いを無視）
+create or replace function public.request_key(p text)
+returns text language sql immutable set search_path = public
+as $$ select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '\s', '', 'g') $$;
+revoke all on function public.request_key(text) from public, anon, authenticated;
+
+create or replace function public.submit_facility_request(p_name text, p_area text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_name text := trim(coalesce(p_name, ''));
+  v_area text := nullif(trim(coalesce(p_area, '')), '');
+begin
+  if v_uid is null then return jsonb_build_object('ok', false, 'code', 'need_session'); end if;
+  if length(v_name) < 2 or length(v_name) > 60 or length(coalesce(v_area, '')) > 60 then return jsonb_build_object('ok', false, 'code', 'bad_name'); end if;
+  -- 同じ人の同じ名前は1件だけ数える
+  if exists (select 1 from facility_requests where user_id = v_uid and request_key(name) = request_key(v_name)) then
+    return jsonb_build_object('ok', true, 'code', 'already');
+  end if;
+  if (select count(*) from facility_requests where user_id = v_uid and created_at > now() - interval '1 day') >= 10 then
+    return jsonb_build_object('ok', false, 'code', 'too_many');
+  end if;
+  insert into facility_requests (user_id, name, area) values (v_uid, v_name, v_area);
+  return jsonb_build_object('ok', true, 'code', 'received');
+end
+$$;
+revoke all on function public.submit_facility_request(text, text) from public, anon;
+grant execute on function public.submit_facility_request(text, text) to authenticated;
+
+-- 管理者：名前ごとにまとめて、多い順
+create or replace function public.admin_facility_requests()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_full_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(x) order by x.n desc, x.last_at desc), '[]'::jsonb) from (
+    select request_key(name) as key, min(name) as name, string_agg(distinct area, '、') as areas, count(*) as n, max(created_at) as last_at
+      from facility_requests where status = 'new' group by request_key(name) order by count(*) desc, max(created_at) desc limit 300) x);
+end
+$$;
+revoke all on function public.admin_facility_requests() from public, anon;
+grant execute on function public.admin_facility_requests() to authenticated;
+
+create or replace function public.admin_facility_request_done(p_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_full_admin() then return jsonb_build_object('ok', false, 'code', 'forbidden'); end if;
+  update facility_requests set status = 'done' where status = 'new' and request_key(name) = p_key;
+  return jsonb_build_object('ok', found);
+end
+$$;
+revoke all on function public.admin_facility_request_done(text) from public, anon;
+grant execute on function public.admin_facility_request_done(text) to authenticated;

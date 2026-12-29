@@ -3063,6 +3063,10 @@ begin
    where a.user_id = v_anon and t.user_id = v_uid and a.source = t.source and a.at_date = t.at_date
      and coalesce(a.campaign_id, '') = coalesce(t.campaign_id, '') and coalesce(a.facility_id, '') = coalesce(t.facility_id, '');
   update visit_sources set user_id = v_uid where user_id = v_anon;
+  -- 施設の追加リクエストも移す（同じ名前が両方にあればログイン先を残す）
+  delete from facility_requests a using facility_requests t
+   where a.user_id = v_anon and t.user_id = v_uid and request_key(a.name) = request_key(t.name);
+  update facility_requests set user_id = v_uid where user_id = v_anon;
   -- 匿名のうちに決めた表示名は、ログイン先にまだ表示名がなければ引き継ぐ
   insert into profiles (user_id, display_name)
     select v_uid, display_name from profiles where user_id = v_anon and display_name is not null

@@ -201,5 +201,72 @@ $$;
 revoke all on function public.admin_facility_request_done(text) from public, anon;
 grant execute on function public.admin_facility_request_done(text) to authenticated;
 
+-- ログインしたときの引き継ぎに、施設の追加リクエストを足す
+create or replace function public.finish_merge(p_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_anon uuid;
+  v_n    integer := 0;
+begin
+  if v_uid is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then
+    return jsonb_build_object('ok', false, 'code', 'not_signed_in');
+  end if;
+  delete from merge_tokens where token = p_token and created_at > now() - interval '1 hour'
+    returning anon_uid into v_anon;
+  if v_anon is null then
+    return jsonb_build_object('ok', false, 'code', 'bad_token');
+  end if;
+  if v_anon = v_uid then
+    return jsonb_build_object('ok', true, 'code', 'same_user', 'moved', 0);
+  end if;
+  -- 移す元は匿名ユーザーだけ（ログイン済みのアカウントのスタンプは動かさない）
+  if not exists (select 1 from auth.users where id = v_anon and is_anonymous) then
+    return jsonb_build_object('ok', false, 'code', 'not_anonymous');
+  end if;
+
+  -- 同じ施設（同じキャンペーン）のスタンプが両方にあれば、先に押した方を残す
+  delete from stamps t using stamps a
+   where t.user_id = v_uid and a.user_id = v_anon
+     and t.facility_id = a.facility_id and coalesce(t.campaign_id, '') = coalesce(a.campaign_id, '')
+     and a.stamped_at < t.stamped_at;
+  delete from stamps a using stamps t
+   where a.user_id = v_anon and t.user_id = v_uid
+     and a.facility_id = t.facility_id and coalesce(a.campaign_id, '') = coalesce(t.campaign_id, '');
+  update stamps set user_id = v_uid where user_id = v_anon;
+  get diagnostics v_n = row_count;
+  -- 来店の記録も移す（同じ日・同じ施設が両方にあれば1つにする）
+  delete from visits a using visits t
+   where a.user_id = v_anon and t.user_id = v_uid and a.facility_id = t.facility_id and a.visit_date = t.visit_date
+     and coalesce(a.campaign_id, '') = coalesce(t.campaign_id, '');
+  update visits set user_id = v_uid where user_id = v_anon;
+  update checkin_attempts set user_id = v_uid where user_id = v_anon;
+  -- 手渡し特典の受け取り記録も移す（両方にあればログイン先を残す）
+  delete from perk_receipts a using perk_receipts t
+   where a.user_id = v_anon and t.user_id = v_uid and a.campaign_id = t.campaign_id and a.tier_n = t.tier_n;
+  update perk_receipts set user_id = v_uid where user_id = v_anon;
+  -- 流入元の記録も移す（同じ日・同じ流入元が両方にあればログイン先を残す）
+  delete from visit_sources a using visit_sources t
+   where a.user_id = v_anon and t.user_id = v_uid and a.source = t.source and a.at_date = t.at_date
+     and coalesce(a.campaign_id, '') = coalesce(t.campaign_id, '') and coalesce(a.facility_id, '') = coalesce(t.facility_id, '');
+  update visit_sources set user_id = v_uid where user_id = v_anon;
+  -- 施設の追加リクエストも移す（同じ名前が両方にあればログイン先を残す）
+  delete from facility_requests a using facility_requests t
+   where a.user_id = v_anon and t.user_id = v_uid and request_key(a.name) = request_key(t.name);
+  update facility_requests set user_id = v_uid where user_id = v_anon;
+  -- 匿名のうちに決めた表示名は、ログイン先にまだ表示名がなければ引き継ぐ
+  insert into profiles (user_id, display_name)
+    select v_uid, display_name from profiles where user_id = v_anon and display_name is not null
+  on conflict (user_id) do update set display_name = excluded.display_name
+    where profiles.display_name is null;
+  delete from auth.users where id = v_anon and is_anonymous;  -- 空になった匿名ユーザーを消す
+  return jsonb_build_object('ok', true, 'code', 'merged', 'moved', v_n);
+end;
+$$;
+
 notify pgrst, 'reload schema';
 commit;

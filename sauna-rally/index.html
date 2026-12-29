@@ -973,18 +973,19 @@ async function tryStamp(fid, cid){
   const pre=prejudge(f,cid,Date.now());
   if(!pre.ok){ openFacility(fid,{cid,v:pre}); return; }
   // トップで取ったばかりの位置で押せるなら、取り直さずにすぐ押す
+  const fail=v=>{ if(S.view==="home") render(); openFacility(fid,{cid,v}); };   // 位置を取り直さないと画面が描き直されず、押したボタンが「確かめています…」のまま残るため
   const quick=S.pos&&!S.pos.demo&&Date.now()-S.pos.time<60000&&judge(f,cid,S.pos,Date.now()).ok;
   if(needsGPS(cid)&&!quick){ try{ await getPosition(); }catch(e){ openFacility(fid,{cid,v:{ok:false,code:"loc_error",msg:S.locError||"位置情報を取得できませんでした。"}}); return; } }
   const now=Date.now(), v=judge(f,cid,S.pos,now);
-  if(!v.ok){ openFacility(fid,{cid,v}); return; }
+  if(!v.ok){ fail(v); return; }
   const p=needsGPS(cid)?S.pos:null, wasNew=!gotSet().has(f.id); let isNew=pressState(f.id,cid,now)==="new";
   const s={fid:f.id,cid,t:now,date:jstDate(now),lat:p?+p.lat.toFixed(6):null,lng:p?+p.lng.toFixed(6):null,acc:p?Math.round(p.accuracy):null,dist:v.dist!=null?Math.round(v.dist):null,demo:!!(p&&p.demo)||!!(cid&&S.qr&&S.qr.demo)};
   if(SERVER.on && !s.demo){
     try{
       const r=await SERVER.checkin(f.id,cid,cid&&S.qr?S.qr.key:null,p);
-      if(!r.ok){ openFacility(fid,{cid,v:{ok:false,code:r.code,msg:SERVER_MSG[r.code]||"スタンプを押せませんでした。時間をおいてお試しください。"}}); return; }
+      if(!r.ok){ fail({ok:false,code:r.code,msg:SERVER_MSG[r.code]||"スタンプを押せませんでした。時間をおいてお試しください。"}); return; }
       s.dist=r.distance_m; isNew=r.code!=="visit";
-    }catch(e){ openFacility(fid,{cid,v:{ok:false,code:"network",msg:"通信できませんでした。電波のよい場所でもう一度お試しください。"}}); return; }
+    }catch(e){ fail({ok:false,code:"network",msg:"通信できませんでした。電波のよい場所でもう一度お試しください。"}); return; }
   }
   if(isNew) S.stamps.push(s); S.visits.push({...s}); if(cid) S.qr=null; save();
   closeLayer(); celebrate(f,s,wasNew,isNew); if(S.view==="camp") rerenderCamp(); else render();
@@ -1351,7 +1352,7 @@ async function stampImage(f,t){
   return new File([blob],"sauna-stamp.jpg",{type:"image/jpeg"});
 }
 const SHARE_IMG={};   // 押した直後に作っておく（共有メニューは、タップから間が空くと開けないため）
-function prepShare(f,t){ const k=f.id+"|"+fmtDate(t); return SHARE_IMG[k]=SHARE_IMG[k]||{p:stampImage(f,t).then(x=>SHARE_IMG[k].file=x,e=>{ console.warn("share",e); })}; }
+function prepShare(f,t){ const k=f.id+"|"+fmtDate(t); return SHARE_IMG[k]=SHARE_IMG[k]||{p:stampImage(f,t).then(x=>SHARE_IMG[k].file=x,e=>{ console.warn("share",e); delete SHARE_IMG[k]; })}; }
 async function shareStamp(f,t,btn){
   if(!f) return; const it=prepShare(f,t), text=`${f.short}でスタンプを押しました！ #サウコレ #サウナコレクション`;
   if(!it.file){ btn.disabled=true; await Promise.race([it.p,new Promise(r=>setTimeout(r,2500))]); btn.disabled=false; }
@@ -1835,6 +1836,7 @@ function openBaseStamp(fid){
   S.stampOpen=null;
   const days=visitDays(fid), ps=pressState(fid,null,Date.now()), ng=GRADES.find(g=>g.n>days.length);
   const idx=collection().findIndex(s=>s.fid===fid)+1, today=fmtDate(st.t)===fmtDate(Date.now()), c=st.cid?campById(st.cid):null;
+  const shareT=Date.parse(days[days.length-1]+"T12:00:00+09:00")||st.t; prepShare(f,shareT);
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(f.short)}のスタンプ"><div class="grab"></div>
     <div class="small" style="font-weight:700;color:var(--navy)"><span class="tag">スタンプ帳</span>サウナコレクション</div>
     <div class="stamp-big">${stampSVG(f,{date:st.t,k:"sp"})}</div>
@@ -1844,7 +1846,7 @@ function openBaseStamp(fid){
     ${repeatOK()?facCardHTML(f,{k:"sc"}):""}
     <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
     ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" style="margin-top:12px">スタンプを押す</button>`:""}
-    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${Date.parse(days[days.length-1]+"T12:00:00+09:00")||st.t}">${icoShare}シェアする</button><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}シェアする</button><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
 function fmtYMDHM(t){ const d=new Date(t+9*3600e3); return `${d.getUTCFullYear()}年${d.getUTCMonth()+1}月${d.getUTCDate()}日 ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2,"0")}`; }
@@ -1960,13 +1962,14 @@ function openRequest(name){
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   $("#reqForm").addEventListener("submit",async e=>{
     e.preventDefault(); const fm=e.currentTarget, er=$("#reqErr"), b=$("#reqSend"), show=m=>{ er.hidden=false; er.textContent=m; b.disabled=false; b.textContent="リクエストする"; };
+    const fmFail=m=>fm.isConnected?show(m):toast(m);   // 送信中に画面を閉じて別の画面を開いていたら、そちらは触らず下に出す
     const nm=fm.elements.name.value.trim(); if(nm.length<2) return show("サウナの名前を入れてください。");
     b.disabled=true; b.textContent="送信しています…";
     try{
       const {data,error}=await SERVER.client.rpc("submit_facility_request",{p_name:nm,p_area:fm.elements.area.value.trim()||null}); if(error) throw error;
-      if(!data||!data.ok) return show(data&&data.code==="too_many"?"今日はたくさんリクエストをいただきました。明日またお送りください。":"送れませんでした。サウナの名前を確かめてください。");
-      closeLayer(); toast("リクエストを受け付けました。ありがとうございます");
-    }catch(x){ console.warn(x); show("送れませんでした。電波のよい場所でもう一度お試しください。"); }
+      if(!data||!data.ok) return fmFail(data&&data.code==="too_many"?"今日はたくさんリクエストをいただきました。明日またお送りください。":"送れませんでした。サウナの名前を確かめてください。");
+      if(fm.isConnected) closeLayer(); toast("リクエストを受け付けました。ありがとうございます");
+    }catch(x){ console.warn(x); fmFail("送れませんでした。電波のよい場所でもう一度お試しください。"); }
   });
 }
 /* マイページ：お問い合わせ。フォームの内容は submit_contact で contacts に保存し、設定ページの「お問い合わせ」タブで見る。

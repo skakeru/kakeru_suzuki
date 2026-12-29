@@ -550,10 +550,12 @@ function byVisits(c){ return !!c && c.countBy==="visits"; }
 function campStamps(cid){ return (byVisits(campById(cid))?S.visits:S.stamps).filter(s=>s.cid===cid).sort((a,b)=>a.t-b.t); }
 /* 来た日の一覧（同じ日はキャンペーンの分とあわせて1回） */
 function visitDays(fid){ return [...new Set(S.visits.filter(v=>v.fid===fid).map(v=>v.date))].sort(); }
+/* 2回目以降の来店スタンプを出すか：本番はまず運営メンバーだけ（サーバーの visits_open() と同じ。2026-12-30）。ステージングとデモは全員 */
+function repeatOK(){ return !SERVER.on||S.demo||(SERVER.visitsOn&&(STAGING||SERVER.isAdmin)); }
 /* 押せる状態：new＝はじめて、visit＝2回目以降（今日はまだ）、today＝今日はもう押した、already＝もう押せない（サーバーが来店の記録にまだ対応していないとき） */
 function pressState(fid,cid,now){
   if(!S.stamps.some(s=>s.fid===fid&&(!cid||s.cid===cid))) return "new";
-  if(SERVER.on&&!SERVER.visitsOn&&!S.demo) return "already";
+  if(!repeatOK()&&!byVisits(campById(cid))) return "already";
   const d=jstDate(now); return S.visits.some(v=>v.fid===fid&&v.date===d&&(!cid||v.cid===cid))?"today":"visit";
 }
 function canPress(fid,cid){ return ["new","visit"].includes(pressState(fid,cid||null,Date.now())); }
@@ -1685,7 +1687,7 @@ function openBaseStamp(fid){
     <div class="stamp-big">${stampSVG(f,{date:st.t,k:"sp"})}</div>
     <h3 style="margin:4px 0 0;text-align:center">${esc(f.name)}</h3>
     <div class="stamp-when"><span class="small muted">はじめて押した日時</span><b class="num">${fmtYMDHM(st.t)}</b>${today?`<span class="today">今日</span>`:""}${st.demo?`<span class="small muted">（デモ）</span>`:""}</div>
-    <div class="vcount">この施設の来店 <b class="num">${days.length}</b> 回${ng&&ps!=="already"?`<br><span class="small muted">あと${ng.n-days.length}回で、スタンプが${ng.name}に育ちます</span>`:""}</div>
+    ${!repeatOK()?"":`<div class="vcount">この施設の来店 <b class="num">${days.length}</b> 回${ng&&ps!=="already"?`<br><span class="small muted">あと${ng.n-days.length}回で、スタンプが${ng.name}に育ちます</span>`:""}</div>`}
     ${days.length>1?`<div class="vlist num" aria-label="来店した日">${days.slice(-10).reverse().map(d=>`<span>${d.replace(/-/g,".")}</span>`).join("")}${days.length>10?`<span>ほか${days.length-10}回</span>`:""}</div>`:""}
     <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
     ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" style="margin-top:12px">今日の来店スタンプを押す</button>`:""}
@@ -1740,13 +1742,14 @@ function myStatsHTML(){
   const got=gotSet(), prefs=new Set([...got].map(id=>S.F[id]&&S.F[id].pref).filter(Boolean));
   const camps=S.campaigns.filter(c=>campStamps(c.id).length||phase(c,Date.now())!=="after");
   return `<div class="card"><h2>わたしの記録</h2>
-    <div class="mystats"><div><b class="num">${got.size}</b><span>施設</span></div><div><b class="num">${prefs.size}</b><span>都道府県</span></div><div><b class="num">${S.stamps.length}</b><span>スタンプ</span></div><div><b class="num">${visitTotal()}</b><span>来店</span></div></div>
+    <div class="mystats"${repeatOK()?"":' style="grid-template-columns:repeat(3,1fr)"'}><div><b class="num">${got.size}</b><span>施設</span></div><div><b class="num">${prefs.size}</b><span>都道府県</span></div><div><b class="num">${S.stamps.length}</b><span>スタンプ</span></div>${repeatOK()?`<div><b class="num">${visitTotal()}</b><span>来店</span></div>`:""}</div>
     ${camps.length?`<div class="rows" style="margin-top:10px">${camps.map(c=>`<button class="row" data-camp="${c.id}" style="grid-template-columns:1fr auto"><span style="min-width:0"><span class="nm">${esc(c.name)}</span><br><span class="meta">${fmtJP(c.start)}〜${fmtJP(c.end)}</span></span><span class="pill">${campStamps(c.id).length}個</span></button>`).join("")}</div>`:""}
     <div style="margin-top:10px"><button class="btn btn-line btn-block" data-view="book">スタンプ帳を見る</button></div></div>`;
 }
 function visitTotal(){ return new Set(S.visits.map(v=>v.fid+"|"+v.date)).size; }
 /* マイページ：サ活カレンダー（スタンプを押した日。月ごと・日を押すとその日の施設） */
 function calendarHTML(){
+  if(!repeatOK()) return "";
   const cur=jstDate(Date.now()).slice(0,7), m=S.calM||cur, [y,mo]=m.split("-").map(Number);
   const by={}; for(const v of S.visits) if(S.F[v.fid]&&v.date.startsWith(m)){ (by[v.date]=by[v.date]||new Map()).set(v.fid,v); }
   const first=new Date(Date.UTC(y,mo-1,1)).getUTCDay(), last=new Date(Date.UTC(y,mo,0)).getUTCDate(), today=jstDate(Date.now());

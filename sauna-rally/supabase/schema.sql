@@ -2793,6 +2793,18 @@ as $$
 $$;
 revoke all on function public.camp_presses(text) from public, anon, authenticated;
 
+-- 2回目以降の来店スタンプを押せる人（2026-12-30）：まず運営メンバーだけ。一般の人は今までどおり1施設1つ（already）。
+-- 全員に開くときは、中身を select true に変え、index.html の repeatOK() と、プライバシーポリシー・利用規約・FAQ の追加文も一緒に出す。
+-- ステージングは staging.visits_open() が true を返す（build.sql）
+create or replace function public.visits_open()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$ select public.is_admin() $$;
+revoke all on function public.visits_open() from public, anon, authenticated;
+
 -- 押印：同じ施設でも日が変われば「来店」として残す。今日の分がもうあれば today
 create or replace function public.stamp_checkin(p_facility text, p_campaign text, p_key text, p_lat double precision, p_lng double precision, p_accuracy double precision)
 returns jsonb
@@ -2839,6 +2851,8 @@ begin
 
   if v_f.id is null then
     v_res := 'unknown_facility';
+  elsif p_campaign is null and v_had and not public.visits_open() then
+    v_res := 'already';
   elsif p_campaign is null and v_done then
     v_res := 'today';
   elsif p_campaign is not null and not exists (
@@ -2851,6 +2865,8 @@ begin
   elsif p_campaign is not null and coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then
     -- 2026-12-20 キャンペーンのスタンプはログイン（LINE/Google）した人だけ。ふだんのスタンプはログインなしでも押せる
     v_res := 'login_required';
+  elsif p_campaign is not null and v_had and not public.visits_open() and coalesce(v_c.config->>'countBy', '') <> 'visits' then
+    v_res := 'already';
   elsif p_campaign is not null and v_done then
     v_res := 'today';
   elsif p_campaign is not null and (select require_qr from campaigns where id = p_campaign) and coalesce(p_key, '') = '' then

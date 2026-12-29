@@ -68,26 +68,33 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .next{margin-top:8px;font-size:12px;color:var(--muted)}
 
 /* TOP：プラットフォームのファーストビュー（2026-12-21 Kakeru：キャンペーンのKVではなく、サウナコレクションのスタンプラリーだと分かる入口に） */
-.hero{position:relative;overflow:hidden;border-radius:20px;background:radial-gradient(120% 90% at 100% 0%,#1F4A9E 0%,rgba(31,74,158,0) 60%),linear-gradient(160deg,#0D2B6B 0%,#0A2154 100%);color:#fff;padding:22px 20px 20px;box-shadow:0 10px 28px rgba(13,43,107,.25)}
-.hero .hlogo{position:absolute;right:4px;top:14px;width:116px;height:74px;object-fit:cover;transform:rotate(8deg)}
-@media (max-width:374px){.hero .hlogo{width:104px;height:68px;top:12px}}
+.hero{position:relative;overflow:hidden;border-radius:20px;background:radial-gradient(120% 90% at 100% 0%,#1F4A9E 0%,rgba(31,74,158,0) 60%),linear-gradient(160deg,#0D2B6B 0%,#0A2154 100%);color:#fff;padding:16px 16px 14px;box-shadow:0 10px 28px rgba(13,43,107,.25)}
+.hero .hlogo{position:absolute;right:2px;top:8px;width:92px;height:60px;object-fit:cover;transform:rotate(8deg)}
+@media (max-width:374px){.hero .hlogo{width:80px;height:52px}}
 .hero h1 span{white-space:nowrap}
-.hero h1{margin:22px 0 10px;font-size:25px;line-height:1.35;font-weight:900;letter-spacing:.01em}
+.hero h1{margin:8px 0 6px;font-size:21px;line-height:1.35;font-weight:900;letter-spacing:.01em}
 .hero h1 em{font-style:normal;color:var(--sky)}
-.hero .lead{margin:0;font-size:13px;line-height:1.7;opacity:.88}
-.fan{position:relative;height:118px;margin:16px -4px 6px}
-.fan .fs{position:absolute;top:0;width:100px;height:100px;border-radius:50%;background:#FBFAF6;box-shadow:0 6px 16px rgba(0,0,0,.28);padding:2px}
+.hero .lead{margin:0;font-size:12px;line-height:1.6;opacity:.88}
+/* TOPのヒーローは低く（2026-12-29 Kakeru：すぐ下の「ちかくのサウナ」からワンタップで押せるのを優先） */
+.fan{display:flex;margin:10px 0 0;padding-left:8px}
+.fan .fs{width:54px;height:54px;border-radius:50%;background:#FBFAF6;box-shadow:0 3px 8px rgba(0,0,0,.28);padding:1px;margin-left:-8px;flex:none}
 .fan .fs svg{width:100%;height:100%;display:block}
-.fan .fs:nth-child(1){left:0;top:14px;transform:rotate(-12deg)}
-.fan .fs:nth-child(2){left:calc(25% - 22px);top:2px;transform:rotate(5deg)}
-.fan .fs:nth-child(3){left:calc(50% - 50px);top:16px;transform:rotate(-4deg);z-index:2}
-.fan .fs:nth-child(4){right:calc(25% - 22px);top:0;transform:rotate(9deg)}
-.fan .fs:nth-child(5){right:0;top:14px;transform:rotate(-7deg)}
-@media (max-width:380px){.fan .fs{width:84px;height:84px}.fan{height:104px}.fan .fs:nth-child(3){left:calc(50% - 42px)}}
-.hcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
-.hcta .btn{min-height:46px;font-size:14px;padding:10px 8px}
+.fan .fs:nth-child(odd){transform:rotate(-8deg)} .fan .fs:nth-child(even){transform:rotate(7deg) translateY(-3px)}
+.near h2{margin-bottom:6px}
+.nrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.nrow:first-child{border-top:0}
+.nr-info{appearance:none;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:center;min-width:0}
+.nr-info .mini{width:48px;height:48px}
+.nr-info .nm{font-weight:700;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.nr-info .meta{font-size:12px;color:var(--muted)}
+.nr-push{min-height:44px;padding:8px 16px;font-size:14px;border-radius:12px;white-space:nowrap;background:var(--ok);color:#fff;box-shadow:0 3px 10px rgba(22,162,122,.3)}
+.nr-push:hover{background:#12906C}
+.near-loc{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.near-loc .linkbtn{margin-left:auto;font-size:12px;white-space:nowrap}
+.near-go{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.near-go .btn{min-height:48px;font-size:14px;padding:10px 8px}
 .btn-wline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
-.sec-h .ico,.hcta .ico{width:18px;height:18px;flex:none}
+.sec-h .ico,.near .ico,.near-go .ico{width:18px;height:18px;flex:none}
 .sec-h .sub{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted)}
 .sec-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.6}
 .ways{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1315,17 +1322,6 @@ function rowHTML({f,d}){
     <span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${esc(REGION[f.region].name)}${d!=null?"・"+fmtDist(d):""}${cs.length?`・<span style="color:#8A5A08">キャンペーン対象</span>`:""}${isSaucolle(f)?`・<span style="color:#1F6FB2">サウコレ！紹介</span>`:""}</span></span>
     <span class="pill ${st.cls}">${st.txt}</span></button>`;
 }
-function locHTML(){
-  const p=S.pos; let state;
-  if(S.locState==="wait") state=`<span class="dot wait"></span>現在地を取得しています…`;
-  else if(p&&p.demo) state=`<span class="dot ok"></span>デモ位置：${esc(nearestName(p))}の近く（誤差±${Math.round(p.accuracy)}m）`;
-  else if(S.locState==="ok"&&p) state=`<span class="dot ${p.accuracy<=RULES.maxAccuracy?"ok":"ng"}"></span>現在地を取得しました（誤差±${Math.round(p.accuracy)}m・${fmtTime(p.time)}）`;
-  else if(S.locState==="error"||S.locState==="unsupported") state=`<span class="dot ng"></span>${esc(S.locError)}`;
-  else state=`<span class="dot"></span>施設の近くで現在地を取得すると、スタンプを押せます。`;
-  return `<div class="card"><h2>${icoPin}現在地</h2>
-    <div class="loc"><div class="loc-state">${state}</div><button class="btn btn-primary" id="locate">${S.locState==="ok"?"取り直す":"現在地を取得"}</button></div>
-    ${S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():""}</div>`;
-}
 function demoBoxHTML(){
   const opts=S.facilities.filter(f=>!f.pending).map(f=>`<option value="${f.id}">${esc(REGION[f.region].name)}｜${esc(f.short)}</option>`).join("");
   return `<div style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)">
@@ -1397,9 +1393,8 @@ function heroHTML(){
   return `<section class="hero" aria-label="サウナコレクションスタンプラリーとは">
     <img class="hlogo" src="https://sauna-collection.vercel.app/saucolle_icon.png" alt="サウコレ！" onerror="this.remove()">
     <h1><span>全国のサウナで、</span><br><span><em>スタンプ</em>をコレクション</span></h1>
-    <p class="lead">サウコレ！が紹介してきたサウナを中心に、施設ごとのオリジナルスタンプを集めよう！<br>行ったサウナの近くで現在地をONにするだけ。</p>
+    <p class="lead">施設ごとのオリジナルスタンプを集めよう！</p>
     <div class="fan" aria-hidden="true">${heroStamps()}</div>
-    <div class="hcta"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-wline" data-view="book">スタンプ帳を見る</button></div>
   </section>`;
 }
 function waysHTML(){
@@ -1430,10 +1425,35 @@ function areasHTML(){
     const g=fl.filter(f=>got.has(f.id)).length;
     return `<button class="area" data-area="${r.id}"><i style="background:${r.ink}"></i><b>${esc(r.name)}</b><span class="num">${g?`${g}/`:""}${fl.length}施設</span></button>`; }).join("")}</div></section>`;
 }
+/* TOP：ちかくのサウナ3件。押せる施設はその場の「押す」1タップで押す（2026-12-29 Kakeru） */
+function nearRowHTML({f,d}){
+  const now=Date.now(), v=S.pos?judge(f,null,S.pos,now):null, ps=pressState(f.id,null,now), fs=firstStamp(f.id);
+  const act=v&&v.ok?`<button class="btn nr-push" data-push="${f.id}">${ps==="visit"?"来店を押す":"押す"}</button>`
+    :ps==="today"?`<span class="pill done">今日は押した</span>`:ps==="already"?`<span class="pill done">取得済み</span>`
+    :v&&v.code==="daily_limit"?`<span class="pill far">今日は上限</span>`:`<span class="pill far">${fs?"取得済み":"範囲外"}</span>`;
+  return `<div class="nrow"><button class="nr-info" data-open="${f.id}"><span class="mini">${stampSVG(f,{date:fs?.t,k:"n"})}</span>
+    <span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${d!=null?fmtDist(d)+"・":""}${esc(f.pref||REGION[f.region].name)}</span></span></button>${act}</div>`;
+}
+function nearHTML(){
+  const today=jstDate(Date.now()), p=S.pos;
+  let body, loc="";
+  if(p){
+    body=withDist(S.facilities.filter(f=>!f.pending)).sort((a,b)=>a.d-b.d).slice(0,3).map(nearRowHTML).join("");
+    const st=p.demo?`デモ位置：${esc(nearestName(p))}の近く`:`現在地 ${fmtTime(p.time)}（誤差±${Math.round(p.accuracy)}m）`;
+    loc=`<div class="near-loc"><span class="dot ${p.demo||p.accuracy<=RULES.maxAccuracy?"ok":"ng"}"></span><span>${st}</span><button class="linkbtn" id="locate">取り直す</button></div>`;
+  } else {
+    const msg=S.locState==="wait"?"現在地を取得しています…":(S.locState==="error"||S.locState==="unsupported")?esc(S.locError):"現在地をONにすると、近いサウナが出て、その場でスタンプを押せます。";
+    body=`<p class="small muted" style="margin:0 0 10px">${msg}</p><button class="btn btn-primary btn-block btn-stamp" id="locate" ${S.locState==="wait"?"disabled":""}>${icoPin}現在地をONにする</button>`;
+  }
+  const demo=S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():"";
+  return `<div class="card near"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2>${body}${loc}${demo}</div>
+  <div class="near-go"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-line" data-view="book">スタンプ帳を見る</button></div>`;
+}
 function renderHome(){
   const n=gotSet().size, total=S.facilities.length, C=2*Math.PI*42, pct=total?n/total:0, today=jstDate(Date.now());
-  const near=S.pos?withDist(S.facilities.filter(f=>!f.pending)).sort((a,b)=>a.d-b.d).slice(0,6).map(rowHTML).join(""):`<div class="empty">現在地を取得すると、近い施設から順に表示します。</div>`;
   $("#view-home").innerHTML=`${heroHTML()}
+  ${nearHTML()}
+  ${campListHTML()}
   <div class="card"><div class="rally">
     <div class="ring" aria-label="${n}/${total}施設"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#E4EBF3" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--sky)" stroke-width="9" stroke-linecap="round" ${n?"":"hidden"} stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}"/></svg>
       <div class="val"><b class="num">${n}</b><span class="num">/ ${total} 施設</span></div></div>
@@ -1441,9 +1461,6 @@ function renderHome(){
       <div class="next">${n?"次のサウナでも、近くで現在地を取得して押しましょう。":"まずは近くのサウナを探して、1つ目のスタンプを押してみましょう。"}</div></div></div></div>
   ${playHTML()}
   ${waysHTML()}
-  ${campListHTML()}
-  ${locHTML()}
-  <div class="card"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2><div class="rows">${near}</div></div>
   ${areasHTML()}`;
   const cl=$("#campList"), dots=$("#campDots");
   if(cl&&dots) cl.addEventListener("scroll",()=>{ const x=cl.scrollLeft+cl.clientWidth/2; let b=0,bd=1e9; [...cl.children].forEach((c,i)=>{ const d=Math.abs(c.offsetLeft+c.offsetWidth/2-x); if(d<bd){bd=d;b=i;} }); [...dots.children].forEach((d,j)=>d.classList.toggle("on",j===b)); },{passive:true});

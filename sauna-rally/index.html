@@ -91,10 +91,11 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 .nr-push:hover{background:#12906C}
 .near-loc{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
 .near-loc .linkbtn{margin-left:auto;font-size:12px;white-space:nowrap}
-.hcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.hcta .btn{min-height:44px;font-size:14px;padding:8px 8px}
+/* 探す・スタンプ帳は「ちかくのサウナ」の下（2026-12-30 Kakeru：いちばん押してほしいのは位置ONとスタンプを押す） */
+.near-go{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.near-go .btn{min-height:46px;font-size:14px;padding:8px}
 .btn-wline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
-.sec-h .ico,.near .ico,.hcta .ico{width:18px;height:18px;flex:none}
+.sec-h .ico,.near .ico,.near-go .ico{width:18px;height:18px;flex:none}
 .sec-h .sub{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted)}
 .sec-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.6}
 .ways{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1395,7 +1396,6 @@ function heroHTML(){
     <h1><span>全国のサウナで、</span><br><span><em>スタンプ</em>をコレクション</span></h1>
     <p class="lead">施設ごとのオリジナルスタンプを集めよう！</p>
     <div class="fan" aria-hidden="true">${heroStamps()}</div>
-    <div class="hcta"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-wline" data-view="book">スタンプ帳を見る</button></div>
   </section>`;
 }
 function waysHTML(){
@@ -1448,7 +1448,7 @@ function nearHTML(){
   }
   const demo=S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():"";
   return `<div class="card near"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2>${body}${loc}${demo}</div>
-`;
+  <div class="near-go"><button class="btn btn-line" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-line" data-view="book">スタンプ帳を見る</button></div>`;
 }
 function renderHome(){
   const n=gotSet().size, total=S.facilities.length, C=2*Math.PI*42, pct=total?n/total:0, today=jstDate(Date.now());

@@ -905,33 +905,45 @@ function locateBest(){
   return new Promise((res,rej)=>{
     let best=null, id=null, timer=null, over=false;
     const end=()=>{ if(over) return; over=true; clearTimeout(timer); if(id!=null) navigator.geolocation.clearWatch(id); };
-    navigator.geolocation.getCurrentPosition(p=>{
+    const got=p=>{
       if(p.coords.accuracy<=RULES.goodAccuracy) return res(p);
       best=p; timer=setTimeout(()=>{ end(); res(best); },RULES.waitBetterMs);
       id=navigator.geolocation.watchPosition(q=>{ if(over) return; if(q.coords.accuracy<best.coords.accuracy) best=q; if(best.coords.accuracy<=RULES.goodAccuracy){ end(); res(best); } },()=>{},{enableHighAccuracy:true,maximumAge:0});
       if(over) navigator.geolocation.clearWatch(id);
-    },rej,{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    };
+    navigator.geolocation.getCurrentPosition(got,e=>{
+      if(e.code===1) return rej(e);
+      navigator.geolocation.getCurrentPosition(got,rej,{enableHighAccuracy:false,timeout:8000,maximumAge:30000});   // 精密な位置が取れないときは、Wi-Fiなどの粗い位置で
+    },{enableHighAccuracy:true,timeout:10000,maximumAge:0});
   });
 }
 /* 位置情報を一度許可した人は、トップを開いたら自動で現在地を取る（2026-12-30）。はじめての人に、いきなり許可を求める画面は出さない。
-   Safari は許可済みでも "prompt" と答えることがあるので、この端末で前に取れたかどうか（LOC_OK_KEY）も見る */
+   Safari の permissions.query は当てにならない（許可済みでも "prompt" と答える。WebKit bug 275479）ので、この端末で前に取れたかどうか（LOC_OK_KEY）も見る */
 const LOC_OK_KEY="saucolle-loc-ok";
 function locFlag(v){ try{ if(v===undefined) return localStorage.getItem(LOC_OK_KEY)==="1"; v?localStorage.setItem(LOC_OK_KEY,"1"):localStorage.removeItem(LOC_OK_KEY); }catch(e){} return false; }
-async function autoLocate(){
-  const ready=()=>S.view==="home"&&!S.demo&&!document.hidden&&S.locState!=="wait"&&!$("#layer").innerHTML&&!document.querySelector(".get,.scan")&&!(S.pos&&Date.now()-S.pos.time<RULES.maxAgeMs);
-  if(!ready()||!("geolocation" in navigator)) return;
-  let st=""; try{ st=(await navigator.permissions.query({name:"geolocation"})).state; }catch(e){}
-  if(st==="denied"||(st!=="granted"&&!locFlag())||!ready()) return;
-  try{ await getPosition(); }
-  catch(e){ if(S.locState==="error"&&e&&e.code===1) locFlag(false); if(!S.pos){ S.locState="idle"; S.locError=""; } if(S.view==="home") render(); }   // 自動で取れなかったときは、エラーを出さずボタンに戻す
+async function locAllowed(){ if(!("geolocation" in navigator)) return false; let st=""; try{ st=(await navigator.permissions.query({name:"geolocation"})).state; }catch(e){} return st==="granted"||(st!=="denied"&&locFlag()); }
+/* 起動の通信（数秒かかる）を待たずに、先に現在地を取り始める。結果は autoLocate() が使う。QR・ログインの戻り・別の画面を開いたときはしない */
+let EARLY=null;
+async function earlyLocate(){
+  const h=location.hash.slice(1); if((h&&h!=="home")||document.hidden||S.demo||DEMO_URL||["c","s","code","error","mt","lg"].some(k=>new URLSearchParams(location.search).has(k))) return;
+  if(await locAllowed()&&S.locState==="idle"){ const t=Date.now(), j=locateBest(); EARLY=j; j.t=t; j.catch(()=>{ j.ms=Date.now()-t; }); }
 }
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden) autoLocate(); });
+/* again=開き直した・戻ってきたとき。画面の移動だけのときは、一度取れなかったら繰り返さない */
+async function autoLocate(again){
+  const ready=()=>S.view==="home"&&!S.demo&&!document.hidden&&S.locState!=="wait"&&(again||S.locState!=="error")&&!document.querySelector(".get,.scan")&&!(S.pos&&Date.now()-S.pos.time<RULES.maxAgeMs);
+  if(!S.booted||!ready()||!await locAllowed()||!ready()) return;
+  const t=Date.now(), early=EARLY;
+  try{ await getPosition(); }catch(e){ if(e&&e.code===1&&((early&&early.ms)||Date.now()-t)>800) locFlag(false); }   // 利用者が確認画面で断ったときだけ、次から自動で聞かない（一瞬で断られたのは端末側の都合なので、次も試す）
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) autoLocate(true); });
+window.addEventListener("pageshow",e=>{ if(e.persisted) autoLocate(true); });
 function getPosition(){
   if(S.demo && S.pos && S.pos.demo){ S.pos.time=Date.now(); return Promise.resolve(S.pos); }
   if(!("geolocation" in navigator)){ S.locState="unsupported"; S.locError="この端末・ブラウザでは位置情報が使えません。位置情報をオンにするか、別のブラウザでお試しください。"; render(); return Promise.reject(); }
   S.locState="wait"; S.locError=""; render();
   return new Promise((res,rej)=>{
-    locateBest().then(p=>{
+    const job=EARLY&&Date.now()-EARLY.t<30000?EARLY:locateBest(); EARLY=null;   // 起動時に取った位置は、30秒を過ぎたら使わない
+    job.then(p=>{
       S.pos={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy,time:Date.now(),demo:false};
       S.locState="ok"; locFlag(true); render(); res(S.pos);
     },err=>{
@@ -1531,7 +1543,7 @@ function nearHTML(){
     loc=`<div class="near-loc"><span class="dot ${p.demo||p.accuracy<=RULES.maxAccuracy?"ok":"ng"}"></span><span>${st}</span><button class="linkbtn" id="locate" ${S.locState==="wait"?"disabled":""}>${S.locState==="wait"?"取得中…":"取り直す"}</button></div>${!p.demo&&p.accuracy>RULES.maxAccuracy?`<div class="verdict info" style="margin:8px 0 0">${esc(accuracyMsg(p.accuracy))}</div>`:""}`;
   } else {
     const msg=S.locState==="wait"?"現在地を取得しています…":(S.locState==="error"||S.locState==="unsupported")?esc(S.locError):"現在地をONにすると、近いサウナが出て、その場でスタンプを押せます。";
-    body=`<p class="small muted" style="margin:0 0 10px">${msg}</p><button class="btn btn-primary btn-block btn-stamp" id="locate" ${S.locState==="wait"?"disabled":""}>${icoPin}現在地をONにする</button>`;
+    body=`<p class="small muted" style="margin:0 0 10px">${msg}</p><button class="btn btn-primary btn-block btn-stamp" id="locate" ${S.locState==="wait"?"disabled":""}>${icoPin}${S.locState==="wait"?"現在地を確かめています…":"現在地をONにする"}</button>`;
   }
   const demo=S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():"";
   return `<div class="card near"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2>${body}${loc}${demo}</div>
@@ -2119,6 +2131,7 @@ function go(view, campId){
   const h="#"+view+(view==="camp"&&S.campId?"/"+S.campId:"");
   if(location.hash!==h) history.replaceState(null,"",location.pathname+location.search+h);
   clearMaps(); $("#view-camp").innerHTML=""; $("#view-map").innerHTML=""; closeLayer(); render(); window.scrollTo(0,0);
+  if(view==="home") autoLocate();   // ほかの画面から開いて、あとでトップに来たときも
 }
 function route(){
   const [v,id]=location.hash.slice(1).split("/");
@@ -2254,7 +2267,7 @@ async function loadCampaigns(){
 
 /* ============ 起動 ============ */
 (async function start(){
-  load();
+  load(); earlyLocate();
   try{ S.facilities=await (await fetch("facilities.json")).json(); }catch(e){ S.facilities=window.FACILITIES||[]; }
   S.F=Object.fromEntries(S.facilities.map(f=>[f.id,f]));
   try{ S.campaigns=(await (await fetch("campaigns.json")).json()).filter(c=>c.published!==false).map(campNorm); }catch(e){ S.campaigns=[]; }
@@ -2270,7 +2283,7 @@ async function loadCampaigns(){
   if(SERVER.on) await loadCampaigns();
   if(NOTICE) setTimeout(()=>toast(NOTICE),300);
   recordArrival();
-  setTimeout(autoLocate,0);   // このあとの route() / QR の処理が済んでから
+  S.booted=true;   // このあとの route() でトップを開くと autoLocate() が動く
   if(SERVER.openLoginAfterInit&&!SERVER.isMember()) setTimeout(()=>{ openLogin(); toast(extMergeToken()?"Googleでログインすると、アプリ内で押したスタンプも引き継がれます":"Googleでログインしてください"); },400);
   const q=readQRParam();
   if(q){ if(!handleQR(q)) go("home"); }

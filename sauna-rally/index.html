@@ -921,12 +921,12 @@ function locateBest(){
    Safari の permissions.query は当てにならない（許可済みでも "prompt" と答える。WebKit bug 275479）ので、この端末で前に取れたかどうか（LOC_OK_KEY）も見る */
 const LOC_OK_KEY="saucolle-loc-ok";
 function locFlag(v){ try{ if(v===undefined) return localStorage.getItem(LOC_OK_KEY)==="1"; v?localStorage.setItem(LOC_OK_KEY,"1"):localStorage.removeItem(LOC_OK_KEY); }catch(e){} return false; }
-async function locAllowed(){ if(!("geolocation" in navigator)) return false; if(locFlag()) return true; try{ return (await navigator.permissions.query({name:"geolocation"})).state==="granted"; }catch(e){ return false; } }
+async function locAllowed(){ if(!("geolocation" in navigator)) return false; let st=""; try{ st=(await navigator.permissions.query({name:"geolocation"})).state; }catch(e){} return st==="granted"||(st!=="denied"&&locFlag()); }
 /* 起動の通信（数秒かかる）を待たずに、先に現在地を取り始める。結果は autoLocate() が使う。QR・ログインの戻り・別の画面を開いたときはしない */
 let EARLY=null;
 async function earlyLocate(){
   const h=location.hash.slice(1); if((h&&h!=="home")||document.hidden||S.demo||DEMO_URL||["c","s","code","error","mt","lg"].some(k=>new URLSearchParams(location.search).has(k))) return;
-  if(await locAllowed()&&S.locState==="idle"){ const t=Date.now(), j=locateBest(); EARLY=j; j.catch(()=>{ j.ms=Date.now()-t; }); }
+  if(await locAllowed()&&S.locState==="idle"){ const t=Date.now(), j=locateBest(); EARLY=j; j.t=t; j.catch(()=>{ j.ms=Date.now()-t; }); }
 }
 /* again=開き直した・戻ってきたとき。画面の移動だけのときは、一度取れなかったら繰り返さない */
 async function autoLocate(again){
@@ -942,7 +942,7 @@ function getPosition(){
   if(!("geolocation" in navigator)){ S.locState="unsupported"; S.locError="この端末・ブラウザでは位置情報が使えません。位置情報をオンにするか、別のブラウザでお試しください。"; render(); return Promise.reject(); }
   S.locState="wait"; S.locError=""; render();
   return new Promise((res,rej)=>{
-    const job=EARLY||locateBest(); EARLY=null;
+    const job=EARLY&&Date.now()-EARLY.t<30000?EARLY:locateBest(); EARLY=null;   // 起動時に取った位置は、30秒を過ぎたら使わない
     job.then(p=>{
       S.pos={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy,time:Date.now(),demo:false};
       S.locState="ok"; locFlag(true); render(); res(S.pos);

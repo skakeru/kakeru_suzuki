@@ -1062,10 +1062,11 @@ const SERVER = { on:false, client:null, user:null,
   /* スタンプのない施設へのチェックイン。サーバーに表がないときは、チェックインの入口を出さない */
   ciOn:false,
   async loadCheckins(){
-    this.ciOn=false; S.checkins=[]; const out=[];
+    this.ciOn=false; S.checkins=[]; this.ciErr=false; const out=[];
     for(let i=0;;i+=1000){
       const {data,error}=await this.client.from("checkins").select("id,name,pref,city,place_id,visit_date").order("visit_date").order("id").range(i,i+999);
-      if(error){ console.warn("checkins",error); return; }
+      if(error){ console.warn("checkins",error); if(["42P01","PGRST205"].includes(error.code)) return;   // 表がまだないサーバー
+        this.ciOn=this.ciErr=true; return; }   // 通信の不調（supabase-js が何度か試したあと）。スタンプは止めず、読めなかったことを画面に出す
       out.push(...data); if(data.length<1000) break;
     }
     S.checkins=out.map(r=>({id:r.id,name:r.name,pref:r.pref,city:r.city,place:r.place_id,date:r.visit_date})); this.ciOn=true;
@@ -1951,29 +1952,31 @@ function renderMap(){
    候補は saunas-osm.json（OpenStreetMap の温浴施設。tools/README.md）。一覧にない施設は名前を手で入れる */
 function ciOK(){ return S.demo||(SERVER.on?SERVER.ciOn:!(window.SAUNA_RALLY_CONFIG||{}).supabaseUrl); }
 const CI_ICON=`<span class="ci-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>`;
-let PLACES=null, PLACES_P=null;   // 候補の一覧は、はじめて検索したときに読む
+let PLACES=null, PLACES_P=null, PLACES_NG=false;   // 候補の一覧は、はじめて検索したときに読む。PLACES_NG＝読めなかった
 function loadPlaces(){
   return PLACES_P=PLACES_P||fetch("saunas-osm.json").then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
-    const own=new Set(S.facilities.flatMap(f=>[f.name,f.short].map(n=>searchKey(n)+"|"+f.pref)));   // スタンプのある施設は候補から外す
-    PLACES=d.rows.map(([id,name,p,city,lat,lng])=>({id,name,short:name,pref:PREFS[p-1]||"",city,lat,lng})).filter(f=>!own.has(searchKey(f.name)+"|"+f.pref));
-  }).catch(e=>{ console.warn("saunas-osm",e); PLACES_P=null; PLACES=[]; });
+    const own={};   // スタンプのある施設は候補から外す（同じ県の同じ名前の別の施設は残すので、市区町村も見る）
+    for(const f of S.facilities) for(const n of [f.name,f.short]) (own[searchKey(n)+"|"+f.pref]=own[searchKey(n)+"|"+f.pref]||[]).push(f.city||"");
+    const isOwn=f=>(own[searchKey(f.name)+"|"+f.pref]||[]).some(c=>!c||c.startsWith(f.city)||f.city.startsWith(c));
+    PLACES=d.rows.map(([id,name,p,city,lat,lng])=>({id,name,short:name,pref:PREFS[p-1]||"",city,lat,lng})).filter(f=>!isOwn(f)); PLACES_NG=false;
+  }).catch(e=>{ console.warn("saunas-osm",e); PLACES_P=null; PLACES_NG=true; });
 }
 function placeText(x){ return esc((x.pref||"")+(x.city||"")); }
 function fmtDay(d){ return d.replace(/-/g,"."); }
 function sameplace(a,b){ return searchKey(a.name)===searchKey(b.name)&&(a.pref||"")===(b.pref||"")&&(a.city||"")===(b.city||""); }
 const CI_MAX=20;
-let CI_HITS=[];
+let CI_HITS=[], CI_TRIED=null;
 function checkinSearchHTML(q){
   if(!ciOK()) return "";
-  if(!PLACES) loadPlaces().then(()=>{ if(S.view==="map"&&S.query.trim()) renderMap(); });
+  if(!PLACES&&q!==CI_TRIED){ CI_TRIED=q; PLACES_NG=false; loadPlaces().then(()=>{ if(S.view==="map"&&S.query.trim()) renderMap(); }); }   // 読めなかったら、次に検索の文字が変わったときにもう一度読む
   // これまでにチェックインした施設を先に出す（手で入れた施設も、次からは選ぶだけにする）
   const mine=[]; for(const c of S.checkins) if(!mine.some(m=>sameplace(m,c))) mine.push({id:c.place||"",name:c.name,short:c.name,pref:c.pref,city:c.city});
-  const pool=[...mine,...(PLACES||[]).filter(p=>!mine.some(m=>sameplace(m,p)))];
-  let hit=searchFacilities(pool.map(f=>({f,d:S.pos&&f.lat?distM(S.pos,f):Infinity})).sort((a,b)=>a.d-b.d),q).map(h=>h.f);
+  const rest=(PLACES||[]).filter(p=>!mine.some(m=>sameplace(m,p)));
+  const hit=[...searchFacilities(mine.map(f=>({f})),q),...searchFacilities(withDist(rest).sort((a,b)=>a.d-b.d),q)].map(h=>h.f);
   const n=hit.length; CI_HITS=hit.slice(0,CI_MAX);
   return `<div class="ci-sec"><h3>スタンプのない施設</h3><p class="small muted" style="margin:4px 0 0">行った日だけを記録できます。スタンプは付きません。</p>
     <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=S.checkins.filter(c=>sameplace(c,f)).length; return `<button class="row" data-checkin="${i}">${CI_ICON}<span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${k?`${f.pref?"・":""}チェックイン${k}回`:""}</span></span><span class="pill far">チェックイン</span></button>`; }).join("")}</div>
-    ${!PLACES?`<p class="small muted" style="margin:6px 0 0">探しています…</p>`:n>CI_MAX?`<p class="small muted" style="margin:6px 0 0">ほかに${n-CI_MAX}施設あります。地名を足すと絞り込めます（例：${esc(q)} 東京都）。</p>`:""}
+    ${!PLACES?`<p class="small muted" style="margin:6px 0 0">${PLACES_NG?"施設の候補を読み込めませんでした。名前を入れて記録できます。":"探しています…"}</p>`:n>CI_MAX?`<p class="small muted" style="margin:6px 0 0">ほかに${n-CI_MAX}施設あります。地名を足すと絞り込めます（例：${esc(q)} 東京都）。</p>`:""}
     <button class="btn btn-line btn-block" data-checkin="new" style="margin-top:10px">${n?"ここにない施設を、名前を入れて記録":"名前を入れてチェックイン"}</button>
     <p class="small muted" style="margin:8px 0 0;font-size:11px">施設の候補：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a>。サウナのない温浴施設も含みます。</p></div>`;
 }
@@ -1998,10 +2001,10 @@ function openCheckin(p,name){
     x.date=fm.elements.date.value;
     if(x.name.length<2) return fail("サウナの名前を入れてください。");
     if(!p){
-      // スタンプのある施設の名前なら、そちらへ案内する。一部だけ同じ名前は1回だけ確かめて、そのまま記録もできる
-      const k=searchKey(x.name), near=S.facilities.filter(f=>!x.pref||f.pref===x.pref), names=f=>[searchKey(f.name),searchKey(f.short)];
-      const same=near.find(f=>names(f).includes(k)), like=same||(k.length>=4&&asked!==k?near.find(f=>names(f).some(n=>n.includes(k))):null);
-      if(like){ asked=k; return fail(same?"この施設にはスタンプがあります。施設に行ったときに、スタンプを押してください。":`「${like.short}」のことですか？ この施設にはスタンプがあります。違う施設なら、もう一度「この日にチェックイン」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${like.id}" style="margin-top:8px">施設の画面を見る</button>`); }
+      // スタンプのある施設の名前なら、そちらへ案内する。同じ名前の別の施設もあるので、1回だけ確かめて、そのまま記録もできる
+      const k=searchKey(x.name), names=f=>[searchKey(f.name),searchKey(f.short)], near=S.facilities.filter(f=>!x.pref||f.pref===x.pref);
+      const like=asked===k?null:near.find(f=>names(f).includes(k))||(k.length>=4?near.find(f=>names(f).some(n=>n.includes(k))):null);
+      if(like){ asked=k; return fail(`「${like.short}」${like.city?`（${like.pref}${like.city}）`:""}のことですか？ この施設にはスタンプがあります。違う施設なら、もう一度「この日にチェックイン」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${like.id}" style="margin-top:8px">施設の画面を見る</button>`); }
       if(!x.pref) return fail("都道府県を選んでください。");
     }
     if(!x.date||x.date>jstDate(Date.now())||x.date<"2000-01-01") return fail("行った日を、今日までの日付で入れてください。");
@@ -2047,6 +2050,7 @@ function myCheckinsHTML(){
   const list=[...S.checkins].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0), head=list.slice(0,5), rest=list.slice(5);
   return `<div class="card"><h2>チェックイン<span class="small muted num" style="margin-left:auto;font-weight:500">${list.length}件</span></h2>
     <p class="small muted" style="margin:0 0 8px">スタンプのないサウナに行った日の記録です。集めた施設の数や景品には数えません。</p>
+    ${SERVER.ciErr&&!S.demo?`<div class="verdict ng" style="margin:0 0 8px">記録を読み込めませんでした。電波のよい場所で、ページを開き直してください。</div>`:""}
     ${list.length?`<div class="rows">${head.map(checkinRowHTML).join("")}</div>${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map(checkinRowHTML).join("")}</div></details>`:""}`:""}
     <button class="btn btn-line btn-block" data-gocheckin="1" style="margin-top:10px">施設をさがしてチェックイン</button></div>`;
 }

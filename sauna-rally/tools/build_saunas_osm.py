@@ -15,7 +15,8 @@ QUERY = '[out:json][timeout:180];area["ISO3166-1"="JP"][admin_level=2]->.j;nwr(a
 REVERSE = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=%s&lon=%s"
 GENERIC = {"温泉", "露天風呂", "大浴場", "浴場", "共同浴場", "公衆浴場", "銭湯", "浴室", "風呂", "お風呂", "男湯", "女湯", "混浴", "内湯", "外湯", "サウナ",
            "家族風呂", "貸切風呂", "野天風呂", "sauna", "onsen", "publicbath", "男性浴場", "女性浴場"}
-NG = "足湯|手湯|あし湯|廃業|閉業|閉店|閉館|跡$|跡地|廃墟|ペット|犬"
+NG = "足湯|(?<![大山])手湯|あし湯|廃業|閉業|閉店|閉館|跡$|跡地|廃墟|ペット|愛犬|犬用|ワンちゃん"
+COMMON = "天然温泉|日帰り温泉|温泉|サウナ|sauna|スーパー銭湯|ホテル|旅館|の湯"
 
 
 def key(s):
@@ -66,9 +67,12 @@ def dist(a, b):
 
 
 def similar(a, b):
+    """同じ施設の書き方違いか。「温泉」「サウナ」などのよくある言葉を除いて、片方がもう片方を含むとき"""
     a, b = key(a), key(b)
-    g = lambda s: {s[i:i + 2] for i in range(len(s) - 1)}
-    return a in b or b in a or len(g(a) & g(b)) * 2 >= min(len(g(a)), len(g(b)))
+    if a == b:
+        return True
+    a, b = re.sub(COMMON, "", a), re.sub(COMMON, "", b)
+    return min(len(a), len(b)) >= 2 and (a in b or b in a)
 
 
 def main(work):
@@ -79,6 +83,9 @@ def main(work):
         json.loads(text)
         open(raw, "w").write(text)
     src = json.load(open(raw))
+    if src.get("remark") or len(src["elements"]) < 4000:   # Overpass は時間切れでも200で途中までの結果を返す
+        os.rename(raw, raw + ".ng")
+        sys.exit("Overpass の結果が途中で切れています。少し待ってやり直してください：%s（%d件）" % (src.get("remark"), len(src["elements"])))
     places = clean(src["elements"])
     geo = reverse(places, os.path.join(work, "geo.json"))
     muni = {int(m[0]): m[1].split(",") for m in re.findall(r'MUNI_ARRAY\["(\d+)"\] = \'([^\']*)\'', get("https://maps.gsi.go.jp/js/muni.js"))}
@@ -92,6 +99,7 @@ def main(work):
         pref, city = int(m[0]), m[3].replace("\u3000", "")
         if any(abs(f["lat"] - p["lat"]) < .003 and dist(f, p) < 200 and (similar(f["name"], p["n"]) or similar(f["short"], p["n"])) for f in own):
             skipped["own"] += 1
+            print("スタンプのある施設として除外：", p["n"])
             continue
         if (key(p["n"]), pref, city) in seen:
             skipped["dup"] += 1

@@ -1372,7 +1372,8 @@ const cvFont=(w,z)=>`${w} ${z}px "Noto Sans JP","Hiragino Sans",sans-serif`, SHA
 const sharePlace=f=>[f.pref||REGION[f.region].name,f.city].filter(Boolean).join("　");
 /* 画面にまだ出ていない字はフォントが届いておらず、そこだけ細い別の字になる。描く前に読み込む（届かなければ1.5秒で先へ進む） */
 function cvFonts(list){ return Promise.race([Promise.all(list.map(([w,s])=>document.fonts.load(cvFont(w,40),s))).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]); }
-function cvFit(x,s,z,max){ do{ x.font=cvFont(900,z); z-=2; }while(x.measureText(s).width>max&&z>28); }
+/* 幅に収まるまで字を小さくして、描く文字を返す。いちばん小さくしても入らない長い名前は、後ろを「…」にする */
+function cvFit(x,s,z,max){ do{ x.font=cvFont(900,z); z-=2; }while(x.measureText(s).width>max&&z>28); if(x.measureText(s).width<=max) return s; const c=[...s]; while(c.length>1&&x.measureText(c.join("")+"…").width>max) c.pop(); return c.join("")+"…"; }
 async function stampRaster(f,t){
   let svg=stampSVG(f,{date:t,k:"share",foot:fmtDate(t)});
   if(f.stamp){ const d=await dataURL(f.stamp); await loadImg(d); svg=svg.split(`href="${esc(f.stamp)}"`).join(`href="${d}"`); }
@@ -1393,7 +1394,7 @@ async function stampImage(f,t){
   x.fillStyle="#fff"; x.font=font(900,68); x.fillText(head,540,430);
   x.fillStyle="#FBFAF6"; x.beginPath(); if(x.roundRect) x.roundRect(110,510,860,860,56); else x.rect(110,510,860,860); x.fill();
   x.drawImage(im,140,540,800,800);
-  x.fillStyle="#fff"; cvFit(x,f.short,64,920); x.fillText(f.short,540,1480);
+  x.fillStyle="#fff"; x.fillText(cvFit(x,f.short,64,920),540,1480);
   x.fillStyle="#CFE3F7"; x.font=font(500,40); x.fillText(place,540,1555);
   x.font=font(700,38); x.fillText(url,540,1650);
   const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.9)); if(!blob) throw new Error("toBlob");
@@ -1420,7 +1421,7 @@ async function overlayImage(f,t){
   const say=(s,y)=>{ x.shadowColor="rgba(0,0,0,.55)"; x.shadowBlur=18; x.shadowOffsetY=2; x.fillText(s,500,y); x.shadowBlur=5; x.fillText(s,500,y); x.shadowColor="transparent"; };   // 明るい写真の上でも読めるように影を付ける
   x.beginPath(); x.arc(500,420,376,0,Math.PI*2); x.fill();   // ロゴのない施設のスタンプは地が透けるので、白い丸を敷く
   x.drawImage(im,100,20,800,800);
-  cvFit(x,f.short,72,920); say(f.short,910);
+  say(cvFit(x,f.short,72,920),910);
   x.font=cvFont(700,44); say(place,986);
   const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob) throw new Error("toBlob");
   return new File([blob],"sauna-stamp-overlay.png",{type:"image/png"});
@@ -1683,7 +1684,7 @@ function renderBook(){
         <div class="mgrid">${fl.map(f=>{const fs=firstStamp(f.id); return `<button class="mslot ${fs?"got":""}" ${fs?`data-stamp="${f.id}|"`:`data-open="${f.id}"`}>${stampSVG(f,{date:fs?.t,k:"m",mini:true})}<span class="lbl">${esc(f.short)}</span></button>`;}).join("")}</div>`;
     }).join("");
   }
-  const keep=!SERVER.isMember()&&S.stamps.some(s=>!s.demo)?`<div class="card">${loginHTML("<b>スタンプを残しませんか？</b> いまはこの端末だけに記録しています。LINEかGoogleでログインすると、機種変更やブラウザのデータ削除でも消えません。")}</div>`:"";
+  const keep=!SERVER.isMember()&&(S.stamps.some(s=>!s.demo)||SERVER.on&&!S.demo&&S.checkins.length)?`<div class="card">${loginHTML("<b>スタンプを残しませんか？</b> いまはこの端末だけに記録しています。LINEかGoogleでログインすると、機種変更やブラウザのデータ削除でも消えません。")}</div>`:"";
   $("#view-book").innerHTML=keep+`<div class="card"><h2>スタンプ帳<span class="small muted num" style="margin-left:auto;font-weight:500">${got.size} / ${list.length} 施設</span></h2>${seg}${body}</div>`;
 }
 
@@ -2009,27 +2010,33 @@ function loadPlaces(){
   const get=u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+" "+r.status); return r.json(); });
   return PLACES_P=PLACES_P||Promise.allSettled(["saunas-overture.json","saunas-osm.json"].map(get)).then(rs=>{
     const rows=rs.flatMap(r=>r.status==="fulfilled"?r.value.rows:[]); rs.forEach(r=>{ if(r.status==="rejected") console.warn("places",r.reason); }); if(!rows.length) throw new Error("no places");
-    const own={};   // スタンプのある施設は候補から外す（同じ県の同じ名前の別の施設は残すので、市区町村も見る）
-    for(const f of S.facilities) for(const n of [f.name,f.short]) (own[searchKey(n)+"|"+f.pref]=own[searchKey(n)+"|"+f.pref]||[]).push(f.city||"");
-    const isOwn=f=>(own[searchKey(f.name)+"|"+f.pref]||[]).some(c=>!c||c.startsWith(f.city)||f.city.startsWith(c));
-    PLACES=rows.map(([id,name,p,city,lat,lng])=>({id,name,short:name,pref:PREFS[p-1]||"",city,lat,lng})).filter(f=>!isOwn(f)); PLACES_NG=false;
+    PLACES=rows.map(([id,name,p,city,lat,lng])=>({id,name,short:name,pref:PREFS[p-1]||"",city,lat,lng})); for(const f of PLACES) f.k=placeKey(f); PLACES_NG=false;
   }).catch(e=>{ console.warn("places",e); PLACES_P=null; PLACES_NG=true; });
 }
 function placeText(x){ return esc((x.pref||"")+(x.city||"")); }
 function fmtDay(d){ return d.replace(/-/g,"."); }
-function sameplace(a,b){ return searchKey(a.name)===searchKey(b.name)&&(a.pref||"")===(b.pref||"")&&(a.city||"")===(b.city||""); }
+const placeKey=x=>searchKey(x.name)+"|"+(x.pref||"")+"|"+(x.city||"");
+function sameplace(a,b){ return placeKey(a)===placeKey(b); }
+/* スタンプのある施設か。候補にも、前に押した施設にも使う（あとからスタンプができた施設を出さない）。同じ県の同じ名前の別の施設は残すので、市区町村も見る */
+let OWN=null, OWN_OF=null;
+const ownName=n=>searchKey(n).replace(/[・･\-‐–&.,、。'’!~～()（）]/g,"");
+function isOwnPlace(x){
+  if(OWN_OF!==S.facilities){ OWN_OF=S.facilities; OWN={}; for(const f of S.facilities) for(const n of new Set([f.name,f.short])) (OWN[ownName(n)+"|"+f.pref]=OWN[ownName(n)+"|"+f.pref]||[]).push(f.city||""); }
+  if(x._own===undefined||x._of!==OWN){ const c=x.city||""; x._of=OWN; x._own=(OWN[ownName(x.name)+"|"+(x.pref||"")]||[]).some(o=>!o||o.startsWith(c)||c.startsWith(o)); }
+  return x._own;
+}
 const CI_MAX=20;
 let CI_HITS=[], CI_TRIED=null;
 function checkinSearchHTML(q){
   if(!ciOK()) return "";
   if(!PLACES&&q!==CI_TRIED){ CI_TRIED=q; PLACES_NG=false; loadPlaces().then(()=>{ if(S.view==="map"&&S.query.trim()) renderMap(); }); }   // 読めなかったら、次に検索の文字が変わったときにもう一度読む
   // これまでにチェックインした施設を先に出す（手で入れた施設も、次からは選ぶだけにする）
-  const mine=[]; for(const c of S.checkins) if(!mine.some(m=>sameplace(m,c))) mine.push({id:c.place||"",name:c.name,short:c.name,pref:c.pref,city:c.city});
-  const rest=(PLACES||[]).filter(p=>!mine.some(m=>sameplace(m,p)));
-  const hit=[...searchFacilities(mine.map(f=>({f})),q),...searchFacilities(withDist(rest).sort((a,b)=>a.d-b.d),q)].map(h=>h.f);
+  const mine=new Map(), times={}; for(const c of S.checkins){ const k=placeKey(c); times[k]=(times[k]||0)+1; if(!mine.has(k)) mine.set(k,{id:c.place||"",name:c.name,short:c.name,pref:c.pref,city:c.city}); }
+  const rest=(PLACES||[]).filter(p=>!mine.has(p.k)&&!isOwnPlace(p));
+  const hit=[...searchFacilities([...mine.values()].filter(f=>!isOwnPlace(f)).map(f=>({f})),q),...searchFacilities(withDist(rest).sort((a,b)=>a.d-b.d),q)].map(h=>h.f);
   const n=hit.length; CI_HITS=hit.slice(0,CI_MAX);
   return `<div class="ci-sec"><h3>まだ紹介していない施設</h3><p class="small muted" style="margin:4px 0 0">サウコレ！のスタンプを押して、行った日を残せます。</p>
-    <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=S.checkins.filter(c=>sameplace(c,f)).length; return `<button class="row" data-checkin="${i}"><span class="mini">${stampSVG(ciFac(f),{mini:true})}</span><span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${k?`${f.pref?"・":""}スタンプ${k}個`:""}</span></span><span class="pill can">押す</span></button>`; }).join("")}</div>
+    <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=times[placeKey(f)]; return `<button class="row" data-checkin="${i}"><span class="mini">${stampSVG(ciFac(f),{mini:true})}</span><span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${k?`${f.pref?"・":""}スタンプ${k}個`:""}</span></span><span class="pill can">押す</span></button>`; }).join("")}</div>
     ${!PLACES?`<p class="small muted" style="margin:6px 0 0">${PLACES_NG?"施設の候補を読み込めませんでした。名前を入れてスタンプを押せます。":"探しています…"}</p>`:n>CI_MAX?`<p class="small muted" style="margin:6px 0 0">ほかに${n-CI_MAX}施設あります。地名を足すと絞り込めます（例：${esc(q)} 東京都）。</p>`:""}
     <button class="btn btn-line btn-block" data-checkin="new" style="margin-top:10px">${n?"ここにない施設を、名前を入れて押す":"名前を入れてスタンプを押す"}</button>
     <p class="small muted" style="margin:8px 0 0;font-size:11px">施設の候補：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a>・<a href="data-licenses.txt" target="_blank" rel="noopener" style="color:inherit">Overture Maps Foundation</a>。サウナのない温浴施設や、閉店した施設も含むことがあります。</p></div>`;

@@ -75,6 +75,11 @@ def similar(a, b):
     return min(len(a), len(b)) >= 2 and (a in b or b in a)
 
 
+def excluded():
+    """saunas-exclude.txt にある番号（スタンプのある施設の書き方違いなど）"""
+    return {l.split("\t")[0] for l in open(os.path.join(HERE, "saunas-exclude.txt"), encoding="utf-8") if l.strip() and not l.startswith("#")}
+
+
 def main(work):
     os.makedirs(work, exist_ok=True)
     raw = os.path.join(work, "bath.json")
@@ -90,8 +95,10 @@ def main(work):
     geo = reverse(places, os.path.join(work, "geo.json"))
     muni = {int(m[0]): m[1].split(",") for m in re.findall(r'MUNI_ARRAY\["(\d+)"\] = \'([^\']*)\'', get("https://maps.gsi.go.jp/js/muni.js"))}
     own = [f for f in json.load(open(os.path.join(HERE, "..", "facilities.json"))) if f.get("lat")]
-    rows, seen, skipped = [], set(), {"own": 0, "dup": 0, "nogeo": 0}
+    rows, seen, skipped, ex = [], set(), {"own": 0, "dup": 0, "nogeo": 0}, excluded()
     for p in places:
+        if p["id"] in ex:
+            continue
         m = muni.get(int(geo.get(p["id"]) or 0))
         if not m:
             skipped["nogeo"] += 1

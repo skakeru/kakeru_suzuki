@@ -7,7 +7,7 @@ python3 build_saunas_overture.py <作業フォルダ> <リリース 例 2026-12-
   4. 国土地理院の逆ジオコーダで都道府県・市区町村を付けて書き出す。名前や分類で「サウナ」と分かるものを先に並べる
 """
 import collections, json, os, re, sys
-from build_saunas_osm import GENERIC, HERE, NG, dist, get, key, reverse, similar
+from build_saunas_osm import GENERIC, HERE, NG, dist, excluded, get, key, reverse, similar
 
 SAUNA = re.compile(r"サウナ|ｻｳﾅ|sauna", re.I)
 BATH = re.compile(r"湯|温泉|風呂|銭湯|浴場|ゆ$|健康ランド|ケンコーランド|スパリゾート|スパワールド|カプセル")
@@ -89,8 +89,10 @@ def main(work, release):
     print("取得", len(rows), "掃除後", len(places), dict(stat), "残り", len(keep), "うちサウナ", sum(p["sauna"] for p in keep), flush=True)
     geo = reverse(keep, os.path.join(work, "geo.json"))
     muni = {int(m[0]): m[1].split(",") for m in re.findall(r'MUNI_ARRAY\["(\d+)"\] = \'([^\']*)\'', get("https://maps.gsi.go.jp/js/muni.js"))}
-    seen, out = {(key(r[1]), r[2], r[3]) for r in osmrows}, []
+    seen, out, ex = {(key(r[1]), r[2], r[3]) for r in osmrows}, [], excluded()
     for p in keep:
+        if "v" + p["id"][:16] in ex:
+            continue
         m = muni.get(int(geo.get(p["id"]) or 0))
         if not m:
             continue
@@ -103,6 +105,11 @@ def main(work, release):
             "release": release, "columns": ["id", "name", "prefecture(1-47)", "city", "lat", "lng", "1=sauna"]}
     with open(os.path.join(root, "saunas-overture.json"), "w", encoding="utf-8") as f:
         f.write(json.dumps(head, ensure_ascii=False)[:-1] + ', "rows": [\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in out) + "\n]}\n")
+    stamps = json.load(open(os.path.join(root, "facilities.json")))
+    for r in osmrows + out:   # 名前では気づけない重なり（英語名・以前の名前）を目で見て、同じ施設なら saunas-exclude.txt に足す
+        for f in stamps:
+            if dist({"lat": r[4], "lng": r[5]}, f) < 130:
+                print("近い：", r[0], r[1], "|", f["name"])
     print(len(out), "件、うちサウナ", sum(len(r) > 6 for r in out))
 
 

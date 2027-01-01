@@ -316,6 +316,11 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .cal .d.on{background:var(--navy);color:#fff;font-weight:800;cursor:pointer}.cal .d.on small{font-size:10px;font-weight:700;color:#BFE6FA}
 .cal .d.today{box-shadow:inset 0 0 0 2px var(--sky)}
 .cal .d.sel{background:#1F6FB2}
+/* チェックイン（サウコレ！のロゴのスタンプ）：施設のスタンプの日と見分けがつくよう、白地にする */
+.cal .d.ci{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy)}.cal .d.ci small{color:var(--navy)}
+.cal .d.ci.today{box-shadow:inset 0 0 0 2px var(--sky)}.cal .d.ci.sel{background:var(--sky-soft)}
+.ci-sec{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.ci-sec h3{margin:0;font-size:15px;color:var(--navy)}
 .cal-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.cal-h b{font-size:16px;color:var(--navy)}
 .cal-h button{appearance:none;border:1px solid var(--line);background:#fff;border-radius:10px;width:44px;height:44px;font:inherit;font-weight:900;color:var(--navy);cursor:pointer}.cal-h button:disabled{opacity:.35;cursor:default}
 /* 施設ごとのスタンプカード（来た日ごとに1個、10個で1枚） */
@@ -551,6 +556,7 @@ const S = {
   campaigns: [],
   qrKeys: {},          // ブラウザ内モードでQRを確かめる鍵（本番はサーバー側だけが持つ）
   stamps: [],          // {fid, cid(キャンペーンID or null), t, date, lat, lng, acc, dist, demo}
+  checkins: [],        // 施設のスタンプがまだない施設に行った日（サウコレ！のロゴのスタンプ。景品・施設の数には数えない）{id, name, pref, city, place, date}
   visits: [],          // 来た記録（1日1回・はじめての分も含む）{fid, cid, t, date, lat, lng, demo}
   perks: {},           // 手渡し特典の受け取り記録（サーバーが使えないときの端末内の記録） {"キャンペーンID:段階": 時刻}
   perksServer: {},     // 手渡し特典の受け取り記録（サーバー perk_receipts） {"キャンペーンID:段階": 時刻}
@@ -568,11 +574,11 @@ const S = {
 function load(){
   try{
     const old = localStorage.getItem("saucolle-rally-v1"), raw = localStorage.getItem(STORE_KEY);
-    if(raw){ const d=JSON.parse(raw); S.stamps=d.stamps||[]; S.visits=d.visits||S.stamps.map(s=>({...s})); S.perks=d.perks||{}; S.qr=d.qr||null; if(d.demo) S.demoSaved=true; }
+    if(raw){ const d=JSON.parse(raw); S.stamps=d.stamps||[]; S.visits=d.visits||S.stamps.map(s=>({...s})); S.checkins=d.checkins||[]; S.perks=d.perks||{}; S.qr=d.qr||null; if(d.demo) S.demoSaved=true; }
     else if(old){ const d=JSON.parse(old); const seen=new Set(); S.stamps=(d.stamps||[]).sort((a,b)=>a.t-b.t).filter(s=>!seen.has(s.fid)&&seen.add(s.fid)).map(s=>({...s,cid:null})); S.visits=S.stamps.map(s=>({...s})); if(d.demo) S.demoSaved=true; }
   }catch(e){}
 }
-function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify({stamps:S.stamps, visits:S.visits, perks:S.perks, qr:S.qr, demo:S.demo})); }catch(e){} }
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify({stamps:S.stamps, visits:S.visits, checkins:S.checkins, perks:S.perks, qr:S.qr, demo:S.demo})); }catch(e){} }
 
 /* ============ 計算 ============ */
 function distM(a,b){
@@ -1055,6 +1061,19 @@ const SERVER = { on:false, client:null, user:null,
     if(error) throw error;
     S.stamps=data.map(r=>({fid:r.facility_id,cid:r.campaign_id,t:Date.parse(r.stamped_at),date:r.stamp_date,lat:r.lat,lng:r.lng,acc:r.accuracy_m!=null?Math.round(r.accuracy_m):null,dist:r.distance_m!=null?Math.round(r.distance_m):null,demo:false}));
     await this.loadVisits();
+    await this.loadCheckins();
+  },
+  /* チェックイン（サウコレ！のロゴのスタンプ）。サーバーに表がないときは、チェックインの入口を出さない */
+  ciOn:false,
+  async loadCheckins(){
+    this.ciOn=false; S.checkins=[]; this.ciErr=false; const out=[];
+    for(let i=0;;i+=1000){
+      const {data,error}=await this.client.from("checkins").select("id,name,pref,city,place_id,visit_date").order("visit_date").order("id").range(i,i+999);
+      if(error){ console.warn("checkins",error); if(["42P01","PGRST205"].includes(error.code)) return;   // 表がまだないサーバー
+        this.ciOn=this.ciErr=true; return; }   // 通信の不調（supabase-js が何度か試したあと）。スタンプは止めず、読めなかったことを画面に出す
+      out.push(...data); if(data.length<1000) break;
+    }
+    S.checkins=out.map(r=>({id:r.id,name:r.name,pref:r.pref,city:r.city,place:r.place_id,date:r.visit_date})); this.ciOn=true;
   },
   /* 来店の記録（1日1回）。サーバーにまだ visits がないときは、スタンプを1回目の来店とみなして今までどおり動く */
   visitsOn:false,
@@ -1353,7 +1372,8 @@ const cvFont=(w,z)=>`${w} ${z}px "Noto Sans JP","Hiragino Sans",sans-serif`, SHA
 const sharePlace=f=>[f.pref||REGION[f.region].name,f.city].filter(Boolean).join("　");
 /* 画面にまだ出ていない字はフォントが届いておらず、そこだけ細い別の字になる。描く前に読み込む（届かなければ1.5秒で先へ進む） */
 function cvFonts(list){ return Promise.race([Promise.all(list.map(([w,s])=>document.fonts.load(cvFont(w,40),s))).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]); }
-function cvFit(x,s,z,max){ do{ x.font=cvFont(900,z); z-=2; }while(x.measureText(s).width>max&&z>28); }
+/* 幅に収まるまで字を小さくして、描く文字を返す。いちばん小さくしても入らない長い名前は、後ろを「…」にする */
+function cvFit(x,s,z,max){ do{ x.font=cvFont(900,z); z-=2; }while(x.measureText(s).width>max&&z>28); if(x.measureText(s).width<=max) return s; const c=[...s]; while(c.length>1&&x.measureText(c.join("")+"…").width>max) c.pop(); return c.join("")+"…"; }
 async function stampRaster(f,t){
   let svg=stampSVG(f,{date:t,k:"share",foot:fmtDate(t)});
   if(f.stamp){ const d=await dataURL(f.stamp); await loadImg(d); svg=svg.split(`href="${esc(f.stamp)}"`).join(`href="${d}"`); }
@@ -1374,7 +1394,7 @@ async function stampImage(f,t){
   x.fillStyle="#fff"; x.font=font(900,68); x.fillText(head,540,430);
   x.fillStyle="#FBFAF6"; x.beginPath(); if(x.roundRect) x.roundRect(110,510,860,860,56); else x.rect(110,510,860,860); x.fill();
   x.drawImage(im,140,540,800,800);
-  x.fillStyle="#fff"; cvFit(x,f.short,64,920); x.fillText(f.short,540,1480);
+  x.fillStyle="#fff"; x.fillText(cvFit(x,f.short,64,920),540,1480);
   x.fillStyle="#CFE3F7"; x.font=font(500,40); x.fillText(place,540,1555);
   x.font=font(700,38); x.fillText(url,540,1650);
   const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.9)); if(!blob) throw new Error("toBlob");
@@ -1401,7 +1421,7 @@ async function overlayImage(f,t){
   const say=(s,y)=>{ x.shadowColor="rgba(0,0,0,.55)"; x.shadowBlur=18; x.shadowOffsetY=2; x.fillText(s,500,y); x.shadowBlur=5; x.fillText(s,500,y); x.shadowColor="transparent"; };   // 明るい写真の上でも読めるように影を付ける
   x.beginPath(); x.arc(500,420,376,0,Math.PI*2); x.fill();   // ロゴのない施設のスタンプは地が透けるので、白い丸を敷く
   x.drawImage(im,100,20,800,800);
-  cvFit(x,f.short,72,920); say(f.short,910);
+  say(cvFit(x,f.short,72,920),910);
   x.font=cvFont(700,44); say(place,986);
   const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob) throw new Error("toBlob");
   return new File([blob],"sauna-stamp-overlay.png",{type:"image/png"});
@@ -1646,7 +1666,8 @@ function renderBook(){
     // キャンペーンのQRで押すと、その施設のふつうのスタンプ（初めての施設ならコレクション分）も自動で押された扱いにして、両方並べる
     const first=new Set(collection()), ord=[];
     for(const s of S.stamps.slice().sort((a,b)=>a.t-b.t)){ const c=s.cid?campById(s.cid):null; if(c&&first.has(s)) ord.push({s,c:null}); ord.push({s,c}); }
-    body=ord.length?`<div class="book">${ord.map((x,i)=>slotHTML(x.s,i,"o",x.c)).join("")}</div>`:`<div class="empty">まだスタンプがありません。</div>`;
+    body=ord.length?`<div class="book">${ord.map((x,i)=>slotHTML(x.s,i,"o",x.c)).join("")}</div>`:`<div class="empty">まだ施設のスタンプがありません。</div>`;
+    body+=bookCheckinsHTML();
   } else {
     const chips=[{id:"all",name:"すべて"},...REGIONS].map(r=>{
       const fl=r.id==="all"?list:list.filter(f=>f.region===r.id); if(!fl.length) return "";
@@ -1663,7 +1684,7 @@ function renderBook(){
         <div class="mgrid">${fl.map(f=>{const fs=firstStamp(f.id); return `<button class="mslot ${fs?"got":""}" ${fs?`data-stamp="${f.id}|"`:`data-open="${f.id}"`}>${stampSVG(f,{date:fs?.t,k:"m",mini:true})}<span class="lbl">${esc(f.short)}</span></button>`;}).join("")}</div>`;
     }).join("");
   }
-  const keep=!SERVER.isMember()&&S.stamps.some(s=>!s.demo)?`<div class="card">${loginHTML("<b>スタンプを残しませんか？</b> いまはこの端末だけに記録しています。LINEかGoogleでログインすると、機種変更やブラウザのデータ削除でも消えません。")}</div>`:"";
+  const keep=!SERVER.isMember()&&(S.stamps.some(s=>!s.demo)||SERVER.on&&!S.demo&&S.checkins.length)?`<div class="card">${loginHTML("<b>スタンプを残しませんか？</b> いまはこの端末だけに記録しています。LINEかGoogleでログインすると、機種変更やブラウザのデータ削除でも消えません。")}</div>`:"";
   $("#view-book").innerHTML=keep+`<div class="card"><h2>スタンプ帳<span class="small muted num" style="margin-left:auto;font-weight:500">${got.size} / ${list.length} 施設</span></h2>${seg}${body}</div>`;
 }
 
@@ -1943,7 +1964,7 @@ function searchKey(x){ return (x||"").normalize("NFKC").toLowerCase().replace(/[
 function searchFacilities(list,query){
   const ws=query.normalize("NFKC").split(/\s+/).map(searchKey).filter(Boolean); if(!ws.length) return list;
   const hit=[];
-  for(const x of list){ const f=x.f, nm=searchKey(f.name)+"\n"+searchKey(f.short), all=nm+"\n"+searchKey((f.pref||"")+(f.city||""))+"\n"+searchKey(REGION[f.region].name);
+  for(const x of list){ const f=x.f, [nm,all]=f._k||(f._k=(n=>[n,n+"\n"+searchKey((f.pref||"")+(f.city||""))+"\n"+searchKey(f.region?REGION[f.region].name:"")])(searchKey(f.name)+"\n"+searchKey(f.short)));
     // 「京都」で「東京都」が出ないように、東京都の施設では都道府県名を外して見る
     const has=w=>f.pref==="東京都"&&w.startsWith("京都")?(nm+"\n"+searchKey(f.city)).includes(w):all.includes(w);
     if(ws.every(has)) hit.push([ws.every(w=>nm.includes(w))?0:1,x]); }
@@ -1968,11 +1989,152 @@ function renderMap(){
   clearMaps();
   const seg=`<div class="seg"><button class="${S.mapMode==="map"?"on":""}" data-mapmode="map">地図</button><button class="${S.mapMode==="list"?"on":""}" data-mapmode="list">一覧</button></div>`;
   if(!q&&S.mapMode==="map"){
-    body.innerHTML=`${seg}<div id="map" class="lmap" role="region" aria-label="施設の地図"></div><p class="small muted" style="margin:8px 0 0">水色のピンはスタンプ取得済みの施設です。${base.some(f=>f.pending)?`位置を確認中の${base.filter(f=>f.pending).length}施設は、一覧にだけ表示しています。`:""}</p>`;
+    body.innerHTML=`${seg}<div id="map" class="lmap" role="region" aria-label="施設の地図"></div><p class="small muted" style="margin:8px 0 0">水色のピンはスタンプ取得済みの施設です。${base.some(f=>f.pending)?`位置を確認中の${base.filter(f=>f.pending).length}施設は、一覧にだけ表示しています。`:""}</p>${!c&&ciOK()?`<p class="small muted" style="margin:6px 0 0">地図にないサウナも、名前で検索するとサウコレ！のスタンプを押せます。</p>`:""}`;
     return drawMap("map", base, got, !c);
   }
   const list=searchFacilities(withDist(base).sort((a,b)=>S.pos?a.d-b.d:REGIONS.findIndex(r=>r.id===a.f.region)-REGIONS.findIndex(r=>r.id===b.f.region)),q);
-  body.innerHTML=`${q?`<div class="small muted num" role="status">「${esc(q)}」の検索結果 ${list.length}施設</div>`:seg}<div class="rows" id="spotRows" style="margin-top:8px">${list.length?list.map(rowHTML).join(""):`<div class="empty">当てはまる施設はありません。${c?"上の欄を「すべての施設」にすると、ほかの施設も探せます。":"名前の一部だけでも探せます。"}</div>`}</div>${q&&!c&&list.length<4?`<div style="margin-top:12px"><p class="small muted" style="margin:0 0 8px">探しているサウナが見つかりませんか？</p>${reqLinkHTML(q,"このサウナの追加をリクエスト")}</div>`:""}`;
+  body.innerHTML=`${q?`<div class="small muted num" role="status">「${esc(q)}」の検索結果 ${list.length}施設</div>`:seg}<div class="rows" id="spotRows" style="margin-top:8px">${list.length?list.map(rowHTML).join(""):`<div class="empty">${!c&&q&&ciOK()?"スタンプのある施設には見つかりませんでした。":`当てはまる施設はありません。${c?"上の欄を「すべての施設」にすると、ほかの施設も探せます。":"名前の一部だけでも探せます。"}`}</div>`}</div>${q&&!c?checkinSearchHTML(q):""}${q&&!c&&list.length<4?`<div style="margin-top:12px"><p class="small muted" style="margin:0 0 8px">探しているサウナが見つかりませんか？</p>${reqLinkHTML(q,"このサウナの追加をリクエスト")}</div>`:""}`;
+}
+/* ============ チェックイン（まだサウコレ！で紹介していない施設に行った日の記録。2027-01-01 Kakeru） ============
+   施設を検索して行った日を入れると、サウコレ！のロゴのスタンプが押される。施設の数・来店・景品には数えない。感想は書けない。
+   候補は saunas-overture.json（Overture Maps）と saunas-osm.json（OpenStreetMap）。作り方は tools/README.md。一覧にない施設は名前を手で入れる */
+function ciOK(){ return S.demo||(SERVER.on?SERVER.ciOn:!(window.SAUNA_RALLY_CONFIG||{}).supabaseUrl); }
+const PREF_REGION=i=>i<0?"kanto":["hokkaido","tohoku","kanto","chubu","kinki","chushikoku","kyushu","okinawa"][[1,7,14,23,30,39,46,47].findIndex(n=>i<n)];   // PREFS の番号から地方（都道府県なしは関東の色）
+/* チェックインの記録を、スタンプの絵・シェア画像の関数に渡せる「施設」の形にする */
+function ciFac(c){ return {id:"ci"+hash(searchKey(c.name)+"|"+(c.pref||"")+"|"+(c.city||"")),name:c.name,short:c.name,pref:c.pref||"",city:c.city||"",region:PREF_REGION(PREFS.indexOf(c.pref)),stamp:"img/stamps/saucolle.webp"}; }
+function ciTime(c){ return Date.parse(c.date+"T12:00:00+09:00"); }   // 時刻は記録しないので、日付だけに使う
+function ciStamp(c,k,mini){ return stampSVG(ciFac(c),{date:ciTime(c),k,mini}); }
+let PLACES=null, PLACES_P=null, PLACES_NG=false;   // 候補の一覧は、はじめて検索したときに読む。PLACES_NG＝読めなかった
+function loadPlaces(){
+  // サウナと分かっているものが先に並んでいる saunas-overture.json を前に置く。片方だけ読めたときは、その分だけ出す
+  const get=u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+" "+r.status); return r.json(); });
+  return PLACES_P=PLACES_P||Promise.allSettled(["saunas-overture.json","saunas-osm.json"].map(get)).then(rs=>{
+    const rows=rs.flatMap(r=>r.status==="fulfilled"?r.value.rows:[]); rs.forEach(r=>{ if(r.status==="rejected") console.warn("places",r.reason); }); if(!rows.length) throw new Error("no places");
+    PLACES=rows.map(([id,name,p,city,lat,lng])=>({id,name,short:name,pref:PREFS[p-1]||"",city,lat,lng})); for(const f of PLACES) f.k=placeKey(f); PLACES_NG=false;
+  }).catch(e=>{ console.warn("places",e); PLACES_P=null; PLACES_NG=true; });
+}
+function placeText(x){ return esc((x.pref||"")+(x.city||"")); }
+function fmtDay(d){ return d.replace(/-/g,"."); }
+const placeKey=x=>searchKey(x.name)+"|"+(x.pref||"")+"|"+(x.city||"");
+function sameplace(a,b){ return placeKey(a)===placeKey(b); }
+/* スタンプのある施設か。候補にも、前に押した施設にも使う（あとからスタンプができた施設を出さない）。同じ県の同じ名前の別の施設は残すので、市区町村も見る */
+let OWN=null, OWN_OF=null;
+const ownName=n=>searchKey(n).replace(/[・･\-‐–&.,、。'’!~～()（）]/g,"");
+function isOwnPlace(x){
+  if(OWN_OF!==S.facilities){ OWN_OF=S.facilities; OWN={}; for(const f of S.facilities) for(const n of new Set([f.name,f.short])) (OWN[ownName(n)+"|"+f.pref]=OWN[ownName(n)+"|"+f.pref]||[]).push(f.city||""); }
+  if(x._own===undefined||x._of!==OWN){ const c=x.city||""; x._of=OWN; x._own=(OWN[ownName(x.name)+"|"+(x.pref||"")]||[]).some(o=>!o||o.startsWith(c)||c.startsWith(o)); }
+  return x._own;
+}
+const CI_MAX=20;
+let CI_HITS=[], CI_TRIED=null;
+function checkinSearchHTML(q){
+  if(!ciOK()) return "";
+  if(!PLACES&&q!==CI_TRIED){ CI_TRIED=q; PLACES_NG=false; loadPlaces().then(()=>{ if(S.view==="map"&&S.query.trim()) renderMap(); }); }   // 読めなかったら、次に検索の文字が変わったときにもう一度読む
+  // これまでにチェックインした施設を先に出す（手で入れた施設も、次からは選ぶだけにする）
+  const mine=new Map(), times={}; for(const c of S.checkins){ const k=placeKey(c); times[k]=(times[k]||0)+1; if(!mine.has(k)) mine.set(k,{id:c.place||"",name:c.name,short:c.name,pref:c.pref,city:c.city}); }
+  const rest=(PLACES||[]).filter(p=>!mine.has(p.k)&&!isOwnPlace(p));
+  const hit=[...searchFacilities([...mine.values()].filter(f=>!isOwnPlace(f)).map(f=>({f})),q),...searchFacilities(withDist(rest).sort((a,b)=>a.d-b.d),q)].map(h=>h.f);
+  const n=hit.length; CI_HITS=hit.slice(0,CI_MAX);
+  return `<div class="ci-sec"><h3>まだ紹介していない施設</h3><p class="small muted" style="margin:4px 0 0">サウコレ！のスタンプを押して、行った日を残せます。</p>
+    <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=times[placeKey(f)]; return `<button class="row" data-checkin="${i}"><span class="mini">${stampSVG(ciFac(f),{mini:true})}</span><span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${k?`${f.pref?"・":""}スタンプ${k}個`:""}</span></span><span class="pill can">押す</span></button>`; }).join("")}</div>
+    ${!PLACES?`<p class="small muted" style="margin:6px 0 0">${PLACES_NG?"施設の候補を読み込めませんでした。名前を入れてスタンプを押せます。":"探しています…"}</p>`:n>CI_MAX?`<p class="small muted" style="margin:6px 0 0">ほかに${n-CI_MAX}施設あります。地名を足すと絞り込めます（例：${esc(q)} 東京都）。</p>`:""}
+    <button class="btn btn-line btn-block" data-checkin="new" style="margin-top:10px">${n?"ここにない施設を、名前を入れて押す":"名前を入れてスタンプを押す"}</button>
+    <p class="small muted" style="margin:8px 0 0;font-size:11px">施設の候補：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a>・<a href="data-licenses.txt" target="_blank" rel="noopener" style="color:inherit">Overture Maps Foundation</a>。サウナのない温浴施設や、閉店した施設も含むことがあります。</p></div>`;
+}
+/* p＝選んだ施設。なければ名前と都道府県を手で入れる */
+function openCheckin(p,name){
+  const today=jstDate(Date.now());
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="チェックイン"><div class="grab"></div>
+    <h3>${p?esc(p.name):"チェックイン"}</h3><p class="small muted" style="margin:6px 0 0">${p&&placeText(p)?placeText(p)+"<br>":""}行った日を入れると、サウコレ！のスタンプが押されます。集めた施設の数や景品には数えません。</p>
+    <form class="form" id="ciForm" novalidate>
+      ${p?"":`<label><span>サウナの名前</span><input name="name" maxlength="60" value="${esc(name||"")}" placeholder="例：サウナ〇〇"></label>
+      <label><span>都道府県</span><select name="pref"><option value="">選んでください</option>${PREFS.map(x=>`<option>${x}</option>`).join("")}</select></label>`}
+      <label><span>行った日</span><input name="date" type="date" value="${today}" min="2000-01-01" max="${today}"></label>
+      <div id="ciErr" class="verdict ng" style="margin:0" role="alert" hidden></div>
+      <button class="btn btn-primary btn-block" type="submit" id="ciSend">スタンプを押す</button>
+      <button class="btn btn-line btn-block" type="button" data-closelayer="1">閉じる</button></form></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
+  let asked=""; $("#ciForm").addEventListener("input",()=>{ $("#ciErr").hidden=true; });
+  $("#ciForm").addEventListener("submit",async e=>{
+    e.preventDefault(); const fm=e.currentTarget, er=$("#ciErr"), b=$("#ciSend");
+    const fail=(m,html)=>{ if(!fm.isConnected) return toast(m); er.hidden=false; er.textContent=m; if(html) er.insertAdjacentHTML("beforeend",html); b.disabled=false; b.textContent="スタンプを押す"; };
+    const x=p?{name:p.name,pref:p.pref||"",city:p.city||"",place:p.id||null}:{name:fm.elements.name.value.trim().replace(/\s+/g," "),pref:fm.elements.pref.value,city:"",place:null};
+    x.date=fm.elements.date.value;
+    if(x.name.length<2) return fail("サウナの名前を入れてください。");
+    if(!p){
+      // スタンプのある施設の名前なら、そちらへ案内する。同じ名前の別の施設もあるので、1回だけ確かめて、そのまま記録もできる
+      const k=searchKey(x.name), names=f=>[searchKey(f.name),searchKey(f.short)], near=S.facilities.filter(f=>!x.pref||f.pref===x.pref);
+      const like=asked===k?null:near.find(f=>names(f).includes(k))||(k.length>=4?near.find(f=>names(f).some(n=>n.includes(k))):null);
+      if(like){ asked=k; return fail(`「${like.short}」${like.city?`（${like.pref}${like.city}）`:""}のことですか？ この施設にはスタンプがあります。違う施設なら、もう一度「スタンプを押す」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${like.id}" style="margin-top:8px">施設の画面を見る</button>`); }
+      if(!x.pref) return fail("都道府県を選んでください。");
+    }
+    if(!x.date||x.date>jstDate(Date.now())||x.date<"2000-01-01") return fail("行った日を、今日までの日付で入れてください。");
+    b.disabled=true; b.textContent="記録しています…";
+    try{
+      const r=await addCheckin(x);
+      if(!r.ok) return fail({already:"この施設のこの日は、もうスタンプを押しています。",too_many:"今日はたくさん記録しました。続きは明日お願いします。",bad_name:"サウナの名前を確かめてください。",bad_date:"行った日を、今日までの日付で入れてください。"}[r.code]||"記録できませんでした。時間をおいてお試しください。");
+      if(fm.isConnected) closeLayer(); if(S.view==="map"){ if(S.query.trim()) renderMap(); } else if(S.view==="my"||S.view==="book") render();
+      celebrateCheckin(x);
+    }catch(err){ console.warn(err); fail("記録できませんでした。電波のよい場所でもう一度お試しください。"); }
+  });
+}
+async function addCheckin(x){
+  if(SERVER.on&&!S.demo){
+    const {data,error}=await SERVER.client.rpc("add_checkin",{p_name:x.name,p_date:x.date,p_pref:x.pref,p_city:x.city,p_place:x.place}); if(error) throw error;
+    if(data&&data.ok) S.checkins.push({...x,id:data.id}); return data||{ok:false};
+  }
+  if(S.checkins.some(c=>c.date===x.date&&sameplace(c,x))) return {ok:false,code:"already"};
+  S.checkins.push({...x,id:"l"+Date.now()}); save(); return {ok:true};
+}
+async function removeCheckin(id){
+  if(SERVER.on&&!S.demo&&!String(id).startsWith("l")){ const {data,error}=await SERVER.client.rpc("delete_checkin",{p_id:+id}); if(error) throw error; if(!data||!(data.ok||data.code==="not_found")) throw new Error("delete_checkin"); }
+  S.checkins=S.checkins.filter(c=>String(c.id)!==String(id)); if(!SERVER.on||S.demo) save();
+}
+/* シェアと「写真に重ねる」。box の中の2つのボタンを、チェックインのスタンプにつなぐ */
+function bindCheckinShare(box,c){ const f=ciFac(c), t=ciTime(c); prepShare(f,t); box.querySelector("[data-ci-share]").onclick=e=>shareStamp(f,t,e.currentTarget); box.querySelector("[data-ci-ovl]").onclick=()=>openOverlay(f,t); }
+function celebrateCheckin(c){
+  const n=S.checkins.filter(x=>sameplace(x,c)).length, el=document.createElement("div"); el.className="get"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","スタンプを押しました");
+  el.innerHTML=`<div class="head">CHECK-IN</div><div class="paper">${ciStamp(c,"g")}</div><div class="title">${esc(c.name)}</div>
+    <div class="small">${fmtDay(c.date)}${placeText(c)?"　"+placeText(c):""}</div>${n>1?`<div style="font-weight:900;font-size:18px">この施設 ${n}個目のスタンプ</div>`:""}
+    <div class="small">行った日を残しました（集めた施設の数は変わりません）</div>
+    <div class="gbtns"><div class="g2"><button class="btn btn-sky" data-ci-share="1">${icoShare}シェアする</button><button class="btn btn-wline" data-ci-ovl="1">写真に重ねる</button></div><button class="btn btn-wline" data-ci-close="1">スタンプ帳を見る</button></div>`;
+  document.body.appendChild(el); try{ navigator.vibrate && navigator.vibrate([30,40,80]); }catch(e){}
+  bindCheckinShare(el,c); el.querySelector("[data-ci-close]").onclick=()=>{ el.remove(); S.bookMode="order"; go("book"); };
+  el.addEventListener("click",e=>{ if(e.target===el) el.remove(); });
+}
+/* 押したスタンプの詳細（シェア・別の日にも押す・取り消し） */
+function openCheckinRec(id){
+  const c=S.checkins.find(x=>String(x.id)===String(id)); if(!c) return;
+  const days=S.checkins.filter(x=>sameplace(x,c)).map(x=>x.date).sort();
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)}"><div class="grab"></div>
+    <div class="stamp-big">${ciStamp(c,"sp")}</div><h3 style="margin:4px 0 0;text-align:center">${esc(c.name)}</h3>
+    <div class="stamp-when"><span class="small muted">行った日</span><b class="num">${fmtDay(c.date)}</b></div>
+    <p class="small muted" style="margin:6px 0 0;text-align:center">${placeText(c)?placeText(c)+"<br>":""}この施設の${days.indexOf(c.date)+1}個目のスタンプです。集めた施設の数や景品には数えません。</p>
+    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-ci-share="1">${icoShare}シェアする</button><button class="btn btn-line" data-ci-ovl="1">写真に重ねる画像（背景が透明）</button><button class="btn btn-line" id="ciAgain">別の日のスタンプを押す</button><button class="btn btn-line" id="ciDel">このスタンプを取り消す</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); }); bindCheckinShare($("#layer"),c);
+  $("#ciAgain").onclick=()=>openCheckin({id:c.place,name:c.name,pref:c.pref,city:c.city});
+  let sure=false; $("#ciDel").onclick=e=>{ const b=e.currentTarget;
+    if(!sure){ sure=true; b.textContent="取り消す（元に戻せません）"; b.style.color="var(--ng)"; return; }
+    b.disabled=true; removeCheckin(id).then(()=>{ if(b.isConnected) closeLayer(); if(S.view==="my"||S.view==="book") render(); toast("スタンプを取り消しました"); }).catch(err=>{ console.warn(err); b.disabled=false; toast("取り消せませんでした。もう一度お試しください。"); }); };
+}
+function checkinRowHTML(c){ return `<button class="row" data-cirec="${esc(c.id)}"><span class="mini">${ciStamp(c,"cr"+c.id)}</span><span style="min-width:0"><span class="nm">${esc(c.name)}</span><br><span class="meta">${fmtDay(c.date)}${placeText(c)?"・"+placeText(c):""}</span></span><span></span></button>`; }
+/* スタンプ帳：サウコレ！のスタンプ（新しい順）。施設の数には入れないので、施設のスタンプとは分けて下に並べる */
+function bookCheckinsHTML(){
+  if(!ciOK()||!S.checkins.length) return "";
+  const list=[...S.checkins].sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div style="margin-top:22px;padding-top:14px;border-top:1px solid var(--line)"><div style="display:flex;align-items:baseline;gap:8px"><h3 style="margin:0">サウコレ！のスタンプ</h3><span class="small muted num">${list.length}個</span></div>
+    <p class="small muted" style="margin:4px 0 0">まだ紹介していない施設で押したスタンプです。集めた施設の数には入りません。</p>
+    <div class="book">${list.map((c,i)=>`<button class="slot got" data-cirec="${esc(c.id)}">${ciStamp(c,"bk"+i)}<span class="lbl">${esc(c.name)}</span></button>`).join("")}</div></div>`;
+}
+/* マイページ：サウコレ！のスタンプの一覧（新しい順） */
+function myCheckinsHTML(){
+  if(!ciOK()) return "";
+  const list=[...S.checkins].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0), head=list.slice(0,5), rest=list.slice(5);
+  return `<div class="card"><h2>サウコレ！のスタンプ<span class="small muted num" style="margin-left:auto;font-weight:500">${list.length}個</span></h2>
+    <p class="small muted" style="margin:0 0 8px">まだ紹介していないサウナに行った日のスタンプです。集めた施設の数や景品には数えません。</p>
+    ${SERVER.ciErr&&!S.demo?`<div class="verdict ng" style="margin:0 0 8px">記録を読み込めませんでした。電波のよい場所で、ページを開き直してください。</div>`:""}
+    ${list.length?`<div class="rows">${head.map(checkinRowHTML).join("")}</div>${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map(checkinRowHTML).join("")}</div></details>`:""}`:""}
+    <button class="btn btn-line btn-block" data-gocheckin="1" style="margin-top:10px">施設をさがしてスタンプを押す</button></div>`;
 }
 /* マイページ：アカウント・自分の記録・あそびかた */
 function myStatsHTML(){
@@ -1990,13 +2152,14 @@ function calendarHTML(){
   const cur=jstDate(Date.now()).slice(0,7), m=S.calM||cur, [y,mo]=m.split("-").map(Number);
   const by={}; for(const v of S.visits) if(S.F[v.fid]&&v.date.startsWith(m)){ (by[v.date]=by[v.date]||new Map()).set(v.fid,v); }
   const first=new Date(Date.UTC(y,mo-1,1)).getUTCDay(), last=new Date(Date.UTC(y,mo,0)).getUTCDate(), today=jstDate(Date.now());
-  const oldest=S.visits.reduce((a,v)=>v.date<a?v.date:a,cur).slice(0,7), days=Object.keys(by).length;
+  const ci={}; if(ciOK()) for(const c of S.checkins) if(c.date.startsWith(m)) (ci[c.date]=ci[c.date]||[]).push(c);   // スタンプのない施設
+  const oldest=[...S.visits,...(ciOK()?S.checkins:[])].reduce((a,v)=>v.date<a?v.date:a,cur).slice(0,7), days=new Set([...Object.keys(by),...Object.keys(ci)]).size;
   let cells=["日","月","火","水","木","金","土"].map(d=>`<span class="dw">${d}</span>`).join("")+"<span></span>".repeat(first);
-  for(let d=1;d<=last;d++){ const k=`${m}-${String(d).padStart(2,"0")}`, g=by[k], cl=`d${g?" on":""}${k===today?" today":""}${g&&k===S.calD?" sel":""}`;
-    cells+=g?`<button class="${cl}" data-calday="${k}" aria-label="${mo}月${d}日 ${g.size}施設">${d}<small>${g.size>1?g.size+"施設":"●"}</small></button>`:`<span class="${cl}">${d}</span>`; }
-  const sel=S.calD&&by[S.calD]?`<div class="rows" style="margin-top:10px">${[...by[S.calD].values()].map((v,i)=>{ const f=S.F[v.fid], nth=visitDays(f.id).indexOf(v.date)+1; return `<button class="row" data-stamp="${f.id}|"><span class="mini">${stampSVG(f,{date:v.t,k:"cl"+i})}</span><span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDate(v.t)} ${fmtTime(v.t)}・この施設${nth}回目</span></span><span></span></button>`; }).join("")}</div>`:"";
+  for(let d=1;d<=last;d++){ const k=`${m}-${String(d).padStart(2,"0")}`, g=by[k]||ci[k], n=(by[k]?by[k].size:0)+(ci[k]||[]).length, cl=`d${by[k]?" on":g?" on ci":""}${k===today?" today":""}${g&&k===S.calD?" sel":""}`;
+    cells+=g?`<button class="${cl}" data-calday="${k}" aria-label="${mo}月${d}日 ${n}施設">${d}<small>${n>1?n+"施設":by[k]?"●":"○"}</small></button>`:`<span class="${cl}">${d}</span>`; }
+  const sel=S.calD&&(by[S.calD]||ci[S.calD])?`<div class="rows" style="margin-top:10px">${[...(by[S.calD]||new Map()).values()].map((v,i)=>{ const f=S.F[v.fid], nth=visitDays(f.id).indexOf(v.date)+1; return `<button class="row" data-stamp="${f.id}|"><span class="mini">${stampSVG(f,{date:v.t,k:"cl"+i})}</span><span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDate(v.t)} ${fmtTime(v.t)}・この施設${nth}回目</span></span><span></span></button>`; }).join("")}${(ci[S.calD]||[]).map(checkinRowHTML).join("")}</div>`:"";
   return `<div class="card"><h2>サ活カレンダー</h2><div class="cal-h"><button data-cal="-1" aria-label="前の月" ${m<=oldest?"disabled":""}>‹</button><b class="num">${y}年${mo}月</b><button data-cal="1" aria-label="次の月" ${m>=cur?"disabled":""}>›</button></div>
-    <div class="cal">${cells}</div><p class="small muted" style="margin:10px 0 0">${days?`この月は${days}日、サウナに行きました。${sel?"":"日付を押すと、行った施設が出ます。"}`:"この月の記録はまだありません。"}</p>${sel}</div>`;
+    <div class="cal">${cells}</div><p class="small muted" style="margin:10px 0 0">${days?`この月は${days}日、サウナに行きました。${sel?"":"日付を押すと、行った施設が出ます。"}`:"この月の記録はまだありません。"}${Object.keys(ci).length?"<br>○は、サウコレ！のスタンプを押した日です。":""}</p>${sel}</div>`;
 }
 /* マイページ：最近押したスタンプ（新しい順。10件まで出し、残りは「もっと見る」） */
 function myHistoryHTML(){
@@ -2084,6 +2247,7 @@ function renderMy(){
   ${myStatsHTML()}
   ${calendarHTML()}
   ${myHistoryHTML()}
+  ${myCheckinsHTML()}
   ${myContactHTML()}
   <p class="small muted" style="text-align:center;margin:4px 0 16px"><a href="terms.html" style="color:inherit">キャンペーンの応募規約</a>　<a href="privacy.html" style="color:inherit">プライバシーポリシー</a></p>
   ${SERVER.isAdmin||S.demo?`<div class="card"><h2>デモと記録</h2>
@@ -2196,7 +2360,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-area],[data-locate],[data-share],[data-overlay],[data-reqfac],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
+  const t=e.target.closest("[data-checkin],[data-cirec],[data-gocheckin],[data-area],[data-locate],[data-share],[data-overlay],[data-reqfac],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -2240,6 +2404,9 @@ document.addEventListener("click",e=>{
   if(t.dataset.closelayer){ closeLayer(); if(t.getAttribute("href")) return; e.preventDefault(); return; }
   if(t.dataset.login==="google-ext"){ t.disabled=true; openExternalForGoogle().catch(err=>{ console.warn(err); toast("うまく開けませんでした。Safari/Chromeでこのページを開き直してください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
+  if(t.dataset.checkin) return t.dataset.checkin==="new"?openCheckin(null,S.query.trim()):openCheckin(CI_HITS[+t.dataset.checkin]);
+  if(t.dataset.cirec) return openCheckinRec(t.dataset.cirec);
+  if(t.dataset.gocheckin){ S.mapCamp=""; go("map"); $("#q").focus(); return; }
   if(t.dataset.reqfac!==undefined) return openRequest(t.dataset.reqfac);
   if(t.dataset.overlay){ const [fid,ts]=t.dataset.overlay.split("|"); return openOverlay(S.F[fid],+ts); }
   if(t.dataset.share){ const [fid,ts]=t.dataset.share.split("|"); return shareStamp(S.F[fid],+ts,t); }
@@ -2260,7 +2427,7 @@ document.addEventListener("click",e=>{
   if(t.id==="resetCancel"){ $("#resetConfirm").hidden=true; return; }
   // QRの案内を閉じる（読み取りを取り消す。もう一度QRを読めばまた出る）
   if(t.id==="qrCancel"){ S.qr=null; save(); if(S.view==="camp") rerenderCamp(); else render(); return; }
-  if(t.id==="resetDo"){ S.stamps=[]; S.visits=[]; S.perks={}; S.qr=null; save(); render(); toast("記録をリセットしました"); return; }
+  if(t.id==="resetDo"){ S.stamps=[]; S.visits=[]; S.checkins=[]; S.perks={}; S.qr=null; save(); render(); toast("記録をリセットしました"); return; }
 });
 document.addEventListener("input",e=>{ if(e.target.id==="q"){ S.query=e.target.value; renderMap(); } if(e.target.id==="cfQ"){ S.cfq=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); } });
 document.addEventListener("change",e=>{ if(e.target.id==="cfPref"){ S.cfpref=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); return; } if(e.target.id==="bookPref"){ S.bookPref=e.target.value; renderBook(); return; } if(e.target.id==="mapCamp"){ S.mapCamp=e.target.value; clearMaps(); $("#view-map").innerHTML=""; renderMap(); } });

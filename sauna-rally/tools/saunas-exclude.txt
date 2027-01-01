@@ -1,0 +1,75 @@
+# 候補から外すもの。スタンプのある施設の書き方違い・以前の名前・中の部屋や店を、130m以内の候補を1件ずつ見て選んだ（2027-01-01）
+# 番号と名前。スタンプのある施設を増やしたら見直す
+n13362914378	OYUMUSUBI
+w674067206	御老公の湯
+w551646004	お風呂カフェ utatane
+w713878256	ゆとりの郷にいざ温泉
+w713583525	草加健康センター 湯の泉
+n3388744151	武蔵野温泉 なごみの湯
+w145665332	サウナ・リゾートオリエンタル
+n6715031953	おふろの王様高座渋谷店（Ｐ無）
+w190005978	天然温泉 コロナの湯小田原店
+n6685654878	はだの万葉倶楽部
+n6681186189	駿河健康ランド（屋上Ｐ）
+w103997841	祥楽の湯
+n8006177787	美彩都 湯友楽
+w182784631	HATなぎさの湯
+vcd1bff53-66b8-4a	Sauna and Capsule Hotel Rumor Plaza
+vb3114e7a-aac1-47	Sauna Tokyo
+veb116a18-078d-4c	Shibuya Saunas
+ve5ee86d8-bb5e-4b	サウナ プラトー
+v54f43eaf-7387-4f	Capsule and Sauna Oriental
+v5c9db556-ed86-45	カプセル&サウナ・センチュリー
+v0889c5a2-f4f8-4a	Immersive.sauna
+v48b43665-2f9d-47	Umegashima DriveｰIn ＆ Sauna Villa
+v94b242cc-ae77-40	Pot Sauna-ポットサウナ-
+vd7b3de2c-ae6e-4a	Galera Sauna 立川
+v024e085f-1cd8-4b	Sauna & Capsule Hokuo
+v31f04453-843c-46	信楽サウナ
+v051049ae-ff5a-46	Hot Rockin' Sauna
+v1ad3783e-69fc-43	ヴィーシ -Viisi-
+v1e8a9660-c870-40	8 WATER CAVE swim suits spa
+v47b46ed3-671a-49	ネリャ -Neljä-
+v74c6124a-91b8-4f	サウナヘブン草加
+v793080e8-0cdc-40	Little Retreat Depot
+v8dbc120e-f674-4a	ライオンサウナ新橋
+v9bca1e64-163b-47	スゴイサウナ&ステイ 麻布十番駅前店
+v9e61aff9-6a7d-44	Sauna Metsa
+vab1ef233-b5c7-4b	Paradise Otemachi
+vb2d402e3-4ef1-44	会員制private サウナ禅
+vc95c72b9-61eb-4e	Onari Sauna
+vccb821cd-bdca-4a	BlueOcean
+vdd83e573-32ce-41	Private Sauna maa (previously SAU.)
+vde158a69-604b-42	RESET LABORATORY
+vdf697e85-86d3-4a	カクシ -Kaksi-
+vf7ce589c-5e05-48	コルメ -Kolme-
+vfd4c1870-8461-44	SAUNA 煌
+vfd927db2-f634-46	ユクシ -Yksi-
+v41ff5dfc-5a2a-4e	DOGA SAUNA
+v212e31ac-46f6-49	おぶー
+v096fc062-1690-4e	竜泉寺の湯 スパメッツァ おおたか
+vb0cae2ba-1c62-4a	庭の湯
+vdded62fe-67ae-42	スパワールド ホテル＆リゾート（旧 スパワールド世界の大温泉）
+v14ded9ac-0d30-4d	極楽湯浜松佐鳴台店
+vdb14a0c6-d66c-45	祭の宴
+vdc9eeb8a-9a18-49	里の森・天然温泉森のゆ
+v913e0e9d-4030-4d	万葉の湯 沼津・湯河原温泉
+v7599cb9f-8d70-4a	竜泉寺の湯 草加・谷塚店
+v68fa249c-7685-4d	竜泉寺の湯仙台泉店
+vd7984e20-c0ad-45	湧わく天然温泉ラピスパ
+v9803b594-bf73-42	グランピング_テルマー湯 滑川店
+v9346eaa5-dbf4-4b	リピエル 天然温泉アーバンクア店
+v4554c148-5200-4c	縄文の湯
+vdc77cd36-1737-43	湯あがりキッチン・一休 草加店
+vfb1679ee-f01c-43	城の湯
+vb5a071eb-b8fc-44	なぎさの湯 Hat神戸
+vdf410501-8297-4d	海老名都の湯
+v5fa785c6-75f7-4a	ときわ湯
+vd6f2a7d6-f083-49	癒しのコーナー＠万葉の湯 沼津館
+vac244fa7-fe10-49	柳湯
+vb1019eee-6408-4b	秩父そば 武蔵野うどん
+va21b659b-5e2b-45	加賀依緑園
+v2fcca137-b14b-42	厚木日帰り大浴場 川のゆ
+v9f64df2a-d6b8-43	もりとそらの湯
+vb200b7db-97d0-48	新座温泉
+vc4350fa8-28df-4a	酸素カプセル 真呼吸

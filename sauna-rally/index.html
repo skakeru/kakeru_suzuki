@@ -619,8 +619,11 @@ function gradeOf(fid){ const n=visitDays(fid).length; return GRADES.filter(g=>n>
 /* 施設ごとのスタンプカード：来た日ごとに日付入りのスタンプが1個ずつ増える。10個で1枚、いっぱいになったら次の来店から2枚目
    k＝SVGのidが重ならないようにする印、link＝見出しを押すとその施設のスタンプを開く、fresh＝いま押した分を動かす */
 const CARD_N=10;
+/* カードを出すのは、許可をもらった施設だけ（config.js の facilityCards に施設IDを入れる）。ほかの施設は来店の回数だけを出す */
+const CARD_FACS=new Set((window.SAUNA_RALLY_CONFIG||{}).facilityCards||[]);
+function hasFacCard(fid){ return repeatOK()&&CARD_FACS.has(fid); }
 function facCardHTML(f,opt={}){
-  const days=visitDays(f.id); if(!days.length) return "";
+  const days=visitDays(f.id); if(!days.length||!hasFacCard(f.id)) return "";
   const pages=Math.ceil(days.length/CARD_N), k=opt.k||"fc", md=d=>d.slice(2).replace(/-/g,".");
   const page=(p,top)=>{
     const ds=days.slice(p*CARD_N,(p+1)*CARD_N);
@@ -1448,7 +1451,7 @@ function openOverlay(f,t){
 }
 
 function celebrate(f,s,wasNew,isNew=true){
-  const c=s.cid?campById(s.cid):null, vn=visitDays(f.id).length, gr=GRADES.find(g=>g.n===vn), counts=isNew||byVisits(c), card=!c&&!isNew&&repeatOK();   // 2回目以降は、貯まっていくカードを見せる
+  const c=s.cid?campById(s.cid):null, vn=visitDays(f.id).length, gr=GRADES.find(g=>g.n===vn), counts=isNew||byVisits(c), card=!c&&!isNew&&hasFacCard(f.id);   // カードのある施設の2回目以降は、貯まっていくカードを見せる
   const n=c?campStamps(c.id).length:gotSet().size;
   const tier=c&&counts&&c.tiers.find(t=>t.n===n);
   const el=document.createElement("div"); el.className="get"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","スタンプを獲得しました");
@@ -1648,9 +1651,10 @@ function renderHome(){
 function renderBook(){
   const got=gotSet(), list=S.facilities;
   // タブは「押した順・施設ごと・キャンペーンごと」。押した順は、キャンペーンのQRで押したスタンプもそのキャンペーンのデザインで一緒に並べる
-  // 「カード」は施設ごとのスタンプカード（来た日のスタンプが貯まる。来店スタンプを使える人だけ）
-  if(!["order","fixed","camp",...(repeatOK()?["card"]:[])].includes(S.bookMode)) S.bookMode="order";
-  const seg=`<div class="seg${repeatOK()?" seg4":""}"><button class="${S.bookMode==="order"?"on":""}" data-bookmode="order">押した順</button>${repeatOK()?`<button class="${S.bookMode==="card"?"on":""}" data-bookmode="card">カード</button>`:""}<button class="${S.bookMode==="fixed"?"on":""}" data-bookmode="fixed">施設ごと</button><button class="${S.bookMode==="camp"?"on":""}" data-bookmode="camp">${repeatOK()?"キャンペーン":"キャンペーンごと"}</button></div>`;
+  // 「カード」は施設ごとのスタンプカード（来た日のスタンプが貯まる）。カードのある施設に行ったことがある人にだけ出す
+  const cardIds=[...new Set(S.visits.map(v=>v.fid))].filter(id=>S.F[id]&&hasFacCard(id));
+  if(!["order","fixed","camp",...(cardIds.length?["card"]:[])].includes(S.bookMode)) S.bookMode="order";
+  const seg=`<div class="seg${cardIds.length?" seg4":""}"><button class="${S.bookMode==="order"?"on":""}" data-bookmode="order">押した順</button>${cardIds.length?`<button class="${S.bookMode==="card"?"on":""}" data-bookmode="card">カード</button>`:""}<button class="${S.bookMode==="fixed"?"on":""}" data-bookmode="fixed">施設ごと</button><button class="${S.bookMode==="camp"?"on":""}" data-bookmode="camp">${cardIds.length?"キャンペーン":"キャンペーンごと"}</button></div>`;
   const slotHTML=(s,i,k,c)=>{ const f=S.F[s.fid]; if(!f) return ""; return `<button class="slot got" data-stamp="${f.id}|${c?c.id:""}|${s.t}">${c?stampSVG(f,{date:s.t,k:k+i,label:c.stampLabel,camp:c}):stampSVG(f,{date:s.t,k:k+i})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`; };
   let body;
   if(S.bookMode==="camp"){
@@ -1660,8 +1664,8 @@ function renderBook(){
       <div class="book">${cs.map((s,i)=>slotHTML(s,i,"b"+j+"_",c)).join("")}</div></div>`; }).join("")
       :`<div class="empty">キャンペーンのスタンプはまだありません。キャンペーンの対象施設でQRコードを読み取ると、ここに貯まります。</div>`;
   } else if(S.bookMode==="card"){
-    const last=id=>visitDays(id).slice(-1)[0]||"", fs=[...new Set(S.visits.map(v=>v.fid))].map(id=>S.F[id]).filter(Boolean).sort((a,b)=>last(b.id).localeCompare(last(a.id)));
-    body=fs.length?`<p class="small muted" style="margin:10px 0 0">同じ施設に行くたびに、その日のスタンプが1個ずつ貯まります（1日1個）。</p>${fs.map((f,i)=>facCardHTML(f,{k:"bc"+i+"_",link:true})).join("")}`:`<div class="empty">まだスタンプがありません。</div>`;
+    const last=id=>visitDays(id).slice(-1)[0]||"", fs=cardIds.map(id=>S.F[id]).sort((a,b)=>last(b.id).localeCompare(last(a.id)));
+    body=`<p class="small muted" style="margin:10px 0 0">同じ施設に行くたびに、その日のスタンプが1個ずつ貯まります（1日1個）。</p>${fs.map((f,i)=>facCardHTML(f,{k:"bc"+i+"_",link:true})).join("")}`;
   } else if(S.bookMode==="order"){
     // キャンペーンのQRで押すと、その施設のふつうのスタンプ（初めての施設ならコレクション分）も自動で押された扱いにして、両方並べる
     const first=new Set(collection()), ord=[];
@@ -1927,7 +1931,7 @@ function openBaseStamp(fid){
     <h3 style="margin:4px 0 0;text-align:center">${esc(f.name)}</h3>
     <div class="stamp-when"><span class="small muted">はじめて押した日時</span><b class="num">${fmtYMDHM(st.t)}</b>${today?`<span class="today">今日</span>`:""}${st.demo?`<span class="small muted">（デモ）</span>`:""}</div>
     ${!repeatOK()?"":`<div class="vcount">この施設の来店 <b class="num">${days.length}</b> 回${ng&&ps!=="already"?`<br><span class="small muted">あと${ng.n-days.length}回で、スタンプが${ng.name}に育ちます</span>`:""}</div>`}
-    ${repeatOK()?facCardHTML(f,{k:"sc"}):""}
+    ${facCardHTML(f,{k:"sc"})}
     <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
     ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" style="margin-top:12px">スタンプを押す</button>`:""}
     <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}シェアする</button><button class="btn btn-line" data-overlay="${f.id}|${shareT}">写真に重ねる画像（背景が透明）</button><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;

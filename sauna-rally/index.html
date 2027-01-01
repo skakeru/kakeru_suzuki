@@ -104,7 +104,6 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 /* 探す・スタンプ帳は「ちかくのサウナ」の下（2026-12-30 Kakeru：いちばん押してほしいのは位置ONとスタンプを押す） */
 .near-go{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .banner.policy{display:flex;align-items:center;gap:10px;font-weight:500;font-size:12px}.banner.policy .linkbtn{margin-left:auto;white-space:nowrap;padding:8px 4px}
-.near-req{display:block;margin:-2px auto 0;padding:10px 4px;font-size:13px;font-weight:500}
 .near-go .btn{min-height:46px;font-size:14px;padding:8px}
 .btn-wline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
 .sec-h .ico,.near .ico,.near-go .ico{width:18px;height:18px;flex:none}
@@ -1621,8 +1620,7 @@ function nearHTML(){
   }
   const demo=S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():"";
   return `<div class="card near"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2>${body}${loc}${demo}</div>
-  <div class="near-go"><button class="btn btn-line" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-line" data-view="book">スタンプ帳を見る</button></div>
-  <button class="linkbtn near-req" data-reqfac="">行ったサウナが見つからないときは、追加をリクエスト</button>`;
+  <div class="near-go"><button class="btn btn-line" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-line" data-view="book">スタンプ帳を見る</button></div>`;
 }
 /* プライバシーポリシーの大きな変更は画面で知らせる（ポリシーの「改定」のとおり）。前から使っている人にだけ、閉じるか期限まで出す */
 const POLICY_NOTICE={key:"saucolle-policy-20261230",until:Date.parse("2027-01-31T23:59:59+09:00"),before:Date.parse("2026-12-30T12:00:00+09:00")};
@@ -2015,7 +2013,7 @@ function renderMap(){
   const both=kind==="all"&&others, top=both&&!q?list.slice(0,10):list;   // 「すべて」の一覧は、対象外がずっと下にならないよう、対象施設を10件で区切る
   const own=kind==="other"?"":`${both?`<h3 style="margin:14px 0 0;font-size:16px;color:var(--navy)">スタンプ対象施設</h3>`:""}<div class="rows" id="spotRows" style="margin-top:8px">${top.length?top.map(rowHTML).join(""):`<div class="empty">${kind==="got"&&!q?"まだ取得した施設はありません。":both?"スタンプ対象施設には見つかりませんでした。":`当てはまる施設はありません。${kind!=="all"?"上の欄を「すべての施設」にすると、ほかの施設も探せます。":"名前の一部だけでも探せます。"}`}</div>`}</div>${top.length<list.length?`<button class="btn btn-line btn-block" data-mapkind="own" style="margin-top:10px">スタンプ対象施設をすべて見る（${list.length}）</button>`:""}`;
   const inOwn=q&&kind==="other"?searchFacilities(S.facilities.map(f=>({f})),q).length:0;   // 対象外だけを見ているときに、対象施設の名前で検索した人を案内する
-  body.innerHTML=`${!q?seg:kind==="other"?(inOwn?`<button class="btn btn-line btn-block" data-mapkind="own">スタンプ対象施設に${inOwn}件あります。見る</button>`:""):`<div class="small muted num" role="status">「${esc(q)}」の検索結果${both?"（スタンプ対象施設）":""} ${list.length}施設</div>`}${own}${others?checkinSearchHTML(q):""}${q&&(kind==="all"||kind==="own")&&list.length<4?`<div style="margin-top:12px"><p class="small muted" style="margin:0 0 8px">探しているサウナが見つかりませんか？</p>${reqLinkHTML(q,"このサウナの追加をリクエスト")}</div>`:""}`;
+  body.innerHTML=`${!q?seg:kind==="other"?(inOwn?`<button class="btn btn-line btn-block" data-mapkind="own">スタンプ対象施設に${inOwn}件あります。見る</button>`:""):`<div class="small muted num" role="status">「${esc(q)}」の検索結果${both?"（スタンプ対象施設）":""} ${list.length}施設</div>`}${own}${others?checkinSearchHTML(q):""}`;
 }
 /* 地図：スタンプ対象外施設を灰色の点で出す。約1万件あるので、minZ まで拡大したときに、見えている範囲の分だけ足していく（動かすたびに消すと、開いた吹き出しも消える） */
 function drawOthers(m,minZ){
@@ -2215,31 +2213,6 @@ function myHistoryHTML(){
       ${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map((x,i)=>row(x,i+10)).join("")}</div></details>`:""}`
     :`<p class="small muted" style="margin:0">まだスタンプがありません。サウナに着いたら、施設の画面から押してみましょう。</p>`}</div>`;
 }
-/* 載っていないサウナの追加リクエスト（submit_facility_request → 設定ページの「お問い合わせ」タブで多い順に見る） */
-function reqLinkHTML(name,label){ return `<button class="btn btn-line btn-block" data-reqfac="${esc(name||"")}">${esc(label)}</button>`; }
-function openRequest(name){
-  if(!SERVER.on||S.demo){ toast("いまはリクエストを送れません。時間をおいてお試しください"); return; }
-  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="サウナの追加をリクエスト"><div class="grab"></div>
-    <h3>サウナの追加をリクエスト</h3><p class="small muted" style="margin:6px 0 0">行ったサウナ、行きたいサウナを教えてください。リクエストをもとに、載せるサウナを増やしていきます。</p>
-    <form class="form" id="reqForm" novalidate>
-      <label><span>サウナの名前</span><input name="name" maxlength="60" value="${esc(name||"")}" placeholder="例：サウナ〇〇"></label>
-      <label><span>場所 <span class="opt">任意</span></span><input name="area" maxlength="60" placeholder="例：静岡市"></label>
-      <div id="reqErr" class="verdict ng" hidden></div>
-      <button class="btn btn-primary btn-block" type="submit" id="reqSend">リクエストする</button>
-      <button class="btn btn-line btn-block" type="button" data-closelayer="1">閉じる</button></form></div></div>`;
-  $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
-  $("#reqForm").addEventListener("submit",async e=>{
-    e.preventDefault(); const fm=e.currentTarget, er=$("#reqErr"), b=$("#reqSend"), show=m=>{ er.hidden=false; er.textContent=m; b.disabled=false; b.textContent="リクエストする"; };
-    const fmFail=m=>fm.isConnected?show(m):toast(m);   // 送信中に画面を閉じて別の画面を開いていたら、そちらは触らず下に出す
-    const nm=fm.elements.name.value.trim(); if(nm.length<2) return show("サウナの名前を入れてください。");
-    b.disabled=true; b.textContent="送信しています…";
-    try{
-      const {data,error}=await SERVER.client.rpc("submit_facility_request",{p_name:nm,p_area:fm.elements.area.value.trim()||null}); if(error) throw error;
-      if(!data||!data.ok) return fmFail(data&&data.code==="too_many"?"今日はたくさんリクエストをいただきました。明日またお送りください。":"送れませんでした。サウナの名前を確かめてください。");
-      if(fm.isConnected) closeLayer(); toast("リクエストを受け付けました。ありがとうございます");
-    }catch(x){ console.warn(x); fmFail("送れませんでした。電波のよい場所でもう一度お試しください。"); }
-  });
-}
 /* マイページ：お問い合わせ。フォームの内容は submit_contact で contacts に保存し、設定ページの「お問い合わせ」タブで見る。
    CONTACT_MAIL はアプリにつながらないとき用（ユーザー向けの窓口アドレスが決まったらここを差し替える） */
 const CONTACT_MAIL="support@hidane.ne.jp";
@@ -2402,7 +2375,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-checkin],[data-cirec],[data-gocheckin],[data-area],[data-locate],[data-share],[data-overlay],[data-reqfac],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-mapkind],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
+  const t=e.target.closest("[data-checkin],[data-cirec],[data-gocheckin],[data-area],[data-locate],[data-share],[data-overlay],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-mapkind],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -2450,7 +2423,6 @@ document.addEventListener("click",e=>{
   if(t.dataset.checkin){ const v=t.dataset.checkin; return v==="new"?openCheckin(null,S.query.trim()):openCheckin(v.startsWith("id:")?PLACES.find(p=>"id:"+p.id===v):CI_HITS[+v]); }
   if(t.dataset.cirec) return openCheckinRec(t.dataset.cirec);
   if(t.dataset.gocheckin){ S.mapCamp=""; S.mapMode="list"; CI_TRIED=null; $("#view-map").innerHTML=""; go("map"); $("#q").focus(); return; }
-  if(t.dataset.reqfac!==undefined) return openRequest(t.dataset.reqfac);
   if(t.dataset.overlay){ const [fid,ts]=t.dataset.overlay.split("|"); return openOverlay(S.F[fid],+ts); }
   if(t.dataset.share){ const [fid,ts]=t.dataset.share.split("|"); return shareStamp(S.F[fid],+ts,t); }
   if(t.id==="policyOk"){ try{ localStorage.setItem(POLICY_NOTICE.key,"1"); }catch(e){} t.closest(".banner").remove(); return; }

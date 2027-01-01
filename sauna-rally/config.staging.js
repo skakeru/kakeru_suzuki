@@ -23,6 +23,7 @@
     googleClientId: "822955085917-84r1s0nv1hmn32037o1vrg4ejb6qhr6q.apps.googleusercontent.com",
     clientOptions: { db: { schema: "staging" }, global: { headers: view } },
     restHeaders: { "content-profile": "staging", ...view },
+    facilityCards: [],   // 施設ごとのスタンプカードを出す施設のID（config.js と同じ。施設の許可をもらったものだけ）
   };
 
   document.addEventListener("DOMContentLoaded", async () => {

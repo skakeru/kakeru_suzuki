@@ -1339,7 +1339,7 @@ function readAddrForm(fm){
 }
 
 /* シェア：スタンプ入りの画像（1080×1920）をその場で作り、スマホの共有メニューに渡す。共有できないブラウザではリンクをコピーする。
-   画像には施設名・日付・スタンプだけを入れる（位置や時刻は入れない）。リンクの ?from=share で、シェアから来た人が分かる */
+   画像にはスタンプ（日付入り）・施設名・都道府県と市区町村だけを入れる（位置や時刻は入れない）。リンクの ?from=share で、シェアから来た人が分かる */
 const SHARE_URL="https://rally.hidane.ne.jp/?from=share";
 async function dataURL(u){ const b=await (await fetch(u)).blob(); return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); }); }
 async function loadImg(src){ const im=new Image(); im.src=src; await im.decode(); return im; }
@@ -1353,13 +1353,16 @@ async function stampImage(f,t){
   const cv=document.createElement("canvas"); cv.width=1080; cv.height=1920; const x=cv.getContext("2d");
   const g=x.createLinearGradient(0,0,0,1920); g.addColorStop(0,"#0A2154"); g.addColorStop(1,"#1B4496"); x.fillStyle=g; x.fillRect(0,0,1080,1920);
   const font=(w,z)=>`${w} ${z}px "Noto Sans JP","Hiragino Sans",sans-serif`; x.textAlign="center";
-  x.fillStyle="#4FC3F7"; x.font=font(700,40); x.fillText("サウナコレクションスタンプラリー",540,330);
-  x.fillStyle="#fff"; x.font=font(900,68); x.fillText("スタンプを押しました",540,430);
+  const brand="サウナコレクションスタンプラリー", head=fmtDate(t)===fmtDate(Date.now())?"今日のスタンプ":"サウナのスタンプ", place=[f.pref||REGION[f.region].name,f.city].filter(Boolean).join("　"), url="rally.hidane.ne.jp";   // 前に押した分をスタンプ帳からシェアするときは「今日の」と書かない
+  // 画面にまだ出ていない字はフォントが届いておらず、そこだけ細い別の字になる。描く前に読み込む（届かなければ1.5秒で先へ進む）
+  await Promise.race([Promise.all([[900,head+f.short],[700,brand+url],[500,place]].map(([w,s])=>document.fonts.load(font(w,40),s))).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);
+  x.fillStyle="#4FC3F7"; x.font=font(700,40); x.fillText(brand,540,330);
+  x.fillStyle="#fff"; x.font=font(900,68); x.fillText(head,540,430);
   x.fillStyle="#FBFAF6"; x.beginPath(); if(x.roundRect) x.roundRect(110,510,860,860,56); else x.rect(110,510,860,860); x.fill();
   x.drawImage(im,140,540,800,800);
   let z=64; x.fillStyle="#fff"; do{ x.font=font(900,z); z-=2; }while(x.measureText(f.short).width>920&&z>28); x.fillText(f.short,540,1480);
-  x.fillStyle="#CFE3F7"; x.font=font(500,40); x.fillText(`${f.pref||REGION[f.region].name}　${fmtDate(t)}`,540,1555);
-  x.font=font(700,38); x.fillText("rally.hidane.ne.jp",540,1650);
+  x.fillStyle="#CFE3F7"; x.font=font(500,40); x.fillText(place,540,1555);
+  x.font=font(700,38); x.fillText(url,540,1650);
   const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.9)); if(!blob) throw new Error("toBlob");
   return new File([blob],"sauna-stamp.jpg",{type:"image/jpeg"});
 }

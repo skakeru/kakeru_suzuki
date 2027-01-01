@@ -247,6 +247,12 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .get .head{font-size:13px;letter-spacing:.2em;color:var(--sky);font-weight:700}
 .get .title{font-size:24px;font-weight:900;line-height:1.3;max-width:320px}
 .get .gbtns{display:grid;gap:10px;width:100%;max-width:300px}
+.get .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.get .g2 .btn{padding-left:6px;padding-right:6px;white-space:nowrap}
+.ovl{z-index:65;gap:14px;justify-content:flex-start;background:rgba(13,43,107,.97);overflow:auto}
+.ovl-pv{width:min(300px,100%,34vh);aspect-ratio:1000/1130;display:flex;align-items:center;justify-content:center;flex:none;border-radius:18px;padding:10px;box-sizing:content-box;background:repeating-conic-gradient(#8493ab 0 25%,#77869f 0 50%) 0 0/24px 24px}.ovl-pv img{width:100%;height:100%;display:block}
+.ovl>:first-child{margin-top:auto}.ovl>:last-child{margin-bottom:auto}.ovl>*{flex:none}
+.get .btn-wline{border:1.5px solid rgba(255,255,255,.55)}
+.ovl-how{font-size:13px;line-height:1.7;max-width:320px}
 @keyframes slam{0%{transform:scale(2.4) rotate(-18deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(var(--rot,0deg));opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 /* campaign banner */
@@ -1343,24 +1349,32 @@ function readAddrForm(fm){
 const SHARE_URL="https://rally.hidane.ne.jp/?from=share";
 async function dataURL(u){ const b=await (await fetch(u)).blob(); return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); }); }
 async function loadImg(src){ const im=new Image(); im.src=src; await im.decode(); return im; }
-async function stampImage(f,t){
+const cvFont=(w,z)=>`${w} ${z}px "Noto Sans JP","Hiragino Sans",sans-serif`, SHARE_BRAND="サウナコレクションスタンプラリー";
+const sharePlace=f=>[f.pref||REGION[f.region].name,f.city].filter(Boolean).join("　");
+/* 画面にまだ出ていない字はフォントが届いておらず、そこだけ細い別の字になる。描く前に読み込む（届かなければ1.5秒で先へ進む） */
+function cvFonts(list){ return Promise.race([Promise.all(list.map(([w,s])=>document.fonts.load(cvFont(w,40),s))).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]); }
+function cvFit(x,s,z,max){ do{ x.font=cvFont(900,z); z-=2; }while(x.measureText(s).width>max&&z>28); }
+async function stampRaster(f,t){
   let svg=stampSVG(f,{date:t,k:"share",foot:fmtDate(t)});
   if(f.stamp){ const d=await dataURL(f.stamp); await loadImg(d); svg=svg.split(`href="${esc(f.stamp)}"`).join(`href="${d}"`); }
   const ink=document.querySelector("#ink").outerHTML;
   svg=svg.replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" ').replace(/(<svg[^>]*>)/,`$1<defs>${ink}</defs>`);
   const im=await loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg));
   await new Promise(r=>setTimeout(r,80));   // Safari は SVG の中の画像が1拍遅れて出る
+  return im;
+}
+async function stampImage(f,t){
+  const im=await stampRaster(f,t);
   const cv=document.createElement("canvas"); cv.width=1080; cv.height=1920; const x=cv.getContext("2d");
   const g=x.createLinearGradient(0,0,0,1920); g.addColorStop(0,"#0A2154"); g.addColorStop(1,"#1B4496"); x.fillStyle=g; x.fillRect(0,0,1080,1920);
-  const font=(w,z)=>`${w} ${z}px "Noto Sans JP","Hiragino Sans",sans-serif`; x.textAlign="center";
-  const brand="サウナコレクションスタンプラリー", head=fmtDate(t)===fmtDate(Date.now())?"今日のスタンプ":"サウナのスタンプ", place=[f.pref||REGION[f.region].name,f.city].filter(Boolean).join("　"), url="rally.hidane.ne.jp";   // 前に押した分をスタンプ帳からシェアするときは「今日の」と書かない
-  // 画面にまだ出ていない字はフォントが届いておらず、そこだけ細い別の字になる。描く前に読み込む（届かなければ1.5秒で先へ進む）
-  await Promise.race([Promise.all([[900,head+f.short],[700,brand+url],[500,place]].map(([w,s])=>document.fonts.load(font(w,40),s))).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);
+  const font=cvFont; x.textAlign="center";
+  const brand=SHARE_BRAND, head=fmtDate(t)===fmtDate(Date.now())?"今日のスタンプ":"サウナのスタンプ", place=sharePlace(f), url="rally.hidane.ne.jp";   // 前に押した分をスタンプ帳からシェアするときは「今日の」と書かない
+  await cvFonts([[900,head+f.short],[700,brand+url],[500,place]]);
   x.fillStyle="#4FC3F7"; x.font=font(700,40); x.fillText(brand,540,330);
   x.fillStyle="#fff"; x.font=font(900,68); x.fillText(head,540,430);
   x.fillStyle="#FBFAF6"; x.beginPath(); if(x.roundRect) x.roundRect(110,510,860,860,56); else x.rect(110,510,860,860); x.fill();
   x.drawImage(im,140,540,800,800);
-  let z=64; x.fillStyle="#fff"; do{ x.font=font(900,z); z-=2; }while(x.measureText(f.short).width>920&&z>28); x.fillText(f.short,540,1480);
+  x.fillStyle="#fff"; cvFit(x,f.short,64,920); x.fillText(f.short,540,1480);
   x.fillStyle="#CFE3F7"; x.font=font(500,40); x.fillText(place,540,1555);
   x.font=font(700,38); x.fillText(url,540,1650);
   const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.9)); if(!blob) throw new Error("toBlob");
@@ -1379,6 +1393,41 @@ async function shareStamp(f,t,btn){
   try{ await navigator.clipboard.writeText(`${text}\n${SHARE_URL}`); toast("シェア用の文とリンクをコピーしました"); }catch(e){ toast("このブラウザではシェアできません"); }
 }
 
+/* 写真に重ねる用：背景が透明なPNG（スタンプ・施設名・都道府県と市区町村だけ。日付はスタンプの中）。
+   ストーリーズの共有メニューに透明な画像を渡すと背景が塗られてしまうので、コピーして貼り付けるか、保存して「写真」スタンプで足してもらう */
+async function overlayImage(f,t){
+  const im=await stampRaster(f,t), place=sharePlace(f); await cvFonts([[900,f.short],[700,SHARE_BRAND+place]]);
+  const cv=document.createElement("canvas"); cv.width=1000; cv.height=1130; const x=cv.getContext("2d"); x.textAlign="center"; x.fillStyle="#fff";
+  const say=(s,y)=>{ x.shadowColor="rgba(0,0,0,.55)"; x.shadowBlur=18; x.shadowOffsetY=2; x.fillText(s,500,y); x.shadowBlur=5; x.fillText(s,500,y); x.shadowColor="transparent"; };   // 明るい写真の上でも読めるように影を付ける
+  x.font=cvFont(700,46); say(SHARE_BRAND,76);
+  x.beginPath(); x.arc(500,520,376,0,Math.PI*2); x.fill();   // ロゴのない施設のスタンプは地が透けるので、白い丸を敷く
+  x.drawImage(im,100,120,800,800);
+  cvFit(x,f.short,72,920); say(f.short,1010);
+  x.font=cvFont(700,44); say(place,1086);
+  const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob) throw new Error("toBlob");
+  return new File([blob],"sauna-stamp-overlay.png",{type:"image/png"});
+}
+function openOverlay(f,t){
+  if(!f) return;
+  const el=document.createElement("div"); el.className="get ovl"; el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","写真に重ねる画像");
+  el.innerHTML=`<div class="title">写真に重ねる画像</div><div class="ovl-pv"><span class="small">画像を作っています…</span></div>
+    <div class="ovl-how">「コピーする」を押してから、ストーリーズで写真を開き、画面を長押しして「ペースト」。<br>貼り付けられないときは、画像を保存してスタンプの「写真」から足せます。</div>
+    <div class="gbtns"><button class="btn btn-sky" data-o="copy" disabled>コピーする</button><button class="btn btn-wline" data-o="save" disabled>画像を保存する</button><button class="btn btn-wline" data-o="close">閉じる</button></div>`;
+  document.body.appendChild(el);
+  const b=k=>el.querySelector(`[data-o="${k}"]`), canCopy=!!(navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem), ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1); let file=null, src="";
+  const close=()=>{ el.remove(); removeEventListener("hashchange",close); if(src) URL.revokeObjectURL(src); }; el.closeOvl=close; addEventListener("hashchange",close);
+  overlayImage(f,t).then(x=>{ if(!el.isConnected) return; file=x; src=URL.createObjectURL(x); el.querySelector(".ovl-pv").innerHTML=`<img src="${src}" alt="${esc(f.short)}のスタンプ（背景が透明）">`; b("copy").disabled=!canCopy; b("save").disabled=false; },
+    e=>{ console.warn("overlay",e); if(el.isConnected) el.querySelector(".ovl-pv").textContent="画像を作れませんでした。通信を確かめて、もう一度開いてください。"; });
+  if(!canCopy) b("copy").hidden=true;
+  b("close").onclick=close; el.addEventListener("click",e=>{ if(e.target===el) close(); });
+  b("copy").onclick=async()=>{ try{ await navigator.clipboard.write([new ClipboardItem({"image/png":Promise.resolve(file)})]); toast("コピーしました。ストーリーズで長押しして貼り付けてください"); }catch(e){ console.warn("copy",e); toast("コピーできませんでした。「画像を保存する」を使ってください"); } };
+  b("save").onclick=async()=>{
+    try{ if(ios&&navigator.canShare&&navigator.canShare({files:[file]})) return await navigator.share({files:[file]}); }catch(e){ if(e&&e.name==="AbortError") return; console.warn("save",e); }   // iPhone は共有メニューの「画像を保存」で写真に入る
+    if(ios||inAppBrowser()) return toast("ここでは保存できません。上の画像を長押しして保存するか、SafariやChromeで開いてください");   // アプリ内ブラウザはダウンロードが無反応になることがある
+    const a=document.createElement("a"); a.href=src; a.download=file.name; document.body.appendChild(a); a.click(); a.remove();
+  };
+}
+
 function celebrate(f,s,wasNew,isNew=true){
   const c=s.cid?campById(s.cid):null, vn=visitDays(f.id).length, gr=GRADES.find(g=>g.n===vn), counts=isNew||byVisits(c), card=!c&&!isNew&&repeatOK();   // 2回目以降は、貯まっていくカードを見せる
   const n=c?campStamps(c.id).length:gotSet().size;
@@ -1391,10 +1440,10 @@ function celebrate(f,s,wasNew,isNew=true){
     ${vn>1?`<div style="font-weight:900;font-size:18px">この施設 ${vn}回目の来店</div>${gr?`<div class="small">スタンプ帳のスタンプが${gr.name}に育ちました</div>`:""}`:""}
     ${!counts?`<div class="small">来店の記録を残しました（${c?"キャンペーンのスタンプ":"集めた施設"}の数は変わりません）</div>`:c?`<div class="small">${esc(c.name)}：${n}個目${wasNew?"（コレクションにも追加）":""}</div>`:`<div class="small">コレクション ${n} / ${S.facilities.length} 施設</div>`}
     ${tier?`<div class="pill done" style="font-size:13px;white-space:normal;text-align:center;line-height:1.5;border-radius:14px;max-width:100%;box-sizing:border-box">${n}個達成！「${esc(tier.label)}」${tier.kind==="lottery"?"の抽選に応募できます":"をもらえます"}</div>`:""}
-    <div class="gbtns"><button class="btn btn-sky" id="getShare">${icoShare}シェアする</button><button class="btn btn-wline" id="getClose">${c?"キャンペーンのカードを見る":"スタンプ帳を見る"}</button></div>`;
+    <div class="gbtns"><div class="g2"><button class="btn btn-sky" id="getShare">${icoShare}シェアする</button><button class="btn btn-wline" id="getOvl">写真に重ねる</button></div><button class="btn btn-wline" id="getClose">${c?"キャンペーンのカードを見る":"スタンプ帳を見る"}</button></div>`;
   document.body.appendChild(el);
   try{ navigator.vibrate && navigator.vibrate([30,40,80]); }catch(e){}
-  prepShare(f,s.t); el.querySelector("#getShare").onclick=e=>shareStamp(f,s.t,e.currentTarget);
+  prepShare(f,s.t); el.querySelector("#getShare").onclick=e=>shareStamp(f,s.t,e.currentTarget); el.querySelector("#getOvl").onclick=()=>openOverlay(f,s.t);
   el.querySelector("#getClose").onclick=()=>{ el.remove(); if(card) S.bookMode="card"; c?go("camp",c.id):go("book"); };
   el.addEventListener("click",e=>{ if(e.target===el) el.remove(); });
 }
@@ -1861,7 +1910,7 @@ function openBaseStamp(fid){
     ${repeatOK()?facCardHTML(f,{k:"sc"}):""}
     <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
     ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" style="margin-top:12px">スタンプを押す</button>`:""}
-    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}シェアする</button><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}シェアする</button><button class="btn btn-line" data-overlay="${f.id}|${shareT}">写真に重ねる画像（背景が透明）</button><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
 function fmtYMDHM(t){ const d=new Date(t+9*3600e3); return `${d.getUTCFullYear()}年${d.getUTCMonth()+1}月${d.getUTCDate()}日 ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2,"0")}`; }
@@ -2148,7 +2197,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-area],[data-locate],[data-share],[data-reqfac],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
+  const t=e.target.closest("[data-area],[data-locate],[data-share],[data-overlay],[data-reqfac],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -2193,6 +2242,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.login==="google-ext"){ t.disabled=true; openExternalForGoogle().catch(err=>{ console.warn(err); toast("うまく開けませんでした。Safari/Chromeでこのページを開き直してください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.dataset.reqfac!==undefined) return openRequest(t.dataset.reqfac);
+  if(t.dataset.overlay){ const [fid,ts]=t.dataset.overlay.split("|"); return openOverlay(S.F[fid],+ts); }
   if(t.dataset.share){ const [fid,ts]=t.dataset.share.split("|"); return shareStamp(S.F[fid],+ts,t); }
   if(t.id==="policyOk"){ try{ localStorage.setItem(POLICY_NOTICE.key,"1"); }catch(e){} t.closest(".banner").remove(); return; }
   if(t.id==="profEdit") return openProfile();
@@ -2215,7 +2265,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("input",e=>{ if(e.target.id==="q"){ S.query=e.target.value; renderMap(); } if(e.target.id==="cfQ"){ S.cfq=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); } });
 document.addEventListener("change",e=>{ if(e.target.id==="cfPref"){ S.cfpref=e.target.value; const c=campById(S.campId); if(c) $("#cfList").innerHTML=campFacListHTML(c); return; } if(e.target.id==="bookPref"){ S.bookPref=e.target.value; renderBook(); return; } if(e.target.id==="mapCamp"){ S.mapCamp=e.target.value; clearMaps(); $("#view-map").innerHTML=""; renderMap(); } });
-document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeLayer(); if(e.key==="Enter"&&e.target.id==="q"&&!e.isComposing&&e.keyCode!==229) e.target.blur(); }); // 検索欄の確定でキーボードを閉じる
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ const o=$(".ovl"); o?o.closeOvl():closeLayer(); } if(e.key==="Enter"&&e.target.id==="q"&&!e.isComposing&&e.keyCode!==229) e.target.blur(); }); // 検索欄の確定でキーボードを閉じる
 // 下から出るシートは、下へスワイプして閉じる（中身が一番上までスクロールされているとき）
 (()=>{
   let d=null;

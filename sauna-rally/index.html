@@ -1388,7 +1388,7 @@ async function stampImage(f,t){
   const cv=document.createElement("canvas"); cv.width=1080; cv.height=1920; const x=cv.getContext("2d");
   const g=x.createLinearGradient(0,0,0,1920); g.addColorStop(0,"#0A2154"); g.addColorStop(1,"#1B4496"); x.fillStyle=g; x.fillRect(0,0,1080,1920);
   const font=cvFont; x.textAlign="center";
-  const brand=SHARE_BRAND, head=fmtDate(t)===fmtDate(Date.now())?"今日のスタンプ":"サウナのスタンプ", place=sharePlace(f), url="rally.hidane.ne.jp";   // 前に押した分をスタンプ帳からシェアするときは「今日の」と書かない
+  const brand=SHARE_BRAND, today=fmtDate(t)===fmtDate(Date.now()), head=f.rec?(today?"今日のサウナ":"サウナに行った記録"):today?"今日のスタンプ":"サウナのスタンプ", place=sharePlace(f), url="rally.hidane.ne.jp";   // 前に押した分をスタンプ帳からシェアするときは「今日の」と書かない
   await cvFonts([[900,head+f.short],[700,brand+url],[500,place]]);
   x.fillStyle="#4FC3F7"; x.font=font(700,40); x.fillText(brand,540,330);
   x.fillStyle="#fff"; x.font=font(900,68); x.fillText(head,540,430);
@@ -1403,7 +1403,7 @@ async function stampImage(f,t){
 const SHARE_IMG={};   // 押した直後に作っておく（共有メニューは、タップから間が空くと開けないため）
 function prepShare(f,t){ const k=f.id+"|"+fmtDate(t); return SHARE_IMG[k]=SHARE_IMG[k]||{p:stampImage(f,t).then(x=>SHARE_IMG[k].file=x,e=>{ console.warn("share",e); delete SHARE_IMG[k]; })}; }
 async function shareStamp(f,t,btn){
-  if(!f) return; const it=prepShare(f,t), text=`${f.short}でスタンプを押しました！ #サウコレ #サウナコレクション`;
+  if(!f) return; const it=prepShare(f,t), text=`${f.short}${f.rec?"に行きました！":"でスタンプを押しました！"} #サウコレ #サウナコレクション`;
   if(!it.file){ btn.disabled=true; await Promise.race([it.p,new Promise(r=>setTimeout(r,2500))]); btn.disabled=false; }
   const full={files:[it.file],text:`${text}\n${SHARE_URL}`}, link={text,url:SHARE_URL};
   try{
@@ -1982,7 +1982,7 @@ function mapLabels(){
   const num=x=>x==null?"":`（${x.toLocaleString("ja-JP")}）`;
   return {n,t:{all:"すべての施設"+num(n.all),own:"スタンプ対象施設"+num(n.own),other:"スタンプ対象外施設"+num(n.other),got:"取得済みの施設"+num(n.got)}};
 }
-function setMapKind(v){ S.mapCamp=v; clearMaps(); $("#view-map").innerHTML=""; renderMap(); }
+function setMapKind(v){ S.mapCamp=v; CI_TRIED=null; clearMaps(); $("#view-map").innerHTML=""; renderMap(); }
 function renderMap(){
   const kind=mapKind(), c=kind==="camp"?campById(S.mapCamp):null, lb=mapLabels();
   const got=c?new Set(campStamps(c.id).map(s=>s.fid)):gotSet();
@@ -2010,14 +2010,16 @@ function renderMap(){
   const list=searchFacilities(withDist(base).sort((a,b)=>S.pos?a.d-b.d:REGIONS.findIndex(r=>r.id===a.f.region)-REGIONS.findIndex(r=>r.id===b.f.region)),q);
   const both=kind==="all"&&others, top=both&&!q?list.slice(0,10):list;   // 「すべて」の一覧は、対象外がずっと下にならないよう、対象施設を10件で区切る
   const own=kind==="other"?"":`${both?`<h3 style="margin:14px 0 0;font-size:16px;color:var(--navy)">スタンプ対象施設</h3>`:""}<div class="rows" id="spotRows" style="margin-top:8px">${top.length?top.map(rowHTML).join(""):`<div class="empty">${kind==="got"&&!q?"まだ取得した施設はありません。":both?"スタンプ対象施設には見つかりませんでした。":`当てはまる施設はありません。${kind!=="all"?"上の欄を「すべての施設」にすると、ほかの施設も探せます。":"名前の一部だけでも探せます。"}`}</div>`}</div>${top.length<list.length?`<button class="btn btn-line btn-block" data-mapkind="own" style="margin-top:10px">スタンプ対象施設をすべて見る（${list.length}）</button>`:""}`;
-  body.innerHTML=`${!q?seg:kind==="other"?"":`<div class="small muted num" role="status">「${esc(q)}」の検索結果${both?"（スタンプ対象施設）":""} ${list.length}施設</div>`}${own}${others?checkinSearchHTML(q):""}${q&&(kind==="all"||kind==="own")&&list.length<4?`<div style="margin-top:12px"><p class="small muted" style="margin:0 0 8px">探しているサウナが見つかりませんか？</p>${reqLinkHTML(q,"このサウナの追加をリクエスト")}</div>`:""}`;
+  const inOwn=q&&kind==="other"?searchFacilities(S.facilities.map(f=>({f})),q).length:0;   // 対象外だけを見ているときに、対象施設の名前で検索した人を案内する
+  body.innerHTML=`${!q?seg:kind==="other"?(inOwn?`<button class="btn btn-line btn-block" data-mapkind="own">スタンプ対象施設に${inOwn}件あります。見る</button>`:""):`<div class="small muted num" role="status">「${esc(q)}」の検索結果${both?"（スタンプ対象施設）":""} ${list.length}施設</div>`}${own}${others?checkinSearchHTML(q):""}${q&&(kind==="all"||kind==="own")&&list.length<4?`<div style="margin-top:12px"><p class="small muted" style="margin:0 0 8px">探しているサウナが見つかりませんか？</p>${reqLinkHTML(q,"このサウナの追加をリクエスト")}</div>`:""}`;
 }
 /* 地図：スタンプ対象外施設を灰色の点で出す。約1万件あるので、minZ まで拡大したときに、見えている範囲の分だけ足していく（動かすたびに消すと、開いた吹き出しも消える） */
 function drawOthers(m,minZ){
+  const note=$("#mapOther"), noteT=note?note.textContent:"";
   const g=L.layerGroup(), cv=L.canvas({padding:.3,tolerance:8}), done=new Set(); let busy=false;
   const upd=()=>{
     if(m.getZoom()<minZ){ g.remove(); return; }
-    if(!PLACES){ if(!busy){ busy=true; loadPlaces().then(()=>{ busy=false; if(!MAPS.includes(m)) return; if(PLACES){ renderMap(); upd(); } else { const e=$("#mapOther"); if(e) e.textContent="スタンプ対象外施設を読み込めませんでした。地図を動かすと、もう一度読み込みます。"; } }); } return; }
+    if(!PLACES){ if(!busy){ busy=true; loadPlaces().then(()=>{ busy=false; if(!MAPS.includes(m)) return; if(PLACES){ if(note) note.textContent=noteT; renderMap(); upd(); } else if(note){ note.textContent="スタンプ対象外施設を読み込めませんでした。地図を動かすと、もう一度読み込みます。"; } }); } return; }
     if(!m.hasLayer(g)) g.addTo(m);
     const b=m.getBounds().pad(.2);
     for(const p of otherPlaces()) if(!done.has(p.id)&&b.contains([p.lat,p.lng])){ done.add(p.id);
@@ -2031,7 +2033,7 @@ function drawOthers(m,minZ){
 function ciOK(){ return S.demo||(SERVER.on?SERVER.ciOn:!(window.SAUNA_RALLY_CONFIG||{}).supabaseUrl); }
 const PREF_REGION=i=>i<0?"kanto":["hokkaido","tohoku","kanto","chubu","kinki","chushikoku","kyushu","okinawa"][[1,7,14,23,30,39,46,47].findIndex(n=>i<n)];   // PREFS の番号から地方（都道府県なしは関東の色）
 /* チェックインの記録を、スタンプの絵・シェア画像の関数に渡せる「施設」の形にする */
-function ciFac(c){ return {id:"ci"+hash(searchKey(c.name)+"|"+(c.pref||"")+"|"+(c.city||"")),name:c.name,short:c.name,pref:c.pref||"",city:c.city||"",region:PREF_REGION(PREFS.indexOf(c.pref)),stamp:"img/stamps/saucolle.webp"}; }
+function ciFac(c){ return {id:"ci"+hash(searchKey(c.name)+"|"+(c.pref||"")+"|"+(c.city||"")),name:c.name,short:c.name,pref:c.pref||"",city:c.city||"",region:PREF_REGION(PREFS.indexOf(c.pref)),stamp:"img/stamps/saucolle.webp",rec:true}; }
 function ciTime(c){ return Date.parse(c.date+"T12:00:00+09:00"); }   // 時刻は記録しないので、日付だけに使う
 function ciStamp(c,k,mini){ return stampSVG(ciFac(c),{date:ciTime(c),k,mini}); }
 let PLACES=null, PLACES_P=null, PLACES_NG=false;   // 候補の一覧は、はじめて検索したときに読む。PLACES_NG＝読めなかった
@@ -2061,9 +2063,10 @@ function checkinSearchHTML(q){
   if(!ciOK()) return "";
   if(!PLACES&&q!==CI_TRIED){ CI_TRIED=q; PLACES_NG=false; loadPlaces().then(()=>{ if(S.view==="map") renderMap(); }); }   // 読めなかったら、次に検索の文字が変わったときにもう一度読む
   // これまでにチェックインした施設を先に出す（手で入れた施設も、次からは選ぶだけにする）
-  const mine=new Map(), times={}; for(const c of S.checkins){ const k=placeKey(c); times[k]=(times[k]||0)+1; if(!mine.has(k)) mine.set(k,{id:c.place||"",name:c.name,short:c.name,pref:c.pref,city:c.city}); }
-  const rest=(PLACES||[]).filter(p=>!mine.has(p.k)&&!isOwnPlace(p));
-  const hit=[...searchFacilities([...mine.values()].filter(f=>!isOwnPlace(f)).map(f=>({f})),q),...searchFacilities(withDist(rest).sort((a,b)=>a.d-b.d),q)].map(h=>h.f);
+  const mine=new Map(), times={}; for(const c of [...S.checkins].sort((a,b)=>b.date.localeCompare(a.date))){ const k=placeKey(c); times[k]=(times[k]||0)+1; if(!mine.has(k)) mine.set(k,{id:c.place||"",name:c.name,short:c.name,pref:c.pref,city:c.city}); }
+  const again=[...mine].filter(x=>!isOwnPlace(x[1])).slice(0,q?undefined:3), shown=new Set(again.map(x=>x[0]));   // 検索していないときは、近くの施設が見えるよう、前に行った施設は新しい3件だけ
+  const rest=(PLACES||[]).filter(p=>!shown.has(p.k)&&!isOwnPlace(p));
+  const hit=[...searchFacilities(again.map(x=>({f:x[1]})),q),...searchFacilities(withDist(rest).sort((a,b)=>a.d-b.d),q)].map(h=>h.f);
   const n=hit.length; CI_HITS=hit.slice(0,CI_MAX);
   return `<div class="ci-sec"><h3>スタンプ対象外施設</h3><p class="small muted" style="margin:4px 0 0">スタンプは貯まりませんが、行った記録を残せます。</p>
     <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=times[placeKey(f)]; return `<button class="row" data-checkin="${i}"><span class="mini">${stampSVG(ciFac(f),{mini:true})}</span><span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${S.pos&&f.lat?"・"+fmtDist(distM(S.pos,f)):""}${k?`${f.pref?"・":""}記録${k}回`:""}</span></span><span class="pill can">記録する</span></button>`; }).join("")}</div>
@@ -2097,6 +2100,10 @@ function openCheckin(p,name){
       const like=asked===k?null:near.find(f=>names(f).includes(k))||(k.length>=4?near.find(f=>names(f).some(n=>n.includes(k))):null);
       if(like){ asked=k; return fail(`「${like.short}」${like.city?`（${like.pref}${like.city}）`:""}のことですか？ この施設はスタンプ対象です。違う施設なら、もう一度「記録する」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${like.id}" style="margin-top:8px">施設の画面を見る</button>`); }
       if(!x.pref) return fail("都道府県を選んでください。");
+    } else if(p.lat&&!asked){
+      // 名前が違っても、スタンプ対象施設のすぐ近くなら同じ施設かもしれない（英語名・以前の名前）。1回だけ確かめる
+      const f=S.facilities.find(f=>!f.pending&&distM(p,f)<80); asked="near";
+      if(f) return fail(`すぐ近くに、スタンプ対象の「${f.short}」があります。同じ施設なら、そちらでスタンプを押せます。違う施設なら、もう一度「記録する」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${f.id}" style="margin-top:8px">施設の画面を見る</button>`);
     }
     if(!x.date||x.date>jstDate(Date.now())||x.date<"2000-01-01") return fail("行った日を、今日までの日付で入れてください。");
     b.disabled=true; b.textContent="記録しています…";
@@ -2405,7 +2412,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.region){ S.region=t.dataset.region; S.bookPref=""; return render(); }
   if(t.dataset.bookmode){ S.bookMode=t.dataset.bookmode; return render(); }
   if(t.dataset.mapkind) return setMapKind(t.dataset.mapkind);
-  if(t.dataset.mapmode){ S.mapMode=t.dataset.mapmode; return renderMap(); }
+  if(t.dataset.mapmode){ CI_TRIED=null;  S.mapMode=t.dataset.mapmode; return renderMap(); }
   if(t.dataset.cal){ const [y,m]=(S.calM||jstDate(Date.now()).slice(0,7)).split("-").map(Number); S.calM=new Date(Date.UTC(y,m-1+ +t.dataset.cal,1)).toISOString().slice(0,7); S.calD=null; return renderMy(); }
   if(t.dataset.calday){ S.calD=S.calD===t.dataset.calday?null:t.dataset.calday; return renderMy(); }
   if(t.dataset.nextday){ t.disabled=true; testNextDay().catch(err=>{ console.warn(err); toast("日付を進められませんでした"); t.disabled=false; }); return; }
@@ -2438,7 +2445,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.login){ t.disabled=true; SERVER.login(t.dataset.login).catch(err=>{ console.warn(err); toast("ログインを始められませんでした。時間をおいてお試しください。"); }).finally(()=>{ t.disabled=false; }); return; }
   if(t.dataset.checkin){ const v=t.dataset.checkin; return v==="new"?openCheckin(null,S.query.trim()):openCheckin(v.startsWith("id:")?PLACES.find(p=>"id:"+p.id===v):CI_HITS[+v]); }
   if(t.dataset.cirec) return openCheckinRec(t.dataset.cirec);
-  if(t.dataset.gocheckin){ S.mapCamp="other"; S.mapMode="list"; $("#view-map").innerHTML=""; go("map"); $("#q").focus(); return; }
+  if(t.dataset.gocheckin){ S.mapCamp=""; S.mapMode="list"; CI_TRIED=null; $("#view-map").innerHTML=""; go("map"); $("#q").focus(); return; }
   if(t.dataset.reqfac!==undefined) return openRequest(t.dataset.reqfac);
   if(t.dataset.overlay){ const [fid,ts]=t.dataset.overlay.split("|"); return openOverlay(S.F[fid],+ts); }
   if(t.dataset.share){ const [fid,ts]=t.dataset.share.split("|"); return shareStamp(S.F[fid],+ts,t); }

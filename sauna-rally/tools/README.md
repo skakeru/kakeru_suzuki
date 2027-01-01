@@ -9,10 +9,11 @@
 
 2026-12-05：345施設で作成。切り抜けず文字スタンプのまま：カバーに吹き出しが無い16件、APIに投稿が無い5件、ロゴではない投稿2件（f339・f346）。
 
-# チェックインの候補一覧（saunas-osm.json）の作り方
+# チェックインの候補一覧の作り方
 
-スタンプのない施設へのチェックインで、検索の候補に出す一覧。OpenStreetMap の温浴施設（`amenity=public_bath`）から作る。
+スタンプのない施設へのチェックインで、検索の候補に出す一覧。OSM を先に、Overture をあとに作る（Overture は OSM と重なる施設を除くため）。
 
-1. `python3 tools/build_saunas_osm.py /tmp/osm`（Overpass API → 掃除 → 国土地理院の逆ジオコーダで都道府県・市区町村 → `saunas-osm.json`）。10分ほどかかる。途中で止まっても `/tmp/osm` を残せば続きから動く
-2. 更新するときは `/tmp/osm/bath.json` を消してから流す。Overpass は混むと 429・504 を返すので、少し待ってやり直す
-3. ライセンスは ODbL。ファイルの先頭に出典とライセンスを入れ、アプリの検索結果にも「© OpenStreetMap contributors」を出す
+1. `python3 tools/build_saunas_osm.py /tmp/osm` → `saunas-osm.json`。OpenStreetMap の公衆浴場（`amenity=public_bath`）。Overpass は混むと 429・504 を返すので、少し待ってやり直す
+2. `pip install duckdb` のあと `python3 tools/build_saunas_overture.py /tmp/ov 2026-12-16.0` → `saunas-overture.json`。リリース名は毎月変わり、古いものは約2か月で消える（https://docs.overturemaps.org/release/latest/ ）
+3. どちらも国土地理院の逆ジオコーダで都道府県・市区町村を付けるので、それぞれ10分ほどかかる。止まっても作業フォルダを残せば続きから動く。データを更新するときは `bath.json`・`places.json` を消してから流す
+4. 出典とライセンスは `data-licenses.txt`（OSM は ODbL、Overture は CDLA-Permissive-2.0 と Apache-2.0）

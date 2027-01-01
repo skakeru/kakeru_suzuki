@@ -1998,17 +1998,20 @@ function renderMap(){
 }
 /* ============ チェックイン（スタンプのない施設に行った日の記録。2027-01-01 Kakeru） ============
    施設を検索して、行った日だけを残す。スタンプは付かず、施設の数・来店・景品には数えない。感想は書けない（本人の判断）。
-   候補は saunas-osm.json（OpenStreetMap の温浴施設。tools/README.md）。一覧にない施設は名前を手で入れる */
+   候補は saunas-overture.json（Overture Maps）と saunas-osm.json（OpenStreetMap）。作り方は tools/README.md。一覧にない施設は名前を手で入れる */
 function ciOK(){ return S.demo||(SERVER.on?SERVER.ciOn:!(window.SAUNA_RALLY_CONFIG||{}).supabaseUrl); }
 const CI_ICON=`<span class="ci-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>`;
 let PLACES=null, PLACES_P=null, PLACES_NG=false;   // 候補の一覧は、はじめて検索したときに読む。PLACES_NG＝読めなかった
 function loadPlaces(){
-  return PLACES_P=PLACES_P||fetch("saunas-osm.json").then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
+  // サウナと分かっているものが先に並んでいる saunas-overture.json を前に置く。片方だけ読めたときは、その分だけ出す
+  const get=u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+" "+r.status); return r.json(); });
+  return PLACES_P=PLACES_P||Promise.allSettled(["saunas-overture.json","saunas-osm.json"].map(get)).then(rs=>{
+    const rows=rs.flatMap(r=>r.status==="fulfilled"?r.value.rows:[]); rs.forEach(r=>{ if(r.status==="rejected") console.warn("places",r.reason); }); if(!rows.length) throw new Error("no places");
     const own={};   // スタンプのある施設は候補から外す（同じ県の同じ名前の別の施設は残すので、市区町村も見る）
     for(const f of S.facilities) for(const n of [f.name,f.short]) (own[searchKey(n)+"|"+f.pref]=own[searchKey(n)+"|"+f.pref]||[]).push(f.city||"");
     const isOwn=f=>(own[searchKey(f.name)+"|"+f.pref]||[]).some(c=>!c||c.startsWith(f.city)||f.city.startsWith(c));
-    PLACES=d.rows.map(([id,name,p,city,lat,lng])=>({id,name,short:name,pref:PREFS[p-1]||"",city,lat,lng})).filter(f=>!isOwn(f)); PLACES_NG=false;
-  }).catch(e=>{ console.warn("saunas-osm",e); PLACES_P=null; PLACES_NG=true; });
+    PLACES=rows.map(([id,name,p,city,lat,lng])=>({id,name,short:name,pref:PREFS[p-1]||"",city,lat,lng})).filter(f=>!isOwn(f)); PLACES_NG=false;
+  }).catch(e=>{ console.warn("places",e); PLACES_P=null; PLACES_NG=true; });
 }
 function placeText(x){ return esc((x.pref||"")+(x.city||"")); }
 function fmtDay(d){ return d.replace(/-/g,"."); }
@@ -2027,7 +2030,7 @@ function checkinSearchHTML(q){
     <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=S.checkins.filter(c=>sameplace(c,f)).length; return `<button class="row" data-checkin="${i}">${CI_ICON}<span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${k?`${f.pref?"・":""}チェックイン${k}回`:""}</span></span><span class="pill far">チェックイン</span></button>`; }).join("")}</div>
     ${!PLACES?`<p class="small muted" style="margin:6px 0 0">${PLACES_NG?"施設の候補を読み込めませんでした。名前を入れて記録できます。":"探しています…"}</p>`:n>CI_MAX?`<p class="small muted" style="margin:6px 0 0">ほかに${n-CI_MAX}施設あります。地名を足すと絞り込めます（例：${esc(q)} 東京都）。</p>`:""}
     <button class="btn btn-line btn-block" data-checkin="new" style="margin-top:10px">${n?"ここにない施設を、名前を入れて記録":"名前を入れてチェックイン"}</button>
-    <p class="small muted" style="margin:8px 0 0;font-size:11px">施設の候補：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a>。サウナのない温浴施設も含みます。</p></div>`;
+    <p class="small muted" style="margin:8px 0 0;font-size:11px">施設の候補：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a>・<a href="data-licenses.txt" target="_blank" rel="noopener" style="color:inherit">Overture Maps Foundation</a>。サウナのない温浴施設や、閉店した施設も含むことがあります。</p></div>`;
 }
 /* p＝選んだ施設。なければ名前と都道府県を手で入れる */
 function openCheckin(p,name){

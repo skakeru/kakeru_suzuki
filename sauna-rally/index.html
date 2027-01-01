@@ -249,7 +249,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .get .gbtns{display:grid;gap:10px;width:100%;max-width:300px}
 .get .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.get .g2 .btn{padding-left:6px;padding-right:6px;white-space:nowrap}
 .ovl{z-index:65;gap:14px;justify-content:flex-start;background:rgba(13,43,107,.97);overflow:auto}
-.ovl-pv{width:min(300px,100%,34vh);aspect-ratio:1000/1130;display:flex;align-items:center;justify-content:center;flex:none;border-radius:18px;padding:10px;box-sizing:content-box;background:repeating-conic-gradient(#8493ab 0 25%,#77869f 0 50%) 0 0/24px 24px}.ovl-pv img{width:100%;height:100%;display:block}
+.ovl-pv{width:min(300px,100%,34vh);aspect-ratio:1000/1030;display:flex;align-items:center;justify-content:center;flex:none;border-radius:18px;padding:10px;box-sizing:content-box;background:repeating-conic-gradient(#8493ab 0 25%,#77869f 0 50%) 0 0/24px 24px}.ovl-pv img{width:100%;height:100%;display:block}
 .ovl>:first-child{margin-top:auto}.ovl>:last-child{margin-bottom:auto}.ovl>*{flex:none}
 .get .btn-wline{border:1.5px solid rgba(255,255,255,.55)}
 .ovl-how{font-size:13px;line-height:1.7;max-width:320px}
@@ -1396,14 +1396,13 @@ async function shareStamp(f,t,btn){
 /* 写真に重ねる用：背景が透明なPNG（スタンプ・施設名・都道府県と市区町村だけ。日付はスタンプの中）。
    ストーリーズの共有メニューに透明な画像を渡すと背景が塗られてしまうので、コピーして貼り付けるか、保存して「写真」スタンプで足してもらう */
 async function overlayImage(f,t){
-  const im=await stampRaster(f,t), place=sharePlace(f); await cvFonts([[900,f.short],[700,SHARE_BRAND+place]]);
-  const cv=document.createElement("canvas"); cv.width=1000; cv.height=1130; const x=cv.getContext("2d"); x.textAlign="center"; x.fillStyle="#fff";
+  const im=await stampRaster(f,t), place=sharePlace(f); await cvFonts([[900,f.short],[700,place]]);
+  const cv=document.createElement("canvas"); cv.width=1000; cv.height=1030; const x=cv.getContext("2d"); x.textAlign="center"; x.fillStyle="#fff";
   const say=(s,y)=>{ x.shadowColor="rgba(0,0,0,.55)"; x.shadowBlur=18; x.shadowOffsetY=2; x.fillText(s,500,y); x.shadowBlur=5; x.fillText(s,500,y); x.shadowColor="transparent"; };   // 明るい写真の上でも読めるように影を付ける
-  x.font=cvFont(700,46); say(SHARE_BRAND,76);
-  x.beginPath(); x.arc(500,520,376,0,Math.PI*2); x.fill();   // ロゴのない施設のスタンプは地が透けるので、白い丸を敷く
-  x.drawImage(im,100,120,800,800);
-  cvFit(x,f.short,72,920); say(f.short,1010);
-  x.font=cvFont(700,44); say(place,1086);
+  x.beginPath(); x.arc(500,420,376,0,Math.PI*2); x.fill();   // ロゴのない施設のスタンプは地が透けるので、白い丸を敷く
+  x.drawImage(im,100,20,800,800);
+  cvFit(x,f.short,72,920); say(f.short,910);
+  x.font=cvFont(700,44); say(place,986);
   const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob) throw new Error("toBlob");
   return new File([blob],"sauna-stamp-overlay.png",{type:"image/png"});
 }

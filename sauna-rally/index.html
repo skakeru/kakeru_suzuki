@@ -246,11 +246,13 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .get .head{font-size:13px;letter-spacing:.2em;color:var(--sky);font-weight:700}
 .get .title{font-size:24px;font-weight:900;line-height:1.3;max-width:320px}
 .get .gbtns{display:grid;gap:10px;width:100%;max-width:300px}
-.get .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.get .g2 .btn{padding-left:6px;padding-right:6px;white-space:nowrap}
-.ovl{z-index:65;gap:14px;justify-content:flex-start;background:rgba(13,43,107,.97);overflow:auto}
+.ovl{z-index:65;gap:14px;background:rgba(13,43,107,.97)}
 .ovl-pv{width:min(320px,100%,calc(34vh + 20px));min-height:160px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:18px;padding:10px;box-sizing:border-box;background:repeating-conic-gradient(#8493ab 0 25%,#77869f 0 50%) 0 0/24px 24px}.ovl-pv img{width:100%;height:auto;display:block}   /* 枠に aspect-ratio を付けて高さ100%にすると、iPhoneでは余白の分だけ縦に伸びる */
-.ovl>:first-child{margin-top:auto}.ovl>:last-child{margin-bottom:auto}.ovl>*{flex:none}
+/* 低い画面では上が切れないよう、中央寄せは余白で行いスクロールできるようにする */
+.get{justify-content:flex-start;overflow:hidden auto}.get>:first-child{margin-top:auto}.get>:last-child{margin-bottom:auto}.get>*{flex:none}
 .get .btn-wline{border:1.5px solid rgba(255,255,255,.55)}
+@media (max-height:640px){.get{gap:10px;padding-top:14px;padding-bottom:14px}.get .paper{padding:10px}.get .paper svg{width:165px;height:165px}}
+.shr-pv{width:min(270px,100%,30vh);min-height:160px;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1.6}.shr-pv img{width:100%;height:auto;display:block;border-radius:16px;border:1.5px solid rgba(255,255,255,.35)}
 .ovl-how{font-size:13px;line-height:1.7;max-width:320px}
 @keyframes slam{0%{transform:scale(2.4) rotate(-18deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(var(--rot,0deg));opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -1406,13 +1408,13 @@ async function stampImage(f,t){
 }
 const SHARE_IMG={};   // 押した直後に作っておく（共有メニューは、タップから間が空くと開けないため）
 function prepShare(f,t){ const k=f.id+"|"+fmtDate(t); return SHARE_IMG[k]=SHARE_IMG[k]||{p:stampImage(f,t).then(x=>SHARE_IMG[k].file=x,e=>{ console.warn("share",e); delete SHARE_IMG[k]; })}; }
-async function shareStamp(f,t,btn){
-  if(!f) return; const it=prepShare(f,t), text=`${f.short}${f.rec?"に行きました！":"でスタンプを押しました！"} #サウコレ #サウナコレクション`;
-  if(!it.file){ btn.disabled=true; await Promise.race([it.p,new Promise(r=>setTimeout(r,2500))]); btn.disabled=false; }
-  const full={files:[it.file],text:`${text}\n${SHARE_URL}`}, link={text,url:SHARE_URL};
+function canShareFile(file){ try{ return !!(file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})); }catch(e){ return false; } }
+/* file があれば画像つき、なければ文とリンクだけをシェアする（タップの直後に呼ぶ。間が空くと共有メニューが開けない） */
+async function shareStamp(f,file){
+  const text=f.rec?`${f.short}に行きました！ #サウコレ #サウナコレクション`:`${f.short}でスタンプを押しました！ #サウコレ #サウナコレクション`;
   try{
-    if(it.file&&navigator.canShare&&navigator.canShare(full)) return await navigator.share(full);
-    if(navigator.share) return await navigator.share(link);
+    if(file) return await navigator.share({files:[file],text:`${text}\n${SHARE_URL}`});
+    if(navigator.share) return await navigator.share({text,url:SHARE_URL});
   }catch(e){ if(e&&e.name==="AbortError") return; console.warn("share",e); }   // 共有メニューを閉じただけなら何もしない
   try{ await navigator.clipboard.writeText(`${text}\n${SHARE_URL}`); toast("シェア用の文とリンクをコピーしました"); }catch(e){ toast("このブラウザではシェアできません"); }
 }
@@ -1430,10 +1432,27 @@ async function overlayImage(f,t){
   const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob) throw new Error("toBlob");
   return new File([blob],"sauna-stamp-overlay.png",{type:"image/png"});
 }
+/* 「スタンプをシェアする」：共有先を選ぶ前に、シェアする画像を見せて確かめてもらう */
+function openShare(f,t){
+  if(!f) return;
+  const el=document.createElement("div"); el.className="get ovl"; el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","スタンプをシェアする");
+  el.innerHTML=`<div class="title">スタンプをシェアする</div><div class="shr-pv"><span class="small">画像を作っています…</span></div>
+    <div class="gbtns"><button class="btn btn-sky" data-o="share" disabled>${icoShare}この画像をシェアする</button><button class="btn btn-wline" data-o="close">閉じる</button></div>`;
+  document.body.appendChild(el);
+  const b=k=>el.querySelector(`[data-o="${k}"]`), it=prepShare(f,t); let src="";
+  const close=()=>{ el.remove(); removeEventListener("hashchange",close); if(src) URL.revokeObjectURL(src); }; el.closeOvl=close; addEventListener("hashchange",close);
+  const ready=(file,label)=>{ const x=b("share"); x.disabled=false; x.innerHTML=icoShare+label; x.onclick=()=>shareStamp(f,file); };
+  const wait=setTimeout(()=>ready(null,"リンクだけシェアする"),2500);   // 電波が弱くて画像ができないときも、リンクは送れるように
+  it.p.then(()=>{ clearTimeout(wait); if(!el.isConnected) return; const pv=el.querySelector(".shr-pv"), ok=canShareFile(it.file);
+    if(!it.file) pv.textContent="画像を作れませんでした。リンクだけシェアできます。";
+    else { src=URL.createObjectURL(it.file); pv.innerHTML=`<img src="${src}" alt="シェアする画像：${esc(f.short)}のスタンプ">`; if(!ok) pv.insertAdjacentHTML("afterend",`<div class="ovl-how">このブラウザでは画像を直接シェアできません。画像は長押し（パソコンは右クリック）で保存できます。</div>`); }
+    ready(ok?it.file:null,ok?"この画像をシェアする":"リンクだけシェアする"); });
+  b("close").onclick=close; el.addEventListener("click",e=>{ if(e.target===el) close(); });
+}
 function openOverlay(f,t){
   if(!f) return;
-  const el=document.createElement("div"); el.className="get ovl"; el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","写真に重ねる画像");
-  el.innerHTML=`<div class="title">写真に重ねる画像</div><div class="ovl-pv"><span class="small">画像を作っています…</span></div>
+  const el=document.createElement("div"); el.className="get ovl"; el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","写真に重ねてシェアする");
+  el.innerHTML=`<div class="title">写真に重ねてシェアする</div><div class="ovl-pv"><span class="small">画像を作っています…</span></div>
     <div class="ovl-how">「コピーする」を押してから、ストーリーズで写真を開き、画面を長押しして「ペースト」。<br>貼り付けられないときは、画像を保存してスタンプの「写真」から足せます。</div>
     <div class="gbtns"><button class="btn btn-sky" data-o="copy" disabled>コピーする</button><button class="btn btn-wline" data-o="save" disabled>画像を保存する</button><button class="btn btn-wline" data-o="close">閉じる</button></div>`;
   document.body.appendChild(el);
@@ -1463,10 +1482,10 @@ function celebrate(f,s,wasNew,isNew=true){
     ${vn>1?`<div style="font-weight:900;font-size:18px">この施設 ${vn}回目の来店</div>${gr?`<div class="small">スタンプ帳のスタンプが${gr.name}に変わりました</div>`:""}`:""}
     ${!counts?`<div class="small">来店の記録を残しました（${c?"キャンペーンのスタンプ":"集めた施設"}の数は変わりません）</div>`:c?`<div class="small">${esc(c.name)}：${n}個目${wasNew?"（コレクションにも追加）":""}</div>`:`<div class="small">コレクション ${n} / ${S.facilities.length} 施設</div>`}
     ${tier?`<div class="pill done" style="font-size:13px;white-space:normal;text-align:center;line-height:1.5;border-radius:14px;max-width:100%;box-sizing:border-box">${n}個達成！「${esc(tier.label)}」${tier.kind==="lottery"?"の抽選に応募できます":"をもらえます"}</div>`:""}
-    <div class="gbtns"><div class="g2"><button class="btn btn-sky" id="getShare">${icoShare}シェアする</button><button class="btn btn-wline" id="getOvl">写真に重ねる</button></div><button class="btn btn-wline" id="getClose">${c?"キャンペーンのカードを見る":"スタンプ帳を見る"}</button></div>`;
+    <div class="gbtns"><button class="btn btn-sky" id="getShare">${icoShare}スタンプをシェアする</button><button class="btn btn-wline" id="getOvl">写真に重ねてシェアする</button><button class="btn btn-wline" id="getClose">${c?"キャンペーンのカードを見る":"スタンプ帳を見る"}</button></div>`;
   document.body.appendChild(el);
   try{ navigator.vibrate && navigator.vibrate([30,40,80]); }catch(e){}
-  prepShare(f,s.t); el.querySelector("#getShare").onclick=e=>shareStamp(f,s.t,e.currentTarget); el.querySelector("#getOvl").onclick=()=>openOverlay(f,s.t);
+  prepShare(f,s.t); el.querySelector("#getShare").onclick=()=>openShare(f,s.t); el.querySelector("#getOvl").onclick=()=>openOverlay(f,s.t);
   el.querySelector("#getClose").onclick=()=>{ el.remove(); if(card) S.bookMode="card"; c?go("camp",c.id):go("book"); };
   el.addEventListener("click",e=>{ if(e.target===el) el.remove(); });
 }
@@ -1935,7 +1954,7 @@ function openBaseStamp(fid){
     <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
     <button class="btn btn-line btn-block" data-open="${f.id}" style="margin-top:14px">施設の情報を見る</button>
     ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?pushBoxHTML(f):""}
-    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}シェアする</button><button class="btn btn-line" data-overlay="${f.id}|${shareT}">写真に重ねる画像（背景が透明）</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}スタンプをシェアする</button><button class="btn btn-line" data-overlay="${f.id}|${shareT}">写真に重ねてシェアする</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
 function fmtYMDHM(t){ const d=new Date(t+9*3600e3); return `${d.getUTCFullYear()}年${d.getUTCMonth()+1}月${d.getUTCDate()}日 ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2,"0")}`; }
@@ -2151,14 +2170,14 @@ async function removeCheckin(id){
   if(SERVER.on&&!S.demo&&!String(id).startsWith("l")){ const {data,error}=await SERVER.client.rpc("delete_checkin",{p_id:+id}); if(error) throw error; if(!data||!(data.ok||data.code==="not_found")) throw new Error("delete_checkin"); }
   S.checkins=S.checkins.filter(c=>String(c.id)!==String(id)); if(!SERVER.on||S.demo) save();
 }
-/* シェアと「写真に重ねる」。box の中の2つのボタンを、チェックインのスタンプにつなぐ */
-function bindCheckinShare(box,c){ const f=ciFac(c), t=ciTime(c); prepShare(f,t); box.querySelector("[data-ci-share]").onclick=e=>shareStamp(f,t,e.currentTarget); box.querySelector("[data-ci-ovl]").onclick=()=>openOverlay(f,t); }
+/* 「スタンプをシェアする」と「写真に重ねてシェアする」。box の中の2つのボタンを、チェックインのスタンプにつなぐ */
+function bindCheckinShare(box,c){ const f=ciFac(c), t=ciTime(c); prepShare(f,t); box.querySelector("[data-ci-share]").onclick=()=>openShare(f,t); box.querySelector("[data-ci-ovl]").onclick=()=>openOverlay(f,t); }
 function celebrateCheckin(c){
   const n=S.checkins.filter(x=>sameplace(x,c)).length, el=document.createElement("div"); el.className="get"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","行った日を記録しました");
   el.innerHTML=`<div class="head">行った日を記録しました</div><div class="paper">${ciStamp(c,"g")}</div><div class="title">${esc(c.name)}</div>
     <div class="small">${fmtDay(c.date)}${placeText(c)?"　"+placeText(c):""}</div>${n>1?`<div style="font-weight:900;font-size:18px">この施設 ${n}回目の記録</div>`:""}
     <div class="small">スタンプ対象外の施設です（集めた施設の数は変わりません）</div>
-    <div class="gbtns"><div class="g2"><button class="btn btn-sky" data-ci-share="1">${icoShare}シェアする</button><button class="btn btn-wline" data-ci-ovl="1">写真に重ねる</button></div><button class="btn btn-wline" data-ci-close="1">行った記録を見る</button></div>`;
+    <div class="gbtns"><button class="btn btn-sky" data-ci-share="1">${icoShare}スタンプをシェアする</button><button class="btn btn-wline" data-ci-ovl="1">写真に重ねてシェアする</button><button class="btn btn-wline" data-ci-close="1">行った記録を見る</button></div>`;
   document.body.appendChild(el); try{ navigator.vibrate && navigator.vibrate([30,40,80]); }catch(e){}
   bindCheckinShare(el,c); el.querySelector("[data-ci-close]").onclick=()=>{ el.remove(); S.bookMode="order"; go("book"); };
   el.addEventListener("click",e=>{ if(e.target===el) el.remove(); });
@@ -2171,7 +2190,7 @@ function openCheckinRec(id){
     <div class="stamp-big">${ciStamp(c,"sp")}</div><h3 style="margin:4px 0 0;text-align:center">${esc(c.name)}</h3>
     <div class="stamp-when"><span class="small muted">行った日</span><b class="num">${fmtDay(c.date)}</b></div>
     <p class="small muted" style="margin:6px 0 0;text-align:center">${placeText(c)?placeText(c)+"<br>":""}この施設の${days.indexOf(c.date)+1}回目の記録です。集めた施設の数や景品には数えません。</p>
-    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-ci-share="1">${icoShare}シェアする</button><button class="btn btn-line" data-ci-ovl="1">写真に重ねる画像（背景が透明）</button><button class="btn btn-line" id="ciAgain">別の日も記録する</button><button class="btn btn-line" id="ciDel">この記録を取り消す</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-ci-share="1">${icoShare}スタンプをシェアする</button><button class="btn btn-line" data-ci-ovl="1">写真に重ねてシェアする</button><button class="btn btn-line" id="ciAgain">別の日も記録する</button><button class="btn btn-line" id="ciDel">この記録を取り消す</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); }); bindCheckinShare($("#layer"),c);
   $("#ciAgain").onclick=()=>openCheckin({id:c.place,name:c.name,pref:c.pref,city:c.city});
   let sure=false; $("#ciDel").onclick=e=>{ const b=e.currentTarget;
@@ -2468,7 +2487,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.cirec) return openCheckinRec(t.dataset.cirec);
   if(t.dataset.gocheckin){ S.mapCamp=""; S.mapMode="list"; CI_TRIED=null; $("#view-map").innerHTML=""; go("map"); $("#q").focus(); return; }
   if(t.dataset.overlay){ const [fid,ts]=t.dataset.overlay.split("|"); return openOverlay(S.F[fid],+ts); }
-  if(t.dataset.share){ const [fid,ts]=t.dataset.share.split("|"); return shareStamp(S.F[fid],+ts,t); }
+  if(t.dataset.share){ const [fid,ts]=t.dataset.share.split("|"); return openShare(S.F[fid],+ts); }
   if(t.id==="policyOk"){ try{ localStorage.setItem(POLICY_NOTICE.key,"1"); }catch(e){} t.closest(".banner").remove(); return; }
   if(t.id==="profEdit") return openProfile();
   if(t.id==="contactOpen") return openContact();

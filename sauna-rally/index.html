@@ -214,7 +214,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,24,56,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center;animation:fade .18s ease}
-.sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:10px max(18px,env(safe-area-inset-left,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-right,0px));max-height:90%;overflow:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:10px max(18px,env(safe-area-inset-right,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));max-height:90%;overflow:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
 .sheet{overscroll-behavior:contain}
 .sheet.dragging{transition:none!important}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px;position:relative}
@@ -237,9 +237,9 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .scan{position:fixed;inset:0;z-index:65;background:#000;display:flex;flex-direction:column;color:#fff;animation:fade .2s ease}
 .scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .scan .frame{position:absolute;left:50%;top:45%;width:min(68vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:20px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);border:3px solid #fff}
-.scan .top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;font-weight:700}
-.scan .msg{position:absolute;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;line-height:1.6;background:rgba(0,0,0,.55);border-radius:12px;padding:12px 14px}
-.get{position:fixed;inset:0;z-index:60;background:rgba(13,43,107,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;text-align:center;padding:24px max(24px,env(safe-area-inset-left,0px));animation:fade .2s ease}
+.scan .top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));font-weight:700}
+.scan .msg{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;line-height:1.6;background:rgba(0,0,0,.55);border-radius:12px;padding:12px 14px}
+.get{position:fixed;inset:0;z-index:60;background:rgba(13,43,107,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;text-align:center;padding:24px max(24px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));animation:fade .2s ease}
 .get .paper{background:#FBFAF6;border-radius:20px;padding:18px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
 .get .paper svg{width:220px;height:220px;display:block;animation:slam .55s cubic-bezier(.3,1.6,.5,1) both .15s}
 .get .gcard{width:100%;max-width:360px}.get .gcard .fcard{margin:0;border:0;box-shadow:0 20px 40px rgba(0,0,0,.25)}
@@ -315,7 +315,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .cal .d.on{background:var(--navy);color:#fff;font-weight:800;cursor:pointer}.cal .d.on small{font-size:10px;font-weight:700;color:#BFE6FA}
 .cal .d.today{box-shadow:inset 0 0 0 2px var(--sky)}
 .cal .d.sel{background:#1F6FB2}
-/* チェックイン（スタンプ対象外施設）：スタンプの日と見分けがつくよう、白地にする */
+/* コレクション（スタンプ対象外施設）：スタンプの日と見分けがつくよう、白地にする */
 .ci-ic{display:grid;place-items:center;border-radius:50%;background:#EDF1F6;color:#6B7A90}
 .ci-ic svg{width:20px;height:20px}
 .cal .d.ci{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy)}.cal .d.ci small{color:var(--navy)}
@@ -341,7 +341,7 @@ button.fcard-h{appearance:none;background:none;border-width:0 0 1.5px;font:inher
 .mystats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
 .mystats div{background:var(--sky-soft);border-radius:12px;padding:10px 4px}
 .mystats b{display:block;font-size:24px;font-weight:900;color:var(--navy);line-height:1.2}
-.mystats span{font-size:12px;color:var(--muted)}
+.mystats span{font-size:11px;white-space:nowrap;color:var(--muted)}
 .banner{border-radius:12px;padding:10px 14px;font-size:13px;font-weight:700;background:var(--sky-soft);color:var(--navy)}
 .banner.warn{background:#FFF4DF;color:#8A5A08}
 /* stamp card（LINEショップカードのように、押した順に埋まる） */
@@ -559,7 +559,7 @@ const S = {
   campaigns: [],
   qrKeys: {},          // ブラウザ内モードでQRを確かめる鍵（本番はサーバー側だけが持つ）
   stamps: [],          // {fid, cid(キャンペーンID or null), t, date, lat, lng, acc, dist, demo}
-  checkins: [],        // 施設のスタンプがまだない施設に行った日（チェックインだけ。スタンプ・景品・施設の数には数えない）{id, name, pref, city, place, date}
+  checkins: [],        // 施設のスタンプがまだない施設に行った日（コレクションだけ。スタンプ・景品・施設の数には数えない）{id, name, pref, city, place, date}
   visits: [],          // 来た記録（1日1回・はじめての分も含む）{fid, cid, t, date, lat, lng, demo}
   perks: {},           // 手渡し特典の受け取り記録（サーバーが使えないときの端末内の記録） {"キャンペーンID:段階": 時刻}
   perksServer: {},     // 手渡し特典の受け取り記録（サーバー perk_receipts） {"キャンペーンID:段階": 時刻}
@@ -616,8 +616,8 @@ function pressState(fid,cid,now){
   const d=jstDate(now); return S.visits.some(v=>v.fid===fid&&v.date===d&&(!cid||v.cid===cid))?"today":"visit";
 }
 function canPress(fid,cid){ return ["new","visit"].includes(pressState(fid,cid||null,Date.now())); }
-/* 通うと育つ色：3回で水色、10回で金色 */
-const GRADES=[{n:3,name:"水色",ring:"#2FA4E7",bg:"#E9F6FE"},{n:10,name:"金色",ring:"#C9971C",bg:"#FFF7DD"}];
+/* 来るたびに変わるスタンプの色（2027-01-02 本人の希望）：1回目はもとの色、2〜9回目は毎回ちがう色、10回目から金色 */
+const GRADES=[{n:2,name:"水色",ring:"#2FA4E7",bg:"#E9F6FE"},{n:3,name:"青緑",ring:"#14A39A",bg:"#E3F6F4"},{n:4,name:"緑",ring:"#2F9E44",bg:"#E8F6EA"},{n:5,name:"黄緑",ring:"#8DB600",bg:"#F4F9DF"},{n:6,name:"オレンジ",ring:"#F0802B",bg:"#FEEFE2"},{n:7,name:"赤",ring:"#D9363E",bg:"#FDEAEA"},{n:8,name:"ピンク",ring:"#EC6FA8",bg:"#FDEDF5"},{n:9,name:"紫",ring:"#8250C4",bg:"#F2EBFB"},{n:10,name:"金色",ring:"#C9971C",bg:"#FFF3C9"}];
 function gradeOf(fid){ const n=visitDays(fid).length; return GRADES.filter(g=>n>=g.n).pop()||null; }
 /* 施設ごとのスタンプカード：来た日ごとに日付入りのスタンプが1個ずつ増える。10個で1枚、いっぱいになったら次の来店から2枚目
    k＝SVGのidが重ならないようにする印、link＝見出しを押すとその施設のスタンプを開く、fresh＝いま押した分を動かす */
@@ -963,7 +963,7 @@ function getPosition(){
     const job=EARLY&&Date.now()-EARLY.t<30000?EARLY:locateBest(); EARLY=null;   // 起動時に取った位置は、30秒を過ぎたら使わない
     job.then(p=>{
       S.pos={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy,time:Date.now(),demo:false};
-      S.locState="ok"; locFlag(true); render(); res(S.pos);
+      S.locState="ok"; locFlag(true); render(); drawPushBox(); res(S.pos);
     },err=>{
       S.locState="error";
       S.locError=err.code===1?"位置情報の利用が許可されていません。スマホの設定とブラウザで位置情報をオンにしてから、もう一度お試しください。":err.code===3?"位置情報の取得に時間がかかりました。もう一度お試しください。":"位置情報を取得できませんでした。";
@@ -1069,7 +1069,7 @@ const SERVER = { on:false, client:null, user:null,
     await this.loadVisits();
     await this.loadCheckins();
   },
-  /* チェックイン（スタンプ対象外施設）。サーバーに表がないときは、チェックインの入口を出さない */
+  /* コレクション（スタンプ対象外施設）。サーバーに表がないときは、コレクションの入口を出さない */
   ciOn:false,
   async loadCheckins(){
     this.ciOn=false; S.checkins=[]; this.ciErr=false; const out=[];
@@ -1314,7 +1314,7 @@ function profileCardHTML(){
     ${member?`<button type="button" class="btn btn-line btn-block" id="logoutAsk" style="margin-top:10px">ログアウト</button>
       <div id="logoutConfirm" hidden class="verdict" style="margin-top:8px">この端末ではスタンプ帳が空になります（同じ${pv||"LINE/Google"}でログインし直せば戻ります）。
       <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn btn-primary" id="logoutDo">ログアウトする</button><button type="button" class="btn btn-line" id="logoutCancel">やめる</button></div></div>`:""}
-    ${member||!SERVER.on?"":`<p class="small muted" style="margin:10px 0 0">機種変更してもスタンプやチェックインを残すには <button class="linkbtn" id="loginOpen">ログイン</button></p>`}</div>`;
+    ${member||!SERVER.on?"":`<p class="small muted" style="margin:10px 0 0">機種変更してもスタンプやコレクションを残すには <button class="linkbtn" id="loginOpen">ログイン</button></p>`}</div>`;
 }
 function openLogin(){
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="ログイン"><div class="grab"></div>
@@ -1454,7 +1454,7 @@ function openOverlay(f,t){
 }
 
 function celebrate(f,s,wasNew,isNew=true){
-  const c=s.cid?campById(s.cid):null, vn=visitDays(f.id).length, gr=GRADES.find(g=>g.n===vn), counts=isNew||byVisits(c), card=!c&&!isNew&&hasFacCard(f.id);   // カードのある施設の2回目以降は、貯まっていくカードを見せる
+  const c=s.cid?campById(s.cid):null, vn=visitDays(f.id).length, gr=S.visits.filter(v=>v.fid===f.id&&v.date===s.date).length<2?GRADES.find(g=>g.n===vn):null, counts=isNew||byVisits(c), card=!c&&!isNew&&hasFacCard(f.id);   // カードのある施設の2回目以降は、貯まっていくカードを見せる
   const n=c?campStamps(c.id).length:gotSet().size;
   const tier=c&&counts&&c.tiers.find(t=>t.n===n);
   const el=document.createElement("div"); el.className="get"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","スタンプを獲得しました");
@@ -1462,9 +1462,9 @@ function celebrate(f,s,wasNew,isNew=true){
     ${card?`<div class="gcard">${facCardHTML(f,{k:"g",fresh:true})}</div>`:`<div class="paper">${stampSVG(f,{date:s.t,k:"g",label:c?c.stampLabel:BASE_LABEL,camp:c})}</div>`}
     ${card?"":`<div class="title">${esc(f.short)}</div>`}
     <div class="small">${fmtDate(s.t)} ${fmtTime(s.t)}${s.dist!=null?`　施設まで${fmtDist(s.dist)}`:""}${s.demo?"　※デモ":""}</div>
-    ${vn>1?`<div style="font-weight:900;font-size:18px">この施設 ${vn}回目の来店</div>${gr?`<div class="small">スタンプ帳のスタンプが${gr.name}に育ちました</div>`:""}`:""}
-    ${!counts?`<div class="small">来店の記録を残しました（${c?"キャンペーンのスタンプ":"集めた施設"}の数は変わりません）</div>`:c?`<div class="small">${esc(c.name)}：${n}個目${wasNew?"（コレクションにも追加）":""}</div>`:`<div class="small">コレクション ${n} / ${S.facilities.length} 施設</div>`}
-    ${ciOK()?`<div class="small">今日のチェックインも付きました</div>`:""}
+    ${vn>1?`<div style="font-weight:900;font-size:18px">この施設 ${vn}回目の来店</div>${gr?`<div class="small">スタンプ帳のスタンプが${gr.name}に変わりました</div>`:""}`:""}
+    ${!counts?`<div class="small">来店の記録を残しました（${c?"キャンペーンのスタンプ":"集めた施設"}の数は変わりません）</div>`:c?`<div class="small">${esc(c.name)}：${n}個目${wasNew?"（ふだんのスタンプにも追加）":""}</div>`:`<div class="small">集めたスタンプ ${n} / ${S.facilities.length} 施設</div>`}
+    ${ciOK()?`<div class="small">今日のコレクションにも入りました</div>`:""}
     ${tier?`<div class="pill done" style="font-size:13px;white-space:normal;text-align:center;line-height:1.5;border-radius:14px;max-width:100%;box-sizing:border-box">${n}個達成！「${esc(tier.label)}」${tier.kind==="lottery"?"の抽選に応募できます":"をもらえます"}</div>`:""}
     <div class="gbtns"><div class="g2"><button class="btn btn-sky" id="getShare">${icoShare}シェアする</button><button class="btn btn-wline" id="getOvl">写真に重ねる</button></div><button class="btn btn-wline" id="getClose">${c?"キャンペーンのカードを見る":"スタンプ帳を見る"}</button></div>`;
   document.body.appendChild(el);
@@ -1643,7 +1643,7 @@ function renderHome(){
   <div class="card"><div class="rally">
     <div class="ring" aria-label="${n}/${total}施設"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#E4EBF3" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--sky)" stroke-width="9" stroke-linecap="round" ${n?"":"hidden"} stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}"/></svg>
       <div class="val"><b class="num">${n}</b><span class="num">/ ${total} 施設</span></div></div>
-    <div style="min-width:0"><div class="eyebrow" style="color:var(--muted)">あなたのコレクション</div><div class="rally-name">${n?`${n}施設のサウナを制覇しました`:"まだスタンプはありません"}</div>
+    <div style="min-width:0"><div class="eyebrow" style="color:var(--muted)">集めたスタンプ</div><div class="rally-name">${n?`${n}施設のサウナを制覇しました`:"まだスタンプはありません"}</div>
       <div class="next">${n?"次のサウナでも、近くで現在地を取得して押しましょう。":"まずは近くのサウナを探して、1つ目のスタンプを押してみましょう。"}</div></div></div></div>
   ${playHTML()}
   ${waysHTML()}
@@ -1928,15 +1928,16 @@ function openBaseStamp(fid){
   const idx=collection().findIndex(s=>s.fid===fid)+1, today=fmtDate(st.t)===fmtDate(Date.now()), c=st.cid?campById(st.cid):null;
   const shareT=Date.parse(days[days.length-1]+"T12:00:00+09:00")||st.t; prepShare(f,shareT);
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(f.short)}のスタンプ"><div class="grab"></div>
-    <div class="small" style="font-weight:700;color:var(--navy)"><span class="tag">スタンプ帳</span>サウナコレクション</div>
+    <div class="small" style="font-weight:700;color:var(--navy)"><span class="tag">スタンプ帳</span>ふだんのスタンプ</div>
     <div class="stamp-big">${stampSVG(f,{date:st.t,k:"sp"})}</div>
     <h3 style="margin:4px 0 0;text-align:center">${esc(f.name)}</h3>
     <div class="stamp-when"><span class="small muted">はじめて押した日時</span><b class="num">${fmtYMDHM(st.t)}</b>${today?`<span class="today">今日</span>`:""}${st.demo?`<span class="small muted">（デモ）</span>`:""}</div>
-    ${!repeatOK()?"":`<div class="vcount">この施設の来店 <b class="num">${days.length}</b> 回${ng&&ps!=="already"?`<br><span class="small muted">あと${ng.n-days.length}回で、スタンプが${ng.name}に育ちます</span>`:""}</div>`}
+    ${!repeatOK()?"":`<div class="vcount">この施設の来店 <b class="num">${days.length}</b> 回${ng&&ps!=="already"?`<br><span class="small muted">${ng.n-days.length===1?"次の来店":`あと${ng.n-days.length}回`}で、スタンプの色が${ng.name}に変わります</span>`:""}</div>`}
     ${facCardHTML(f,{k:"sc"})}
-    <p class="small muted" style="margin:6px 0 0;text-align:center">サウナコレクションの${idx}施設目のスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
-    ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}" style="margin-top:12px">スタンプを押す</button>`:""}
-    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}シェアする</button><button class="btn btn-line" data-overlay="${f.id}|${shareT}">写真に重ねる画像（背景が透明）</button><button class="btn btn-line" data-open="${f.id}">施設の情報を見る</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+    <p class="small muted" style="margin:6px 0 0;text-align:center">${idx}施設目に集めたスタンプです${c?`（${esc(c.name)}のQRで押しました）`:""}</p>
+    <button class="btn btn-line btn-block" data-open="${f.id}" style="margin-top:14px">施設の情報を見る</button>
+    ${ps==="today"?`<div class="verdict ok">今日の来店は記録しました。</div>${nextDayHTML()}`:ps==="visit"&&!f.pending?pushBoxHTML(f):""}
+    <div class="actions" style="margin-top:14px"><button class="btn btn-sky" data-share="${f.id}|${shareT}">${icoShare}シェアする</button><button class="btn btn-line" data-overlay="${f.id}|${shareT}">写真に重ねる画像（背景が透明）</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
 }
 function fmtYMDHM(t){ const d=new Date(t+9*3600e3); return `${d.getUTCFullYear()}年${d.getUTCMonth()+1}月${d.getUTCDate()}日 ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2,"0")}`; }
@@ -2026,7 +2027,7 @@ function renderMap(){
   const seg=`<div class="seg"><button class="${S.mapMode==="map"?"on":""}" data-mapmode="map">地図</button><button class="${S.mapMode==="list"?"on":""}" data-mapmode="list">一覧</button></div>`;
   if(!q&&S.mapMode==="map"){
     const pend=base.filter(f=>f.pending).length;
-    body.innerHTML=`<div class="maphead">${seg}<button type="button" class="btn btn-line" id="mapHere">${icoPin}<span></span></button></div><p class="small" id="mapLoc" role="status" style="margin:8px 0 0;color:var(--ng)" hidden></p><div id="map" class="lmap" role="region" aria-label="施設の地図"></div>${kind==="other"?"":`<p class="small muted" style="margin:8px 0 0">${kind==="got"&&!base.length?"まだ取得した施設はありません。":"水色のピンはスタンプ取得済みの施設です。"}${pend?`位置を確認中の${pend}施設は、一覧にだけ表示しています。`:""}</p>`}${others?`<p class="small muted" id="mapOther" style="margin:6px 0 0">${kind==="all"?"地図を拡大すると、スタンプ対象外施設も灰色の点で出ます。":"灰色の点がスタンプ対象外施設です。"}点を押すと、チェックインできます。</p>${CI_ATTR}`:""}`;
+    body.innerHTML=`<div class="maphead">${seg}<button type="button" class="btn btn-line" id="mapHere">${icoPin}<span></span></button></div><p class="small" id="mapLoc" role="status" style="margin:8px 0 0;color:var(--ng)" hidden></p><div id="map" class="lmap" role="region" aria-label="施設の地図"></div>${kind==="other"?"":`<p class="small muted" style="margin:8px 0 0">${kind==="got"&&!base.length?"まだ取得した施設はありません。":"水色のピンはスタンプ取得済みの施設です。"}${pend?`位置を確認中の${pend}施設は、一覧にだけ表示しています。`:""}</p>`}${others?`<p class="small muted" id="mapOther" style="margin:6px 0 0">${kind==="all"?"地図を拡大すると、スタンプ対象外施設も灰色の点で出ます。":"灰色の点がスタンプ対象外施設です。"}点を押すと、コレクションできます。</p>${CI_ATTR}`:""}`;
     const near=!c&&kind!=="got", m=drawMap("map", base, got, near), s=SMAP=m?{m,near,facs:()=>kind==="other"?(PLACES?otherPlaces():[]):base.some(f=>!f.pending)?base:S.facilities,touched:false}:null;
     if(s){ for(const ev of ["pointerdown","touchstart","keydown"]) $("#map").addEventListener(ev,()=>{ s.touched=true; $("#map").classList.remove("locating"); },{passive:true}); mapHere(); } else $("#mapHere").hidden=true;
     if(m&&others) drawOthers(m,kind==="other"?0:11);
@@ -2048,12 +2049,12 @@ function drawOthers(m,minZ){
     if(!m.hasLayer(g)) g.addTo(m);
     const b=m.getBounds().pad(.2);
     for(const p of otherPlaces()) if(!done.has(p.id)&&b.contains([p.lat,p.lng])){ done.add(p.id);
-      L.circleMarker([p.lat,p.lng],{renderer:cv,radius:5,color:"#fff",weight:1,fillColor:"#7C8AA0",fillOpacity:.9}).bindPopup(()=>`<div class="pop"><span><b>${esc(p.name)}</b><span class="pop-ar" style="display:block">${placeText(p)}</span><button type="button" class="btn btn-line" data-checkin="id:${esc(p.id)}" style="margin-top:8px">チェックインする</button></span></div>`).addTo(g); }
+      L.circleMarker([p.lat,p.lng],{renderer:cv,radius:5,color:"#fff",weight:1,fillColor:"#7C8AA0",fillOpacity:.9}).bindPopup(()=>`<div class="pop"><span><b>${esc(p.name)}</b><span class="pop-ar" style="display:block">${placeText(p)}</span><button type="button" class="btn btn-line" data-checkin="id:${esc(p.id)}" style="margin-top:8px">コレクションする</button></span></div>`).addTo(g); }
   };
   m.on("moveend",upd); upd();
 }
-/* ============ チェックイン（スタンプ対象外施設に行った日の記録。対象施設の「スタンプ」と区別する。2027-01-02 Kakeru） ============
-   施設を選んで行った日を入れると、チェックインとして残る。スタンプは押せず、絵もシェア画像もない（2027-01-02 Kakeru）。施設の数・来店・景品には数えない。感想は書けない。
+/* ============ コレクション（行った施設すべての記録。対象施設ではスタンプも押される。2027-01-02 Kakeru。コードの中では checkin） ============
+   施設を選んで行った日を入れると、コレクションとして残る。スタンプは押せず、絵もシェア画像もない（2027-01-02 Kakeru）。施設の数・来店・景品には数えない。感想は書けない。
    候補は saunas-overture.json（Overture Maps）と saunas-osm.json（OpenStreetMap）。作り方は tools/README.md。一覧にない施設は名前を手で入れる */
 function ciOK(){ return S.demo||(SERVER.on?SERVER.ciOn:!(window.SAUNA_RALLY_CONFIG||{}).supabaseUrl); }
 const CI_ICON=`<span class="mini ci-ic">${icoPin}</span>`;
@@ -2083,35 +2084,35 @@ let CI_HITS=[], CI_TRIED=null;
 function checkinSearchHTML(q){
   if(!ciOK()) return "";
   if(!PLACES&&q!==CI_TRIED){ CI_TRIED=q; PLACES_NG=false; loadPlaces().then(()=>{ if(S.view==="map") renderMap(); }); }   // 読めなかったら、次に検索の文字が変わったときにもう一度読む
-  // これまでにチェックインした施設を先に出す（手で入れた施設も、次からは選ぶだけにする）
+  // これまでにコレクションした施設を先に出す（手で入れた施設も、次からは選ぶだけにする）
   const mine=new Map(), times={}; for(const c of [...S.checkins].sort((a,b)=>b.date.localeCompare(a.date))){ const k=placeKey(c); times[k]=(times[k]||0)+1; if(!mine.has(k)) mine.set(k,{id:c.place||"",name:c.name,short:c.name,pref:c.pref,city:c.city}); }
   const again=[...mine].filter(x=>!isOwnPlace(x[1])).slice(0,q?undefined:3), shown=new Set(again.map(x=>x[0]));   // 検索していないときは、近くの施設が見えるよう、前に行った施設は新しい3件だけ
   const rest=(PLACES||[]).filter(p=>!shown.has(p.k)&&!isOwnPlace(p));
   const hit=[...searchFacilities(again.map(x=>({f:x[1]})),q),...searchFacilities(withDist(rest).sort((a,b)=>a.d-b.d),q)].map(h=>h.f);
   const n=hit.length; CI_HITS=hit.slice(0,CI_MAX);
-  return `<div class="ci-sec"><h3>スタンプ対象外施設</h3><p class="small muted" style="margin:4px 0 0">スタンプは押せません。行った日をチェックインで残せます。</p>
-    <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=times[placeKey(f)]; return `<button class="row" data-checkin="${i}">${CI_ICON}<span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${S.pos&&f.lat?"・"+fmtDist(distM(S.pos,f)):""}${k?`${f.pref?"・":""}チェックイン${k}回`:""}</span></span><span class="pill can">チェックイン</span></button>`; }).join("")}</div>
-    ${!PLACES?`<p class="small muted" style="margin:6px 0 0">${PLACES_NG?"施設の候補を読み込めませんでした。名前を入れてチェックインできます。":"探しています…"}</p>`:n>CI_MAX?`<p class="small muted" style="margin:6px 0 0">ほかに${(n-CI_MAX).toLocaleString("ja-JP")}施設あります。${q?`地名を足すと絞り込めます（例：${esc(q)} 東京都）。`:"施設名や地名で検索すると絞り込めます。"}</p>`:""}
-    <button class="btn btn-line btn-block" data-checkin="new" style="margin-top:10px">${n?"ここにない施設に、名前を入れてチェックイン":"名前を入れてチェックイン"}</button>
+  return `<div class="ci-sec"><h3>スタンプ対象外施設</h3><p class="small muted" style="margin:4px 0 0">スタンプは押せません。行った日をコレクションで残せます。</p>
+    <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=times[placeKey(f)]; return `<button class="row" data-checkin="${i}">${CI_ICON}<span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${S.pos&&f.lat?"・"+fmtDist(distM(S.pos,f)):""}${k?`${f.pref?"・":""}コレクション${k}回`:""}</span></span><span class="pill can">コレクション</span></button>`; }).join("")}</div>
+    ${!PLACES?`<p class="small muted" style="margin:6px 0 0">${PLACES_NG?"施設の候補を読み込めませんでした。名前を入れてコレクションできます。":"探しています…"}</p>`:n>CI_MAX?`<p class="small muted" style="margin:6px 0 0">ほかに${(n-CI_MAX).toLocaleString("ja-JP")}施設あります。${q?`地名を足すと絞り込めます（例：${esc(q)} 東京都）。`:"施設名や地名で検索すると絞り込めます。"}</p>`:""}
+    <button class="btn btn-line btn-block" data-checkin="new" style="margin-top:10px">${n?"ここにない施設に、名前を入れてコレクション":"名前を入れてコレクション"}</button>
     ${CI_ATTR}</div>`;
 }
 /* p＝選んだ施設。なければ名前と都道府県を手で入れる */
 function openCheckin(p,name){
   const today=jstDate(Date.now());
-  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="チェックイン"><div class="grab"></div>
-    <h3>${p?esc(p.name):"チェックイン"}</h3><p class="small muted" style="margin:6px 0 0">${p&&placeText(p)?placeText(p)+"<br>":""}行った日を入れてチェックインします。スタンプ対象外の施設なので、スタンプは押せません（集めた施設の数や景品にも数えません）。</p>
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="コレクション"><div class="grab"></div>
+    <h3>${p?esc(p.name):"コレクション"}</h3><p class="small muted" style="margin:6px 0 0">${p&&placeText(p)?placeText(p)+"<br>":""}行った日を入れてコレクションします。スタンプ対象外の施設なので、スタンプは押せません（集めた施設の数や景品にも数えません）。</p>
     <form class="form" id="ciForm" novalidate>
       ${p?"":`<label><span>サウナの名前</span><input name="name" maxlength="60" value="${esc(name||"")}" placeholder="例：サウナ〇〇"></label>
       <label><span>都道府県</span><select name="pref"><option value="">選んでください</option>${PREFS.map(x=>`<option>${x}</option>`).join("")}</select></label>`}
       <label><span>行った日</span><input name="date" type="date" value="${today}" min="2000-01-01" max="${today}"></label>
       <div id="ciErr" class="verdict ng" style="margin:0" role="alert" hidden></div>
-      <button class="btn btn-primary btn-block" type="submit" id="ciSend">チェックインする</button>
+      <button class="btn btn-primary btn-block" type="submit" id="ciSend">コレクションする</button>
       <button class="btn btn-line btn-block" type="button" data-closelayer="1">閉じる</button></form></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   let asked=""; $("#ciForm").addEventListener("input",()=>{ $("#ciErr").hidden=true; });
   $("#ciForm").addEventListener("submit",async e=>{
     e.preventDefault(); const fm=e.currentTarget, er=$("#ciErr"), b=$("#ciSend");
-    const fail=(m,html)=>{ if(!fm.isConnected) return toast(m); er.hidden=false; er.textContent=m; if(html) er.insertAdjacentHTML("beforeend",html); b.disabled=false; b.textContent="チェックインする"; };
+    const fail=(m,html)=>{ if(!fm.isConnected) return toast(m); er.hidden=false; er.textContent=m; if(html) er.insertAdjacentHTML("beforeend",html); b.disabled=false; b.textContent="コレクションする"; };
     const x=p?{name:p.name,pref:p.pref||"",city:p.city||"",place:p.id||null}:{name:fm.elements.name.value.trim().replace(/\s+/g," "),pref:fm.elements.pref.value,city:"",place:null};
     x.date=fm.elements.date.value;
     if(x.name.length<2) return fail("サウナの名前を入れてください。");
@@ -2119,21 +2120,21 @@ function openCheckin(p,name){
       // スタンプのある施設の名前なら、そちらへ案内する。同じ名前の別の施設もあるので、1回だけ確かめて、そのまま記録もできる
       const k=searchKey(x.name), names=f=>[searchKey(f.name),searchKey(f.short)], near=S.facilities.filter(f=>!x.pref||f.pref===x.pref);
       const like=asked===k?null:near.find(f=>names(f).includes(k))||(k.length>=4?near.find(f=>names(f).some(n=>n.includes(k))):null);
-      if(like){ asked=k; return fail(`「${like.short}」${like.city?`（${like.pref}${like.city}）`:""}のことですか？ この施設はスタンプ対象です。違う施設なら、もう一度「チェックインする」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${like.id}" style="margin-top:8px">施設の画面を見る</button>`); }
+      if(like){ asked=k; return fail(`「${like.short}」${like.city?`（${like.pref}${like.city}）`:""}のことですか？ この施設はスタンプ対象です。違う施設なら、もう一度「コレクションする」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${like.id}" style="margin-top:8px">施設の画面を見る</button>`); }
       if(!x.pref) return fail("都道府県を選んでください。");
     } else if(p.lat&&!asked){
       // 名前が違っても、スタンプ対象施設のすぐ近くなら同じ施設かもしれない（英語名・以前の名前）。1回だけ確かめる
       const f=S.facilities.find(f=>!f.pending&&distM(p,f)<80); asked="near";
-      if(f) return fail(`すぐ近くに、スタンプ対象の「${f.short}」があります。同じ施設なら、そちらでスタンプを押せます。違う施設なら、もう一度「チェックインする」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${f.id}" style="margin-top:8px">施設の画面を見る</button>`);
+      if(f) return fail(`すぐ近くに、スタンプ対象の「${f.short}」があります。同じ施設なら、そちらでスタンプを押せます。違う施設なら、もう一度「コレクションする」を押してください。`,`<br><button type="button" class="btn btn-line btn-block" data-open="${f.id}" style="margin-top:8px">施設の画面を見る</button>`);
     }
     if(!x.date||x.date>jstDate(Date.now())||x.date<"2000-01-01") return fail("行った日を、今日までの日付で入れてください。");
-    b.disabled=true; b.textContent="チェックインしています…";
+    b.disabled=true; b.textContent="コレクションしています…";
     try{
       const r=await addCheckin(x);
-      if(!r.ok) return fail({already:"この施設のこの日は、もうチェックインしています。",too_many:"今日はたくさんチェックインしました。続きは明日お願いします。",bad_name:"サウナの名前を確かめてください。",bad_date:"行った日を、今日までの日付で入れてください。"}[r.code]||"チェックインできませんでした。時間をおいてお試しください。");
+      if(!r.ok) return fail({already:"この施設のこの日は、もうコレクションしています。",too_many:"今日はたくさんコレクションしました。続きは明日お願いします。",bad_name:"サウナの名前を確かめてください。",bad_date:"行った日を、今日までの日付で入れてください。"}[r.code]||"コレクションできませんでした。時間をおいてお試しください。");
       if(fm.isConnected) closeLayer(); if(S.view==="map") renderMap(); else if(S.view==="my") render();
-      toast(`${fmtDay(x.date)} ${x.name}にチェックインしました`);
-    }catch(err){ console.warn(err); fail("チェックインできませんでした。電波のよい場所でもう一度お試しください。"); }
+      toast(`${fmtDay(x.date)} ${x.name}にコレクションしました`);
+    }catch(err){ console.warn(err); fail("コレクションできませんでした。電波のよい場所でもう一度お試しください。"); }
   });
 }
 async function addCheckin(x){
@@ -2148,57 +2149,57 @@ async function removeCheckin(id){
   if(SERVER.on&&!S.demo&&!String(id).startsWith("l")){ const {data,error}=await SERVER.client.rpc("delete_checkin",{p_id:+id}); if(error) throw error; if(!data||!(data.ok||data.code==="not_found")) throw new Error("delete_checkin"); }
   S.checkins=S.checkins.filter(c=>String(c.id)!==String(id)); if(!SERVER.on||S.demo) save();
 }
-/* チェックインの詳細（別の日も記録・取り消し） */
+/* コレクションの詳細（別の日も記録・取り消し） */
 function openCheckinRec(id){
   const c=S.checkins.find(x=>String(x.id)===String(id)); if(!c) return;
   const days=S.checkins.filter(x=>sameplace(x,c)).map(x=>x.date).sort();
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)}"><div class="grab"></div>
     <h3 style="margin:4px 0 0;text-align:center">${esc(c.name)}</h3>
     <div class="stamp-when"><span class="small muted">行った日</span><b class="num">${fmtDay(c.date)}</b></div>
-    <p class="small muted" style="margin:6px 0 0;text-align:center">${placeText(c)?placeText(c)+"<br>":""}この施設の${days.indexOf(c.date)+1}回目のチェックインです。集めた施設の数や景品には数えません。</p>
-    <div class="actions" style="margin-top:14px"><button class="btn btn-line" id="ciAgain">別の日もチェックインする</button><button class="btn btn-line" id="ciDel">チェックインを取り消す</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
+    <p class="small muted" style="margin:6px 0 0;text-align:center">${placeText(c)?placeText(c)+"<br>":""}この施設の${days.indexOf(c.date)+1}回目のコレクションです。集めた施設の数や景品には数えません。</p>
+    <div class="actions" style="margin-top:14px"><button class="btn btn-line" id="ciAgain">別の日もコレクションする</button><button class="btn btn-line" id="ciDel">コレクションを取り消す</button><button class="btn btn-line" data-closelayer="1">閉じる</button></div></div></div>`;
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   $("#ciAgain").onclick=()=>openCheckin({id:c.place,name:c.name,pref:c.pref,city:c.city});
   let sure=false; $("#ciDel").onclick=e=>{ const b=e.currentTarget;
     if(!sure){ sure=true; b.textContent="取り消す（元に戻せません）"; b.style.color="var(--ng)"; return; }
-    b.disabled=true; removeCheckin(id).then(()=>{ if(b.isConnected) closeLayer(); if(S.view==="my") render(); toast("チェックインを取り消しました"); }).catch(err=>{ console.warn(err); b.disabled=false; toast("取り消せませんでした。もう一度お試しください。"); }); };
+    b.disabled=true; removeCheckin(id).then(()=>{ if(b.isConnected) closeLayer(); if(S.view==="my") render(); toast("コレクションを取り消しました"); }).catch(err=>{ console.warn(err); b.disabled=false; toast("取り消せませんでした。もう一度お試しください。"); }); };
 }
 function checkinRowHTML(c){ return `<button class="row" data-cirec="${esc(c.id)}">${CI_ICON}<span style="min-width:0"><span class="nm">${esc(c.name)}</span><br><span class="meta">${fmtDay(c.date)}${placeText(c)?"・"+placeText(c):""}</span></span><span></span></button>`; }
-/* チェックインの全部（新しい順）：行った施設すべての記録。スタンプを押した日は、自動でチェックインにもなる（2027-01-02 Kakeru）。
+/* コレクションの全部（新しい順）：行った施設すべての記録。スタンプを押した日は、自動でコレクションにもなる（2027-01-02 Kakeru）。
    別に書き込まず、来店の記録（visits。1回目のスタンプも入っている）とスタンプから出す。同じ施設・同じ日は1回。fid があれば対象施設、なければ対象外施設 */
 function allCheckins(){
   const own=new Map(), days={};
-  for(const v of [...S.visits,...S.stamps]){ const f=S.F[v.fid]; if(!f) continue; const date=v.date||jstDate(v.t), k=v.fid+"|"+date, o=own.get(k); if(!o||v.t<o.t) own.set(k,{fid:v.fid,date,t:v.t}); if(!o) (days[date]=days[date]||[]).push(f); }
-  // チェックインしたあとに対象施設になり、同じ日にスタンプも押していたら、スタンプの方だけを数える
+  for(const v of [...S.visits,...S.stamps]){ const f=S.F[v.fid]; if(!f) continue; const date=v.date||jstDate(v.t), k=v.fid+"|"+date, o=own.get(k); if(!o) own.set(k,{fid:v.fid,date,t:v.t,cids:new Set(v.cid?[v.cid]:[])}); else { o.t=Math.min(o.t,v.t); if(v.cid) o.cids.add(v.cid); } if(!o) (days[date]=days[date]||[]).push(f); }
+  // コレクションしたあとに対象施設になり、同じ日にスタンプも押していたら、スタンプの方だけを数える
   const dup=c=>(days[c.date]||[]).some(f=>f.pref===(c.pref||"")&&[f.name,f.short].some(n=>ownName(n)===ownName(c.name))&&(!c.city||!f.city||f.city.startsWith(c.city)||c.city.startsWith(f.city)));
   return [...own.values(),...(ciOK()?S.checkins.filter(c=>!dup(c)):[])].sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
 }
 function stampCheckinRowHTML(v,k){ const f=S.F[v.fid], nth=visitDays(f.id).indexOf(v.date)+1;
-  return `<button class="row" data-stamp="${f.id}|"><span class="mini">${stampSVG(f,{date:v.t,k})}</span><span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDay(v.date)} ${fmtTime(v.t)}${nth>1?`・この施設${nth}回目`:""}</span></span><span class="pill done">スタンプ</span></button>`; }
-/* マイページ：チェックインの一覧（新しい順） */
+  return `<button class="row" data-stamp="${f.id}|"><span class="mini">${stampSVG(f,{date:v.t,k})}</span><span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDay(v.date)} ${fmtTime(v.t)}${nth>1?`・この施設${nth}回目`:""}${[...v.cids].map(id=>campById(id)).filter(Boolean).map(c=>`・<span style="color:#8A5A08">${esc(c.name)}</span>`).join("")}</span></span><span class="pill done">スタンプ</span></button>`; }
+/* マイページ：コレクション記録（2027-01-02 Kakeru）。対象施設も対象外施設も、行った日ごとに1行、新しい順。10件まで出し、残りは「もっと見る」 */
 function myCheckinsHTML(){
-  if(!ciOK()) return "";
-  const list=allCheckins(), head=list.slice(0,5), rest=list.slice(5), row=(c,i)=>c.fid?stampCheckinRowHTML(c,"ck"+i):checkinRowHTML(c);
-  return `<div class="card"><h2>チェックイン<span class="small muted num" style="margin-left:auto;font-weight:500">${list.length}件</span></h2>
-    <p class="small muted" style="margin:0 0 8px">行った施設すべての記録です。スタンプを押すと、その日のチェックインも自動で付きます。</p>
+  const list=allCheckins(), head=list.slice(0,10), rest=list.slice(10), row=(c,i)=>c.fid?stampCheckinRowHTML(c,"ck"+i):checkinRowHTML(c);
+  return `<div class="card"><h2>コレクション記録<span class="small muted num" style="margin-left:auto;font-weight:500">${list.length}件</span></h2>
+    <p class="small muted" style="margin:0 0 8px">行った施設すべての記録です。スタンプを押した日も、自動で入ります。</p>
     ${SERVER.ciErr&&!S.demo?`<div class="verdict ng" style="margin:0 0 8px">記録を読み込めませんでした。電波のよい場所で、ページを開き直してください。</div>`:""}
-    ${list.length?`<div class="rows">${head.map(row).join("")}</div>${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map((c,i)=>row(c,i+5)).join("")}</div></details>`:""}`:""}
-    <button class="btn btn-line btn-block" data-gocheckin="1" style="margin-top:10px">スタンプ対象外の施設にチェックイン</button></div>`;
+    ${list.length?`<div class="rows">${head.map(row).join("")}</div>${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map((c,i)=>row(c,i+10)).join("")}</div></details>`:""}`:""}
+    ${!list.length?`<p class="small muted" style="margin:0">まだ記録がありません。</p>`:""}
+    ${ciOK()?`<button class="btn btn-line btn-block" data-gocheckin="1" style="margin-top:10px">スタンプ対象外の施設をコレクションする</button>`:""}</div>`;
 }
 /* マイページ：アカウント・自分の記録・あそびかた */
 function myStatsHTML(){
   const got=gotSet(), prefs=new Set([...got].map(id=>S.F[id]&&S.F[id].pref).filter(Boolean));
   const camps=S.campaigns.filter(c=>campStamps(c.id).length||phase(c,Date.now())!=="after");
   return `<div class="card"><h2>わたしの記録</h2>
-    <div class="mystats"${repeatOK()?"":' style="grid-template-columns:repeat(3,1fr)"'}><div><b class="num">${got.size}</b><span>施設</span></div><div><b class="num">${prefs.size}</b><span>都道府県</span></div><div><b class="num">${S.stamps.length}</b><span>スタンプ</span></div>${repeatOK()?`<div><b class="num">${allCheckins().length}</b><span>チェックイン</span></div>`:""}</div>
+    <div class="mystats"${repeatOK()?"":' style="grid-template-columns:repeat(3,1fr)"'}><div><b class="num">${got.size}</b><span>施設</span></div><div><b class="num">${prefs.size}</b><span>都道府県</span></div><div><b class="num">${S.stamps.length}</b><span>スタンプ</span></div>${repeatOK()?`<div><b class="num">${allCheckins().length}</b><span>コレクション</span></div>`:""}</div>
     ${camps.length?`<div class="rows" style="margin-top:10px">${camps.map(c=>`<button class="row" data-camp="${c.id}" style="grid-template-columns:1fr auto"><span style="min-width:0"><span class="nm">${esc(c.name)}</span><br><span class="meta">${fmtJP(c.start)}〜${fmtJP(c.end)}</span></span><span class="pill">${campStamps(c.id).length}個</span></button>`).join("")}</div>`:""}
     <div style="margin-top:10px"><button class="btn btn-line btn-block" data-view="book">スタンプ帳を見る</button></div></div>`;
 }
-/* マイページ：サウナコレクションカレンダー（チェックインした日。月ごと・日を押すとその日の施設） */
+/* マイページ：サウナコレクションカレンダー（コレクションした日。月ごと・日を押すとその日の施設） */
 function calendarHTML(){
   if(!repeatOK()) return "";
   const cur=jstDate(Date.now()).slice(0,7), m=S.calM||cur, [y,mo]=m.split("-").map(Number);
-  const all=allCheckins(), by={}, ci={};   // by＝スタンプも押した日、ci＝チェックインだけ（スタンプ対象外施設）
+  const all=allCheckins(), by={}, ci={};   // by＝スタンプも押した日、ci＝コレクションだけ（スタンプ対象外施設）
   for(const x of all) if(x.date.startsWith(m)){ const o=x.fid?by:ci; (o[x.date]=o[x.date]||[]).push(x); }
   const first=new Date(Date.UTC(y,mo-1,1)).getUTCDay(), last=new Date(Date.UTC(y,mo,0)).getUTCDate(), today=jstDate(Date.now());
   const oldest=all.reduce((a,v)=>v.date<a?v.date:a,cur).slice(0,7), days=new Set([...Object.keys(by),...Object.keys(ci)]).size;
@@ -2206,21 +2207,9 @@ function calendarHTML(){
   for(let d=1;d<=last;d++){ const k=`${m}-${String(d).padStart(2,"0")}`, g=by[k]||ci[k], n=(by[k]||[]).length+(ci[k]||[]).length, cl=`d${by[k]?" on":g?" on ci":""}${k===today?" today":""}${g&&k===S.calD?" sel":""}`;
     cells+=g?`<button class="${cl}" data-calday="${k}" aria-label="${mo}月${d}日 ${n}施設">${d}<small>${n>1?n+"施設":by[k]?"●":"○"}</small></button>`:`<span class="${cl}">${d}</span>`; }
   const calH=t=>`<div class="small muted" style="font-weight:700;margin-top:10px">${t}</div>`;
-  const sel=S.calD&&(by[S.calD]||ci[S.calD])?`<div class="rows" style="margin-top:10px">${by[S.calD]?calH("スタンプ＋チェックイン"):""}${(by[S.calD]||[]).map((v,i)=>stampCheckinRowHTML(v,"cl"+i)).join("")}${ci[S.calD]?calH("チェックインだけ（スタンプ対象外施設）"):""}${(ci[S.calD]||[]).map(checkinRowHTML).join("")}</div>`:"";
+  const sel=S.calD&&(by[S.calD]||ci[S.calD])?`<div class="rows" style="margin-top:10px">${by[S.calD]?calH("スタンプ＋コレクション"):""}${(by[S.calD]||[]).map((v,i)=>stampCheckinRowHTML(v,"cl"+i)).join("")}${ci[S.calD]?calH("コレクションだけ（スタンプ対象外施設）"):""}${(ci[S.calD]||[]).map(checkinRowHTML).join("")}</div>`:"";
   return `<div class="card"><h2>サウナコレクションカレンダー</h2><div class="cal-h"><button data-cal="-1" aria-label="前の月" ${m<=oldest?"disabled":""}>‹</button><b class="num">${y}年${mo}月</b><button data-cal="1" aria-label="次の月" ${m>=cur?"disabled":""}>›</button></div>
-    <div class="cal">${cells}</div><p class="small muted" style="margin:10px 0 0">${days?`この月は${days}日、サウナに行きました。${sel?"":"日付を押すと、行った施設が出ます。"}`:"この月の記録はまだありません。"}${days?"<br>●はスタンプも押した日、○はチェックインだけの日です。":""}</p>${sel}</div>`;
-}
-/* マイページ：最近押したスタンプ（新しい順。10件まで出し、残りは「もっと見る」） */
-function myHistoryHTML(){
-  const list=[...S.visits].filter(x=>S.F[x.fid]).sort((a,b)=>b.t-a.t);
-  const row=(x,i)=>{ const f=S.F[x.fid], c=x.cid?campById(x.cid):null;
-    return `<button class="row" data-stamp="${f.id}|${x.cid||""}|${x.t}"><span class="mini">${stampSVG(f,{date:x.t,k:"h"+i})}</span>
-      <span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDate(x.t)} ${fmtTime(x.t)}${(k=>k>1?`・${k}回目`:"")(visitDays(f.id).indexOf(x.date)+1)}${c?`・<span style="color:#8A5A08">${esc(c.name)}</span>`:""}${x.demo?"・デモ":""}</span></span><span></span></button>`; };
-  const head=list.slice(0,10), rest=list.slice(10);
-  return `<div class="card"><h2>最近押したスタンプ</h2>
-    ${list.length?`<div class="rows">${head.map(row).join("")}</div>
-      ${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map((x,i)=>row(x,i+10)).join("")}</div></details>`:""}`
-    :`<p class="small muted" style="margin:0">まだスタンプがありません。サウナに着いたら、施設の画面から押してみましょう。</p>`}</div>`;
+    <div class="cal">${cells}</div><p class="small muted" style="margin:10px 0 0">${days?`この月は${days}日、サウナに行きました。${sel?"":"日付を押すと、行った施設が出ます。"}`:"この月の記録はまだありません。"}${days?"<br>●はスタンプも押した日、○はコレクションだけの日です。":""}</p>${sel}</div>`;
 }
 /* マイページ：お問い合わせ。フォームの内容は submit_contact で contacts に保存し、設定ページの「お問い合わせ」タブで見る。
    CONTACT_MAIL はアプリにつながらないとき用（ユーザー向けの窓口アドレスが決まったらここを差し替える） */
@@ -2270,7 +2259,6 @@ function renderMy(){
   ${profileCardHTML()}
   ${myStatsHTML()}
   ${calendarHTML()}
-  ${myHistoryHTML()}
   ${myCheckinsHTML()}
   ${myContactHTML()}
   <p class="small muted" style="text-align:center;margin:4px 0 16px"><a href="terms.html" style="color:inherit">キャンペーンの応募規約</a>　<a href="privacy.html" style="color:inherit">プライバシーポリシー</a></p>
@@ -2280,6 +2268,29 @@ function renderMy(){
     <div id="resetConfirm" hidden style="margin-top:10px" class="verdict ng">すべてのスタンプを消します。元に戻せません。
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" id="resetDo" style="background:var(--ng)">消す</button><button class="btn btn-line" id="resetCancel">やめる</button></div></div></div>`:""}`;
 }
+
+/* ふだんのスタンプを押すボタン。近くにいると分かったときだけ、押せる見た目にする（2027-01-02 本人指示）
+   離れている・位置が粗い＝灰色で押せない＋理由と「取り直す」。現在地がまだ分からない＝白いボタン（押すとその場で確かめて、近ければ押す）
+   v＝押してみて断られた結果。なければ、2分以内の現在地で判定する */
+function pushBtnHTML(f,v){
+  const now=Date.now(), pre=prejudge(f,null,now), vb=(x,c)=>`<div class="verdict ${c}">${esc(x.msg)}</div>`;
+  if(!pre.ok) return vb(pre,"ng");
+  if(!v&&S.pos&&now-S.pos.time<=RULES.maxAgeMs) v=judge(f,null,S.pos,now);
+  if(v&&v.ok) return vb(v,"ok")+`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">スタンプを押す</button>`;
+  if(v&&["too_far","low_accuracy","too_fast"].includes(v.code)) return vb(v,"info")+`<button class="btn btn-stamp btn-block" disabled>スタンプを押す</button><button class="btn btn-line btn-block" data-relocate="1" style="margin-top:10px">現在地を取り直す</button>`;
+  if(v&&["today","already","daily_limit"].includes(v.code)) return vb(v,"ng");
+  return (v?vb(v,"ng"):`<div class="verdict info">施設から半径${fmtDist(f.radius||RULES.radius)}以内にいると押せます。</div>`)+`<button class="btn btn-line btn-stamp btn-block" data-push="${f.id}">現在地を確かめて押す</button>`;
+}
+function pushBoxHTML(f,v){ return `<div data-pushbox="${f.id}">${pushBtnHTML(f,v)}</div>`; }
+/* 開いている施設のシートのボタンと距離を、いまの現在地で描き直す（押している途中は触らない） */
+function drawPushBox(v){
+  const b=document.querySelector("#layer [data-pushbox]"); if(!b||b.querySelector("[data-push][disabled]")) return;
+  const f=S.F[b.dataset.pushbox], d=document.querySelector("#layer [data-dist]"); b.innerHTML=pushBtnHTML(f,v); if(d&&S.pos) d.textContent="ここから "+fmtDist(distM(S.pos,f));
+}
+/* 現在地が古くなったら（2分）、開いたままのシートの「押せる」「離れている」を「現在地を確かめて押す」に戻す */
+function expirePushBox(){ const b=document.querySelector("#layer [data-pushbox]"); if(b&&S.pos&&Date.now()-S.pos.time>RULES.maxAgeMs&&!b.querySelector("[data-relocate][disabled]")&&b.querySelector(".btn-primary,[data-relocate]")) drawPushBox(); }
+setInterval(expirePushBox,10000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) expirePushBox(); });
+async function relocate(t){ t.disabled=true; t.textContent="現在地を確かめています…"; try{ await getPosition(); drawPushBox(); }catch(e){ drawPushBox({ok:false,code:"loc_error",msg:S.locError||"位置情報を取得できませんでした。"}); } }
 
 /* 施設の画面：ふだんのスタンプ（位置情報）と、対象キャンペーンのスタンプ（QR） */
 function openFacility(fid, opt={}){
@@ -2293,10 +2304,8 @@ function openFacility(fid, opt={}){
   if(f.pending) base=`<div class="verdict info">${esc(prejudge(f,null,now).msg)}</div>`;
   else if(fs){ const ps=pressState(f.id,null,now), v=opt.v&&!opt.cid?opt.v:null;
     base=`<div class="verdict ok">${fmtDate(fs.t)} ${fmtTime(fs.t)}にスタンプを押しました${fs.demo?"（デモ）":""}。${ps==="already"?"":`<br>この施設の来店：<b>${visitDays(f.id).length}回</b>${ps==="today"?"（今日の分は記録済み）":""}`}</div>`
-      +(v&&!v.ok&&v.code!=="today"?vBox(v):"")+(ps==="visit"&&!qrCamp&&!opt.cid&&!(v&&v.code==="daily_limit")?`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">スタンプを押す</button>`:"")+(ps==="today"?nextDayHTML():""); }
-  else { const fresh=S.pos&&now-S.pos.time<=RULES.maxAgeMs, pre=prejudge(f,null,now); const v=(opt.v&&!opt.cid)?opt.v:(fresh?judge(f,null,S.pos,now):pre.ok?null:pre);
-    base=(v?vBox(v):`<div class="verdict info">施設のそばで「スタンプを押す」を押すと、その場で現在地を確かめて押します。</div>`)+
-      (v&&!v.ok&&["already","daily_limit"].includes(v.code)?"":`<button class="btn btn-primary btn-stamp btn-block" data-push="${f.id}">スタンプを押す</button>`); }
+      +(ps==="visit"&&!qrCamp&&!opt.cid?pushBoxHTML(f,v):"")+(ps==="today"?nextDayHTML():""); }
+  else base=pushBoxHTML(f,opt.v&&!opt.cid?opt.v:null);
   // キャンペーンのQRから来たときは、紹介投稿・Googleマップのボタンを出さない（ノイズになるため）
   const fromQR=qrCamp||!!opt.cid;
   if(qrCamp&&!fs) base=`<div class="small muted" style="margin-top:4px">キャンペーンのスタンプを押すと、サウナコレクションのスタンプ帳にも入ります。</div>`;
@@ -2309,7 +2318,7 @@ function openFacility(fid, opt={}){
       const v=(opt.v&&opt.cid===c.id)?opt.v:(qrValid(c.id,f.id,now)?(S.pos||!needsGPS(c.id)?judge(f,c.id,S.pos,now):prejudge(f,c.id,now)):prejudge(f,c.id,now));
       const canTry=v.ok||["no_location","too_far","low_accuracy","stale","loc_error","too_fast"].includes(v.code);
       if(v.code==="login_required") inner=`<div style="margin-top:2px">${loginHTML("<b>キャンペーンに参加するには、ログインが必要です。</b> LINEかGoogleでログインすると、キャンペーンのスタンプを押せます。")}</div>`;
-      else inner=(v.ok&&testerOK(c,now)?`<div class="verdict info">テスト：開始前ですが、運営メンバーなので押せます。開始前に押したスタンプは、設定ページのキャンペーン編集から消せます。</div>`:"")+vBox(v.ok&&!v.msg?{ok:true,msg:"QRコードを確認しました。"}:v)+(canTry?`<button class="btn btn-primary btn-block" data-push="${f.id}" data-cid="${c.id}">キャンペーンのスタンプを押す</button>`:"")+
+      else inner=(v.ok&&testerOK(c,now)?`<div class="verdict info">テスト：開始前ですが、運営メンバーなので押せます。開始前に押したスタンプは、設定ページのキャンペーン編集から消せます。</div>`:"")+vBox(v.ok&&!v.msg?{ok:true,msg:"QRコードを確認しました。"}:v)+(canTry?`<button class="btn ${v.ok||v.code==="no_location"?"btn-primary":"btn-line"} btn-block" data-push="${f.id}" data-cid="${c.id}">${v.ok||v.code==="no_location"?"キャンペーンのスタンプを押す":"現在地を取り直して押す"}</button>`:"")+
         (S.demo&&v.code==="need_qr"?`<button class="btn btn-ghost btn-block" data-demoqr="${c.id}|${f.id}" style="margin-top:8px">デモ：この施設のQRを読み取ったことにする</button>`:"")+
         (!S.demo&&SERVER.on&&v.code==="need_qr"&&canTestNoQR(c,now)?`<button class="btn btn-ghost btn-block" data-testqr="${c.id}|${f.id}" style="margin-top:8px">テスト：QRなしで押す</button>`:"");
     }
@@ -2319,7 +2328,7 @@ function openFacility(fid, opt={}){
     <div class="grab"></div>
     <div class="sheet-head">${stampSVG(f,{date:fs?.t,k:"s"})}<div style="min-width:0">
       <div class="eyebrow" style="color:var(--muted)">${esc(REGION[f.region].name)}</div><h3>${esc(f.name)}</h3>
-      <div class="small muted">${f.addr?esc(f.addr):""}</div>${isSaucolle(f)?`<div class="small" style="color:#1F6FB2;font-weight:700">サウコレ！で紹介した施設</div>`:""}<div class="small muted num">${d!=null&&!f.pending&&!qrCamp?"ここから "+fmtDist(d):""}</div></div></div>
+      <div class="small muted">${f.addr?esc(f.addr):""}</div>${isSaucolle(f)?`<div class="small" style="color:#1F6FB2;font-weight:700">サウコレ！で紹介した施設</div>`:""}<div class="small muted num"${f.pending||qrCamp?"":" data-dist"}>${d!=null&&!f.pending&&!qrCamp?"ここから "+fmtDist(d):""}</div></div></div>
     ${base}${camps}
     <div class="actions" style="margin-top:14px">
       ${!fromQR&&isSaucolle(f)&&f.ig?`<a class="btn btn-ig" href="${esc(safeHref(f.ig))}" target="_blank" rel="noopener">${icoIG}サウコレ！で紹介投稿を見る</a>`:""}
@@ -2384,9 +2393,10 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-checkin],[data-cirec],[data-gocheckin],[data-area],[data-locate],[data-share],[data-overlay],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-mapkind],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear,#mapHere");
+  const t=e.target.closest("[data-relocate],[data-checkin],[data-cirec],[data-gocheckin],[data-area],[data-locate],[data-share],[data-overlay],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-mapkind],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear,#mapHere");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
+  if(t.dataset.relocate) return relocate(t);
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
   if(t.dataset.stamp){ return openStamp(...t.dataset.stamp.split("|")); }
   if(t.dataset.open) return openFacility(t.dataset.open);

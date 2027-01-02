@@ -18,6 +18,11 @@ def fold(s):
     return re.sub(r"[^0-9a-z\u3041-\u3096\u3400-\u9fff]", "", s)
 
 
+def key(s):
+    """画面の検索（index.html の searchKey）と同じならし方"""
+    return re.sub(r"\s+", "", "".join(chr(ord(c) + 96) if "ぁ" <= c <= "ゖ" else c for c in unicodedata.normalize("NFKC", s).lower()))
+
+
 def write(path, head, rows):
     head = {k: v for k, v in head.items() if k != "rows"}
     with open(path, "w", encoding="utf-8") as f:
@@ -46,8 +51,15 @@ def main():
         out[i] = [keep, own[keep]["name"] if keep in own else name, *place[keep]]
     for c in lines("saunas-same.txt"):   # まとめ先の名前に入っていない元の名前は、検索で当たるように行の最後に付ける
         name = out[c[0]][1]
-        if fold(c[1]) not in fold(name) and c[1] not in alias[c[4]]:
+        if key(c[1]) not in key(name) and c[1] not in alias[c[4]]:
             alias[c[4]].append(c[1])
+    sauna = {out[r[0]][0] for d in data.values() for r in d["rows"] if r[0] in out and r[6:7] == [1]}   # サウナと分かっている印（7列目の1）は、消す行に付いていてもまとめ先に残す
+    for d in data.values():
+        for r in d["rows"]:
+            if r[0] in sauna and not isinstance((r[6:7] or [""])[0], int):
+                r.insert(6, 1)
+            elif r[0] in sauna and r[6] == 0:
+                r[6] = 1
     for n, d in data.items():
         rows = [[r[0], out[r[0]][1] if r[0] in out else r[1], *[x for x in r[2:] if not isinstance(x, str) or x == r[3]], *([" ".join(alias[r[0]])] if alias.get(r[0]) else [])] for r in d["rows"] if r[0] not in ex and (r[0] not in out or out[r[0]][0] == r[0])]
         print(n, len(d["rows"]), "→", len(rows))

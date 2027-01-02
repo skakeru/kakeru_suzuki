@@ -100,12 +100,15 @@ main.wrap{margin-top:16px;padding-bottom:32px}
 .nr-retry{min-height:44px;padding:8px 14px;font-size:13px;white-space:nowrap}
 .near-loc{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
 .near-loc .linkbtn{margin-left:auto;font-size:12px;white-space:nowrap}
-/* 探す・スタンプ帳は「ちかくのサウナ」の下（2026-12-30 Kakeru：いちばん押してほしいのは位置ONとスタンプを押す） */
-.near-go{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 探す・スタンプ帳はヒーローの中（2027-01-02 Kakeru） */
+.hcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .banner.policy{display:flex;align-items:center;gap:10px;font-weight:500;font-size:12px}.banner.policy .linkbtn{margin-left:auto;white-space:nowrap;padding:8px 4px}
-.near-go .btn{min-height:46px;font-size:14px;padding:8px}
+.hcta .btn{min-height:44px;font-size:14px;padding:8px}
+.hcta .btn-wline{border:1.5px solid rgba(255,255,255,.6)}
+.near h2 .cnt{margin-left:auto;font-weight:500;white-space:nowrap}
+@media (max-width:374px){.near h2{font-size:14px;gap:6px}}
 .btn-wline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.55)}
-.sec-h .ico,.near .ico,.near-go .ico{width:18px;height:18px;flex:none}
+.sec-h .ico,.near .ico,.hcta .ico{width:18px;height:18px;flex:none}
 .sec-h .sub{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted)}
 .sec-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.6}
 .ways{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1599,6 +1602,7 @@ function heroHTML(){
     <h1><span>全国のサウナで、</span><br><span><em>スタンプ</em>をコレクション</span></h1>
     <p class="lead">施設ごとのオリジナルスタンプを集めよう！</p>
     <div class="fan" aria-hidden="true">${heroStamps()}</div>
+    <div class="hcta"><button class="btn btn-sky" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-wline" data-view="book">スタンプ帳を見る</button></div>
   </section>`;
 }
 function waysHTML(){
@@ -1630,7 +1634,7 @@ function areasHTML(){
     const g=fl.filter(f=>got.has(f.id)).length;
     return `<button class="area" data-area="${r.id}"><i style="background:${r.ink}"></i><b>${esc(r.name)}</b><span class="num">${g?`${g}/`:""}${fl.length}施設</span></button>`; }).join("")}</div></section>`;
 }
-/* TOP：ちかくのサウナ3件。押せる施設はその場の「押す」1タップで押す（2026-12-29 Kakeru） */
+/* TOP：近くのスタンプが押せるサウナ（スタンプ対象施設のみ。対象外の記録用の施設は PLACES で別）3件。押せる施設はその場の「押す」1タップで押す（2026-12-29 Kakeru） */
 function nearRowHTML({f,d}){
   const now=Date.now(), v=S.pos?judge(f,null,S.pos,now):null, ps=pressState(f.id,null,now), fs=firstStamp(f.id);
   const act=v&&v.ok?`<button class="btn nr-push" data-push="${f.id}">スタンプを押す</button>`
@@ -1652,8 +1656,8 @@ function nearHTML(){
     body=`<p class="small muted" style="margin:0 0 10px">${msg}</p><button class="btn btn-primary btn-block btn-stamp" id="locate" ${S.locState==="wait"?"disabled":""}>${icoPin}${S.locState==="wait"?"現在地を確かめています…":"現在地をONにする"}</button>`;
   }
   const demo=S.demo||((S.locState==="error"||S.locState==="unsupported")&&demoOK())?demoBoxHTML():"";
-  return `<div class="card near"><h2>${icoSteam}ちかくのサウナ<span class="small muted" style="margin-left:auto;font-weight:500">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2>${body}${loc}${demo}</div>
-  <div class="near-go"><button class="btn btn-line" data-view="map">${icoPin}サウナを探す</button><button class="btn btn-line" data-view="book">スタンプ帳を見る</button></div>`;
+  return `<div class="card near"><h2>${icoSteam}近くのスタンプが押せるサウナ<span class="small muted cnt">今日 ${S.visits.filter(s=>s.date===today).length}/${RULES.dailyLimit}個</span></h2>${body}${loc}${demo}</div>
+`;
 }
 /* プライバシーポリシーの大きな変更は画面で知らせる（ポリシーの「改定」のとおり）。前から使っている人にだけ、閉じるか期限まで出す */
 const POLICY_NOTICE={key:"saucolle-policy-20261230",until:Date.parse("2027-01-31T23:59:59+09:00"),before:Date.parse("2026-12-30T12:00:00+09:00")};

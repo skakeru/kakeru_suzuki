@@ -35,7 +35,11 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{background:var(--bg)}
+/* 画面の枠：ページ全体は動かさず、#scroller の中だけをスクロールする。下のメニューは枠の最後の段に置く。
+   iPhoneでは position:fixed のメニューがスクロール後に画面の途中へ残ることがあるため、fixed に戻さない */
+html,body{height:100%;overflow:hidden;background:#fff}
+body{height:100dvh;display:flex;flex-direction:column}
+#scroller{flex:1 1 0;min-height:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;background:var(--bg);outline:none}
 body{margin:0;font-family:var(--font);color:var(--ink);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
 a{color:var(--navy)}
@@ -43,7 +47,7 @@ a{color:var(--navy)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--navy)}
 
 /* header */
-.top{background:var(--navy);color:#fff;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:10px}
+.top{background:var(--navy);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:10px}
 .wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .logo{height:44px;width:44px;object-fit:contain;display:block;flex:none}
@@ -54,7 +58,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .brand-title{font-weight:900;font-size:17px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .demo-chip{margin-left:auto;white-space:nowrap;flex:none;font-size:11px;font-weight:700;background:var(--sky);color:var(--navy-ink);padding:3px 10px;border-radius:var(--r-pill)}
 
-main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+main.wrap{margin-top:16px;padding-bottom:32px}
 .stack{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--card);border-radius:var(--r-card);box-shadow:0 1px 2px rgba(13,43,107,.06),0 6px 18px rgba(13,43,107,.06);padding:18px}
 .card h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
@@ -205,7 +209,7 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);width:100%}
 
 /* tab bar */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs{flex:none;position:relative;z-index:20;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 .tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr)}
 .tab{appearance:none;background:none;border:0;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;color:#8C99AE;cursor:pointer}
 .tab svg{width:22px;height:22px}
@@ -483,6 +487,7 @@ button.fcard-h{appearance:none;background:none;border-width:0 0 1.5px;font:inher
   </defs>
 </svg>
 
+<div id="scroller" tabindex="-1">
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#home" data-view="home" aria-label="サウナコレクションスタンプラリー トップへ">
@@ -503,6 +508,7 @@ button.fcard-h{appearance:none;background:none;border-width:0 0 1.5px;font:inher
   <section id="view-map" class="stack" hidden></section>
   <section id="view-my" class="stack" hidden></section>
 </main>
+</div>
 
 <nav class="tabs" aria-label="メニュー">
   <div class="wrap">
@@ -862,7 +868,7 @@ function handleQR(q){
 function qrGo(f,c){
   const pre=prejudge(f,c.id,Date.now());
   if(pre.ok) return tryStamp(f.id,c.id);
-  if(pre.code==="login_required"||pre.code==="out_of_period"){ window.scrollTo(0,0); return; }
+  if(pre.code==="login_required"||pre.code==="out_of_period"){ toTop(); return; }
   openFacility(f.id);
 }
 // 施設のQRのURL（?c=<キャンペーン>&s=<施設>.<鍵>）を読み取る。BarcodeDetector があれば使い、なければ jsQR を読み込む
@@ -2392,7 +2398,8 @@ function openFacility(fid, opt={}){
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   const dh=$("#demoHere"); if(dh) dh.onclick=e=>{ demoTeleport(e.currentTarget.dataset.fid); openFacility(fid); };
 }
-function closeLayer(){ $("#layer").innerHTML=""; S.stampOpen=null; }
+function closeLayer(){ const a=document.activeElement; if(a&&$("#layer").contains(a)) a.blur();   // 入力欄を消す前にキーボードを閉じる（focusout で位置を戻す）
+  $("#layer").innerHTML=""; S.stampOpen=null; }
 /* 当選・発送のお知らせ：アプリを開いたとき、まだ見ていない当選・発送済みの応募があれば1件ずつ知らせる（見たかどうかは端末に記録） */
 const WIN_SEEN_KEY="saucolle-win-seen";
 function winSeen(){ try{ return JSON.parse(localStorage.getItem(WIN_SEEN_KEY)||"[]"); }catch(e){ return []; } }
@@ -2426,13 +2433,16 @@ function render(){
   if(S.view==="my") renderMy();
   maybeWinNotice();
 }
+function toTop(){ const s=$("#scroller"); s.scrollTop=0; s.focus({preventScroll:true}); window.scrollTo(0,0); }   // focus はパソコンの矢印キー・PageDown で動かすため
+// キーボードを閉じたあと、iPhoneがページ全体をずらしたままにすることがあるので元の位置に戻す
+document.addEventListener("focusout",()=>setTimeout(()=>{ const a=document.activeElement; if(!a||!a.matches("input,textarea,select")) window.scrollTo(0,0); },120));
 function go(view, campId){
   S.view=view; if(view==="camp") S.campId=campId||null;
   for(const v of VIEWS) $("#view-"+v).hidden=v!==view;
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.view===view));
   const h="#"+view+(view==="camp"&&S.campId?"/"+S.campId:"");
   if(location.hash!==h) history.replaceState(null,"",location.pathname+location.search+h);
-  clearMaps(); $("#view-camp").innerHTML=""; $("#view-map").innerHTML=""; closeLayer(); render(); window.scrollTo(0,0);
+  clearMaps(); $("#view-camp").innerHTML=""; $("#view-map").innerHTML=""; closeLayer(); render(); toTop();
   if(view==="home"||view==="map") autoLocate();   // ほかの画面から開いて、あとでトップ・検索に来たときも
 }
 function route(){

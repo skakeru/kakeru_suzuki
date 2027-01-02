@@ -1662,7 +1662,7 @@ function renderHome(){
   ${policyNoticeHTML()}
   ${campListHTML()}
   <div class="card"><h2>あなたのサウナの記録</h2>${myStatsHTML()}
-    ${allCheckins().length?"":`<p class="small muted" style="margin:10px 0 0">まずは近くのサウナを探して、1つ目のスタンプを押してみましょう。</p>`}</div>
+    ${SERVER.ciErr&&!S.demo?`<div class="verdict ng" style="margin:10px 0 0">記録を読み込めませんでした。電波のよい場所で、ページを開き直してください。</div>`:allCheckins().length?"":`<p class="small muted" style="margin:10px 0 0">まずは近くのサウナを探して、1つ目のスタンプを押してみましょう。</p>`}</div>
   ${playHTML()}
   ${waysHTML()}
   ${areasHTML()}`;
@@ -2163,7 +2163,7 @@ function openCheckin(p,name,date){
     try{
       const r=await addCheckin(x);
       if(!r.ok) return fail({already:"この施設のこの日は、もう記録しています。",too_many:"今日はたくさん記録しました。続きは明日お願いします。",bad_name:"サウナの名前を確かめてください。",bad_date:"行った日を、今日までの日付で入れてください。"}[r.code]||"記録できませんでした。時間をおいてお試しください。");
-      if(fm.isConnected) closeLayer(); if(S.view==="map") renderMap(); else if(S.view==="my") render();
+      if(fm.isConnected) closeLayer(); if(S.view==="map") renderMap(); else if(S.view==="my"||S.view==="home") render();
       toast(`${fmtDay(x.date)} ${x.name}を記録しました`);
     }catch(err){ console.warn(err); fail("記録できませんでした。電波のよい場所でもう一度お試しください。"); }
   });
@@ -2236,7 +2236,7 @@ function myCheckinsHTML(){
     <button class="btn btn-line btn-block" data-view="book" style="margin-top:8px">スタンプ帳を見る</button></div>`;
 }
 /* 自分の数字：施設数・都道府県数は記録の全体（対象外施設も。同じ施設は1つ）、スタンプ数は押したスタンプの数（コレクション・スタンプカード・キャンペーン。記録だけの日は数えない）。
-   TOP・マイページ・スタンプ帳で同じ数を出す。表示だけで、景品の判定には使わない（2027-01-02 本人指示） */
+   TOP・マイページ・スタンプ帳で同じ数を出す。はじめての施設をキャンペーンのQRで押すと「押した順」には2個並ぶが、押したのは1回なので1と数える。表示だけで、景品の判定には使わない（2027-01-02 本人指示） */
 function myNumbers(){
   const facs=new Map(allCheckins().map(c=>{ const f=c.fid?S.F[c.fid]:ownFacOf(c)||c; return [f.id&&S.F[f.id]?f.id:placeKey(c),f.pref]; }));
   return {facs:facs.size,prefs:new Set([...facs.values()].filter(Boolean)).size,stamps:S.visits.filter(v=>S.F[v.fid]&&(v.cid||hasFacCard(v.fid)||visitDays(v.fid)[0]===v.date)).length};

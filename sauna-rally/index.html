@@ -338,10 +338,10 @@ button.fcard-h{appearance:none;background:none;border-width:0 0 1.5px;font:inher
 .fslot.fresh svg{animation:slam .55s cubic-bezier(.3,1.6,.5,1) both .5s}
 .fcard-old{margin-top:8px}.fcard-old summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--navy);padding:12px 0;text-align:center}
 .vcount{text-align:center;margin-top:10px;font-size:14px}.vcount b{font-size:26px;font-weight:900;color:var(--navy)}
-.mystats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.mystats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .mystats div{background:var(--sky-soft);border-radius:12px;padding:10px 4px}
 .mystats b{display:block;font-size:24px;font-weight:900;color:var(--navy);line-height:1.2}
-.mystats span{font-size:11px;white-space:nowrap;color:var(--muted)}
+.mystats span{font-size:12px;color:var(--muted)}
 .banner{border-radius:12px;padding:10px 14px;font-size:13px;font-weight:700;background:var(--sky-soft);color:var(--navy)}
 .banner.warn{background:#FFF4DF;color:#8A5A08}
 /* stamp card（LINEショップカードのように、押した順に埋まる） */
@@ -2168,14 +2168,15 @@ function checkinRowHTML(c){ return `<button class="row" data-cirec="${esc(c.id)}
 /* コレクションの全部（新しい順）：行った施設すべての記録。スタンプを押した日は、自動でコレクションにもなる（2027-01-02 Kakeru）。
    別に書き込まず、来店の記録（visits。1回目のスタンプも入っている）とスタンプから出す。同じ施設・同じ日は1回。fid があれば対象施設、なければ対象外施設 */
 function allCheckins(){
-  const own=new Map(), days={};
-  for(const v of [...S.visits,...S.stamps]){ const f=S.F[v.fid]; if(!f) continue; const date=v.date||jstDate(v.t), k=v.fid+"|"+date, o=own.get(k); if(!o) own.set(k,{fid:v.fid,date,t:v.t,cids:new Set(v.cid?[v.cid]:[])}); else { o.t=Math.min(o.t,v.t); if(v.cid) o.cids.add(v.cid); } if(!o) (days[date]=days[date]||[]).push(f); }
+  const own=new Map();
+  for(const v of [...S.visits,...S.stamps]){ if(!S.F[v.fid]) continue; const date=v.date||jstDate(v.t), k=v.fid+"|"+date, o=own.get(k)||{fid:v.fid,date,t:v.t,cids:new Map()}; o.t=Math.min(o.t,v.t); if(v.cid) o.cids.set(v.cid,v.t); own.set(k,o); }
   // コレクションしたあとに対象施設になり、同じ日にスタンプも押していたら、スタンプの方だけを数える
-  const dup=c=>(days[c.date]||[]).some(f=>f.pref===(c.pref||"")&&[f.name,f.short].some(n=>ownName(n)===ownName(c.name))&&(!c.city||!f.city||f.city.startsWith(c.city)||c.city.startsWith(f.city)));
-  return [...own.values(),...(ciOK()?S.checkins.filter(c=>!dup(c)):[])].sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
+  return [...own.values(),...(ciOK()?S.checkins.filter(c=>{ const f=ownFacOf(c); return !f||!own.has(f.id+"|"+c.date); }):[])].sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
 }
-function stampCheckinRowHTML(v,k){ const f=S.F[v.fid], nth=visitDays(f.id).indexOf(v.date)+1;
-  return `<button class="row" data-stamp="${f.id}|"><span class="mini">${stampSVG(f,{date:v.t,k})}</span><span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDay(v.date)} ${fmtTime(v.t)}${nth>1?`・この施設${nth}回目`:""}${[...v.cids].map(id=>campById(id)).filter(Boolean).map(c=>`・<span style="color:#8A5A08">${esc(c.name)}</span>`).join("")}</span></span><span class="pill done">スタンプ</span></button>`; }
+/* 対象外としてコレクションした施設が、いまは対象施設になっていれば、その施設。手で入れた分（市区町村なし）は、同じ名前の別の施設かもしれないので見ない */
+function ownFacOf(c){ if(!c.city||!isOwnPlace(c)) return null; const n=ownName(c.name); return S.facilities.find(f=>f.pref===c.pref&&(ownName(f.name)===n||ownName(f.short)===n)&&(!f.city||f.city.startsWith(c.city)||c.city.startsWith(f.city)))||null; }
+function stampCheckinRowHTML(v,k){ const f=S.F[v.fid], nth=visitDays(f.id).indexOf(v.date)+1, [cid,ct]=[...v.cids].pop()||["",""];   // キャンペーンのQRで押した日は、そのキャンペーンのスタンプ（受付で見せる画面）を開く
+  return `<button class="row" data-stamp="${f.id}|${cid}${cid?"|"+ct:""}"><span class="mini">${stampSVG(f,{date:v.t,k})}</span><span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDay(v.date)} ${fmtTime(v.t)}${nth>1?`・この施設${nth}回目`:""}${[...v.cids.keys()].map(id=>campById(id)).filter(Boolean).map(c=>`・<span style="color:#8A5A08">${esc(c.name)}</span>`).join("")}</span></span><span class="pill done">スタンプ</span></button>`; }
 /* マイページ：コレクション記録（2027-01-02 Kakeru）。対象施設も対象外施設も、行った日ごとに1行、新しい順。10件まで出し、残りは「もっと見る」 */
 function myCheckinsHTML(){
   const list=allCheckins(), head=list.slice(0,10), rest=list.slice(10), row=(c,i)=>c.fid?stampCheckinRowHTML(c,"ck"+i):checkinRowHTML(c);
@@ -2183,15 +2184,16 @@ function myCheckinsHTML(){
     <p class="small muted" style="margin:0 0 8px">行った施設すべての記録です。スタンプを押した日も、自動で入ります。</p>
     ${SERVER.ciErr&&!S.demo?`<div class="verdict ng" style="margin:0 0 8px">記録を読み込めませんでした。電波のよい場所で、ページを開き直してください。</div>`:""}
     ${list.length?`<div class="rows">${head.map(row).join("")}</div>${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map((c,i)=>row(c,i+10)).join("")}</div></details>`:""}`:""}
-    ${!list.length?`<p class="small muted" style="margin:0">まだ記録がありません。</p>`:""}
-    ${ciOK()?`<button class="btn btn-line btn-block" data-gocheckin="1" style="margin-top:10px">スタンプ対象外の施設をコレクションする</button>`:""}</div>`;
+    ${!list.length&&!(SERVER.ciErr&&!S.demo)?`<p class="small muted" style="margin:0">まだ記録がありません。</p>`:""}
+    ${ciOK()?`<button class="btn btn-line btn-block" data-gocheckin="1" style="margin-top:10px">対象外の施設をコレクションする</button>`:""}</div>`;
 }
 /* マイページ：アカウント・自分の記録・あそびかた */
 function myStatsHTML(){
-  const got=gotSet(), prefs=new Set([...got].map(id=>S.F[id]&&S.F[id].pref).filter(Boolean));
+  // 施設数・都道府県数はコレクション全体（対象外施設も。同じ施設は1つ）、スタンプ数は押した回数（2回目以降も）。表示だけで、景品の判定には使わない（2027-01-02 Kakeru）
+  const facs=new Map(allCheckins().map(c=>{ const f=c.fid?S.F[c.fid]:ownFacOf(c)||c; return [f.id&&S.F[f.id]?f.id:placeKey(c),f.pref]; })), prefs=new Set([...facs.values()].filter(Boolean)), pressed=S.visits.filter(v=>S.F[v.fid]).length;
   const camps=S.campaigns.filter(c=>campStamps(c.id).length||phase(c,Date.now())!=="after");
   return `<div class="card"><h2>わたしの記録</h2>
-    <div class="mystats"${repeatOK()?"":' style="grid-template-columns:repeat(3,1fr)"'}><div><b class="num">${got.size}</b><span>施設</span></div><div><b class="num">${prefs.size}</b><span>都道府県</span></div><div><b class="num">${S.stamps.length}</b><span>スタンプ</span></div>${repeatOK()?`<div><b class="num">${allCheckins().length}</b><span>コレクション</span></div>`:""}</div>
+    <div class="mystats"><div><b class="num">${facs.size}</b><span>施設数</span></div><div><b class="num">${pressed}</b><span>スタンプ数</span></div><div><b class="num">${prefs.size}</b><span>都道府県数</span></div></div>
     ${camps.length?`<div class="rows" style="margin-top:10px">${camps.map(c=>`<button class="row" data-camp="${c.id}" style="grid-template-columns:1fr auto"><span style="min-width:0"><span class="nm">${esc(c.name)}</span><br><span class="meta">${fmtJP(c.start)}〜${fmtJP(c.end)}</span></span><span class="pill">${campStamps(c.id).length}個</span></button>`).join("")}</div>`:""}
     <div style="margin-top:10px"><button class="btn btn-line btn-block" data-view="book">スタンプ帳を見る</button></div></div>`;
 }

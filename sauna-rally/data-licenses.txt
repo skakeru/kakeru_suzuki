@@ -5,7 +5,7 @@ Data used for the check-in facility suggestions
 © OpenStreetMap contributors. Open Database License (ODbL) 1.0
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
-日本の公衆浴場（amenity=public_bath）を取り出し、足湯などを除いて、都道府県・市区町村を付けています。
+日本の公衆浴場（amenity=public_bath）と、そのほかのサウナの一部を取り出し、足湯などを除いて、都道府県・市区町村を付けています。
 
 ■ saunas-overture.json
 Overture Maps Foundation, overturemaps.org （places）
@@ -17,9 +17,17 @@ Overture Maps Foundation, overturemaps.org （places）
 変更点 / Changes: 日本のサウナ・温泉・公衆浴場にあたるものだけを取り出し、重なりを除き、都道府県・市区町村を付けています。
 Extracted saunas, hot springs and public baths in Japan, removed duplicates, and added prefecture and city names.
 
+■ saunas-more.json
+各施設の公式サイトで確かめた施設、自治体のオープンデータ（公衆浴場の営業許可一覧）にある施設、Overture Maps の施設を足したもの。施設ごとの出どころは tools/saunas-more.tsv にあります。
+- 自治体のオープンデータ：CC BY 4.0（https://creativecommons.org/licenses/by/4.0/deed.ja ）ほか、各自治体が示すクリエイティブ・コモンズ 表示ライセンス
+  このアプリは、次の自治体の「公衆浴場の営業許可施設一覧」を改変して利用しています：札幌市・宇都宮市・世田谷区・港区・目黒区・横浜市・富山県・長野県・静岡県・浜松市・静岡市・豊田市・福山市・愛媛県・福岡市・大分市・大分県
+  変更点：サウナの施設だけを取り出し、名前の表記を整え、位置・都道府県・市区町村を付けています。
+- 一部の施設の名前と位置：Overture Maps Foundation（上の saunas-overture.json と同じライセンス）
+- そのほかの位置：国土地理院 住所検索（実際の場所とずれることがあります）
+
 ■ saunas-same.json
-上の2つの一覧で同じ施設だったものの対応表。ODbL 1.0（OpenStreetMap の番号と名前を含むため）。一部の施設名は Overture Maps の表記を使い、saunas-osm.json にも入れています。
-Mapping of duplicates between the two lists above, under ODbL 1.0. Some names in saunas-osm.json come from Overture Maps.
+上の一覧で同じ施設だったものの対応表。ODbL 1.0（OpenStreetMap の番号と名前を含むため）。一部の施設名は Overture Maps の表記を使い、saunas-osm.json にも入れています。
+Mapping of duplicates among the lists above, under ODbL 1.0. Some names in saunas-osm.json come from Overture Maps.
 
 都道府県・市区町村：国土地理院 逆ジオコーダを使用
 

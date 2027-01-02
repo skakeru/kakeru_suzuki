@@ -2069,23 +2069,24 @@ function drawOthers(m,minZ){
     if(!PLACES){ if(!busy){ busy=true; loadPlaces().then(()=>{ busy=false; if(!MAPS.includes(m)) return; if(PLACES){ if(note) note.textContent=noteT; renderMap(); upd(); } else if(note){ note.textContent="スタンプ対象外施設を読み込めませんでした。地図を動かすと、もう一度読み込みます。"; } }); } return; }
     if(!m.hasLayer(g)) g.addTo(m);
     const b=m.getBounds().pad(.2);
-    for(const p of otherPlaces()) if(!done.has(p.id)&&b.contains([p.lat,p.lng])){ done.add(p.id);
+    for(const p of otherPlaces()) if(!p.rough&&!done.has(p.id)&&b.contains([p.lat,p.lng])){ done.add(p.id);
       L.circleMarker([p.lat,p.lng],{renderer:cv,radius:5,color:"#fff",weight:1,fillColor:"#7C8AA0",fillOpacity:.9}).bindPopup(()=>`<div class="pop"><span><b>${esc(p.name)}</b><span class="pop-ar" style="display:block">${placeText(p)}</span><button type="button" class="btn btn-line" data-checkin="id:${esc(p.id)}" style="margin-top:8px">記録する</button></span></div>`).addTo(g); }
   };
   m.on("moveend",upd); upd();
 }
 /* ============ 記録（どの施設でも、何回でも。2027-01-02 Kakeru。コードの中では checkin） ============
    施設を選んで行った日を入れると残る（本人の申告。位置情報もQRも使わない）。スタンプは付かず、コレクション・景品の数には数えない。感想は書けない。
-   候補は saunas-overture.json（Overture Maps）と saunas-osm.json（OpenStreetMap）。作り方は tools/README.md。一覧にない施設は名前を手で入れる */
+   候補は saunas-more.json（公式サイト・自治体の営業許可一覧などから足した施設）・saunas-overture.json（Overture Maps）・saunas-osm.json（OpenStreetMap）。作り方は tools/README.md。一覧にない施設は名前を手で入れる */
 function ciOK(){ return S.demo||(SERVER.on?SERVER.ciOn:!(window.SAUNA_RALLY_CONFIG||{}).supabaseUrl); }
 const CI_ICON=`<span class="mini ci-ic">${icoPin}</span>`;
 let PLACES=null, PLACES_P=null, PLACES_NG=false;   // 候補の一覧は、はじめて検索したときに読む。PLACES_NG＝読めなかった
 function loadPlaces(){
-  // サウナと分かっているものが先に並んでいる saunas-overture.json を前に置く。片方だけ読めたときは、その分だけ出す
+  // サウナと分かっているもの（7列目が1か2）を先に並べる。2は位置が町名までしか分からないので、地図の点と距離は出さない（rough）。片方だけ読めたときは、その分だけ出す
   const get=u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+" "+r.status); return r.json(); });
-  return PLACES_P=PLACES_P||Promise.allSettled(["saunas-overture.json","saunas-osm.json"].map(get)).then(rs=>{
+  return PLACES_P=PLACES_P||Promise.allSettled(["saunas-overture.json","saunas-more.json","saunas-osm.json"].map(get)).then(rs=>{
     const rows=rs.flatMap(r=>r.status==="fulfilled"?r.value.rows:[]); rs.forEach(r=>{ if(r.status==="rejected") console.warn("places",r.reason); }); if(!rows.length) throw new Error("no places");
-    PLACES=rows.map(([id,name,p,city,lat,lng,...x])=>({id,name,short:name,alt:x.find(v=>typeof v==="string")||"",pref:PREFS[p-1]||"",city,lat,lng})); for(const f of PLACES) f.k=placeKey(f); PLACES_NG=false;
+    const sauna=r=>r[6]===1||r[6]===2?0:1; rows.sort((a,b)=>sauna(a)-sauna(b));
+    PLACES=rows.map(([id,name,p,city,lat,lng,...x])=>({id,name,short:name,alt:x.find(v=>typeof v==="string")||"",pref:PREFS[p-1]||"",city,lat,lng,rough:x[0]===2})); for(const f of PLACES) f.k=placeKey(f); PLACES_NG=false;
     for(const r of rs) if(r.status==="fulfilled") for(const [id,alt] of Object.entries(r.value.own||{})) if(S.F[id]){ S.F[id].alt=alt; delete S.F[id]._k; }   // 候補からまとめた対象施設は、元の名前でも見つかるように
   }).catch(e=>{ console.warn("places",e); PLACES_P=null; PLACES_NG=true; });
 }
@@ -2112,7 +2113,7 @@ function isOwnPlace(x){
   if(x._own===undefined||x._of!==OWN){ const c=x.city||""; x._of=OWN; x._own=(OWN[ownName(x.name)+"|"+(x.pref||"")]||[]).some(o=>!o||o.startsWith(c)||c.startsWith(o)); }
   return x._own;
 }
-const CI_MAX=20, CI_ATTR=`<p class="small muted" style="margin:8px 0 0;font-size:11px">スタンプ対象外施設のデータ：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a>・<a href="data-licenses.txt" target="_blank" rel="noopener" style="color:inherit">Overture Maps Foundation</a>。サウナのない温浴施設や、閉店した施設も含むことがあります。</p>`;
+const CI_MAX=20, CI_ATTR=`<p class="small muted" style="margin:8px 0 0;font-size:11px">スタンプ対象外施設のデータ：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors</a>・<a href="data-licenses.txt" target="_blank" rel="noopener" style="color:inherit">Overture Maps Foundation</a>・<a href="data-licenses.txt" target="_blank" rel="noopener" style="color:inherit">自治体のオープンデータなど</a>。サウナのない温浴施設や、閉店した施設も含むことがあります。</p>`;
 let CI_HITS=[], CI_TRIED=null;
 function checkinSearchHTML(q){
   if(!ciOK()) return "";
@@ -2124,7 +2125,7 @@ function checkinSearchHTML(q){
   const hit=[...searchFacilities(again.map(x=>({f:x[1]})),q),...searchFacilities(withDist(rest).sort((a,b)=>a.d-b.d),q)].map(h=>h.f);
   const n=hit.length; CI_HITS=hit.slice(0,CI_MAX);
   return `<div class="ci-sec"><h3>スタンプ対象外施設</h3><p class="small muted" style="margin:4px 0 0">スタンプは押せませんが、行った日を何回でも記録できます。</p>
-    <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=(times[placeKey(f)]||{}).size; return `<button class="row" data-checkin="${i}">${CI_ICON}<span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${S.pos&&f.lat?"・"+fmtDist(distM(S.pos,f)):""}${k?`${f.pref?"・":""}記録${k}回`:""}</span></span><span class="pill can">記録する</span></button>`; }).join("")}</div>
+    <div class="rows" style="margin-top:6px">${CI_HITS.map((f,i)=>{ const k=(times[placeKey(f)]||{}).size; return `<button class="row" data-checkin="${i}">${CI_ICON}<span style="min-width:0"><span class="nm">${esc(f.name)}</span><br><span class="meta">${placeText(f)}${S.pos&&f.lat&&!f.rough?"・"+fmtDist(distM(S.pos,f)):""}${k?`${f.pref?"・":""}記録${k}回`:""}</span></span><span class="pill can">記録する</span></button>`; }).join("")}</div>
     ${!PLACES?`<p class="small muted" style="margin:6px 0 0">${PLACES_NG?"施設の候補を読み込めませんでした。名前を入れて記録できます。":"探しています…"}</p>`:n>CI_MAX?`<p class="small muted" style="margin:6px 0 0">ほかに${(n-CI_MAX).toLocaleString("ja-JP")}施設あります。${q?`地名を足すと絞り込めます（例：${esc(q)} 東京都）。`:"施設名や地名で検索すると絞り込めます。"}</p>`:""}
     <button class="btn btn-line btn-block" data-checkin="new" style="margin-top:10px">${n?"ここにない施設を、名前を入れて記録する":"名前を入れて記録する"}</button>
     ${CI_ATTR}</div>`;

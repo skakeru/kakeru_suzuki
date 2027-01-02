@@ -437,6 +437,8 @@ button.fcard-h{appearance:none;background:none;border-width:0 0 1.5px;font:inher
 .mslot.got .lbl{color:var(--ink);font-weight:700}
 /* map */
 .lmap{height:56vh;min-height:300px;border-radius:12px;margin-top:10px;z-index:0}
+.maphead .seg{flex:none;white-space:nowrap}.maphead .ico{width:16px;height:16px;flex:none}.maphead{display:flex;align-items:center;justify-content:space-between;gap:8px}.maphead .btn{min-height:38px;padding:6px 12px;font-size:12px;white-space:nowrap}
+.lmap.locating::after{content:"現在地を確かめています…";position:absolute;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;background:rgba(238,242,247,.88);color:var(--navy);font-weight:700;font-size:14px;pointer-events:none}
 .mpin{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .mpin.got{background:var(--sky);border-color:var(--navy)}
 .leaflet-popup-content{font-family:var(--font);font-size:13px;margin:10px 12px}
@@ -931,7 +933,7 @@ function locateBest(){
     },{enableHighAccuracy:true,timeout:10000,maximumAge:0});
   });
 }
-/* 位置情報を一度許可した人は、トップを開いたら自動で現在地を取る（2026-12-30）。はじめての人に、いきなり許可を求める画面は出さない。
+/* 位置情報を一度許可した人は、トップと検索（2027-01-02）を開いたら自動で現在地を取る（2026-12-30）。はじめての人に、いきなり許可を求める画面は出さない。
    Safari の permissions.query は当てにならない（許可済みでも "prompt" と答える。WebKit bug 275479）ので、この端末で前に取れたかどうか（LOC_OK_KEY）も見る */
 const LOC_OK_KEY="saucolle-loc-ok";
 function locFlag(v){ try{ if(v===undefined) return localStorage.getItem(LOC_OK_KEY)==="1"; v?localStorage.setItem(LOC_OK_KEY,"1"):localStorage.removeItem(LOC_OK_KEY); }catch(e){} return false; }
@@ -939,12 +941,12 @@ async function locAllowed(){ if(!("geolocation" in navigator)) return false; let
 /* 起動の通信（数秒かかる）を待たずに、先に現在地を取り始める。結果は autoLocate() が使う。QR・ログインの戻り・別の画面を開いたときはしない */
 let EARLY=null;
 async function earlyLocate(){
-  const h=location.hash.slice(1); if((h&&h!=="home")||document.hidden||S.demo||DEMO_URL||["c","s","code","error","mt","lg"].some(k=>new URLSearchParams(location.search).has(k))) return;
+  const h=location.hash.slice(1); if((h&&!["home","map","spots"].includes(h))||document.hidden||S.demo||DEMO_URL||["c","s","code","error","mt","lg"].some(k=>new URLSearchParams(location.search).has(k))) return;
   if(await locAllowed()&&S.locState==="idle"){ const t=Date.now(), j=locateBest(); EARLY=j; j.t=t; j.catch(()=>{ j.ms=Date.now()-t; }); }
 }
 /* again=開き直した・戻ってきたとき。画面の移動だけのときは、一度取れなかったら繰り返さない */
 async function autoLocate(again){
-  const ready=()=>S.view==="home"&&!S.demo&&!document.hidden&&S.locState!=="wait"&&(again||S.locState!=="error")&&!document.querySelector(".get,.scan")&&!(S.pos&&Date.now()-S.pos.time<RULES.maxAgeMs);
+  const ready=()=>(S.view==="home"||S.view==="map")&&!S.demo&&!document.hidden&&S.locState!=="wait"&&(again||S.locState!=="error")&&!document.querySelector(".get,.scan")&&!(S.pos&&Date.now()-S.pos.time<RULES.maxAgeMs);
   if(!S.booted||!ready()||!await locAllowed()||!ready()) return;
   const t=Date.now(), early=EARLY;
   try{ await getPosition(); }catch(e){ if(e&&e.code===1&&((early&&early.ms)||Date.now()-t)>800) locFlag(false); }   // 利用者が確認画面で断ったときだけ、次から自動で聞かない（一瞬で断られたのは端末側の都合なので、次も試す）
@@ -962,7 +964,7 @@ function getPosition(){
       S.locState="ok"; locFlag(true); render(); res(S.pos);
     },err=>{
       S.locState="error";
-      S.locError=err.code===1?"位置情報の利用が許可されていません。スマホの設定とブラウザで位置情報をオンにしてから、もう一度「現在地をONにする」を押してください。":err.code===3?"位置情報の取得に時間がかかりました。もう一度お試しください。":"位置情報を取得できませんでした。";
+      S.locError=err.code===1?"位置情報の利用が許可されていません。スマホの設定とブラウザで位置情報をオンにしてから、もう一度お試しください。":err.code===3?"位置情報の取得に時間がかかりました。もう一度お試しください。":"位置情報を取得できませんでした。";
       render(); rej(err);
     });
   });
@@ -1952,14 +1954,31 @@ function drawMap(id, facs, got, near){
     L.marker([f.lat,f.lng],{icon,title:f.short}).addTo(m).bindPopup(`<div class="pop"><span class="pop-st">${stampSVG(f,{date:firstStamp(f.id)?.t,k:"p"})}</span><span><button type="button" class="pop-nm" data-open="${f.id}">${esc(f.name)}</button><span class="pop-ar">${esc((f.pref||"")+(f.city||""))}${got.has(f.id)?"・取得済み":""}</span></span></div>`);
     pts.push([f.lat,f.lng]);
   }
-  if(S.pos) L.circleMarker([S.pos.lat,S.pos.lng],{radius:7,color:"#fff",weight:3,fillColor:"#16A27A",fillOpacity:1}).addTo(m);
-  if(near && S.pos){
-    // 現在地のまわり半径5kmを最初に見せる。5km内が5施設未満なら、近い順に5施設が入るまで広げる
-    const ds=facs.filter(f=>!f.pending).map(f=>distM(S.pos,f)).sort((a,b)=>a-b);
-    const r=Math.max(5000, (ds[Math.min(4,ds.length-1)]||0)*1.1);
-    m.fitBounds(L.latLng(S.pos.lat,S.pos.lng).toBounds(r*2),{padding:[10,10],animate:false});
-  } else if(pts.length) m.fitBounds(pts,{padding:[20,20],animate:false});
+  if(S.pos) drawHere(m);
+  if(near && S.pos) fitNear(m,facs);
+  else if(pts.length) m.fitBounds(pts,{padding:[20,20],animate:false});
   return m;
+}
+function drawHere(m){
+  if(m._here) m._here.setLatLng([S.pos.lat,S.pos.lng]);
+  else m._here=L.circleMarker([S.pos.lat,S.pos.lng],{radius:7,color:"#fff",weight:3,fillColor:"#16A27A",fillOpacity:1}).addTo(m);
+}
+/* 現在地のまわり半径5kmを見せる。5km内が5施設未満なら、近い順に5施設が入るまで広げる（50kmまで。いちばん近い施設がもっと遠いときは、その1施設が入るまで） */
+function fitNear(m,facs){
+  const ds=facs.filter(f=>!f.pending).map(f=>distM(S.pos,f)).sort((a,b)=>a-b);
+  const r=Math.max(5000, Math.min(ds[Math.min(4,ds.length-1)]||0, Math.max(50000,ds[0]||0))*1.1);
+  m.fitBounds(L.latLng(S.pos.lat,S.pos.lng).toBounds(r*2),{padding:[10,10],animate:false});
+}
+/* 検索の地図：現在地が分かったら、そのまわりに寄せる（2027-01-02 Kakeru）。地図を描いたあとに位置が届くことが多いので、届くたびに render() から呼ぶ。
+   利用者が地図に触ったあとは、勝手に動かさない（force＝「現在地のまわり」を押したとき）。取得済み・キャンペーンの地図は全体を見せるままにする */
+let SMAP=null;   // {m:地図, near:現在地に寄せる分類か, facs:範囲を決める施設（ピンが1つも見えない範囲に寄せないため、いま出している施設で決める）, touched:触ったか}
+function mapHere(force){
+  const s=SMAP, el=$("#map"); if(!s||!el||!MAPS.includes(s.m)) return;
+  const wait=S.locState==="wait", ng=S.locState==="error"||S.locState==="unsupported";
+  if(S.pos){ drawHere(s.m); if(force||(s.near&&!s.touched)) fitNear(s.m,s.facs()); }
+  el.classList.toggle("locating",wait&&!S.pos&&s.near&&!s.touched);
+  const b=$("#mapHere"); b.disabled=wait; b.lastChild.textContent=wait?"確認中…":"現在地のまわり";
+  const n=$("#mapLoc"); n.hidden=!ng; n.textContent=ng?S.locError:"";
 }
 /* 検索用にそろえる：全角半角・大文字小文字・ひらがなカタカナ・空白の違いを無視する */
 function searchKey(x){ return (x||"").normalize("NFKC").toLowerCase().replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60)).replace(/\s+/g,""); }
@@ -2000,13 +2019,15 @@ function renderMap(){
   const total=c?base.length:lb.n[kind]; $("#mapN").textContent=total==null?"":total.toLocaleString("ja-JP")+"施設";
   $("#qClear").hidden=!S.query;
   const body=$("#mapBody"), others=(kind==="all"||kind==="other")&&ciOK();
-  if(!q&&S.mapMode==="map"&&$("#map")) return; // 地図は表示中に描き直さない
+  if(!q&&S.mapMode==="map"&&$("#map")){ mapHere(); return; } // 地図は表示中に描き直さない（対象外施設を読み終えたあとは、範囲だけ合わせ直す）
   clearMaps();
   const seg=`<div class="seg"><button class="${S.mapMode==="map"?"on":""}" data-mapmode="map">地図</button><button class="${S.mapMode==="list"?"on":""}" data-mapmode="list">一覧</button></div>`;
   if(!q&&S.mapMode==="map"){
     const pend=base.filter(f=>f.pending).length;
-    body.innerHTML=`${seg}<div id="map" class="lmap" role="region" aria-label="施設の地図"></div>${kind==="other"?"":`<p class="small muted" style="margin:8px 0 0">${kind==="got"&&!base.length?"まだ取得した施設はありません。":"水色のピンはスタンプ取得済みの施設です。"}${pend?`位置を確認中の${pend}施設は、一覧にだけ表示しています。`:""}</p>`}${others?`<p class="small muted" id="mapOther" style="margin:6px 0 0">${kind==="all"?"地図を拡大すると、スタンプ対象外施設も灰色の点で出ます。":"灰色の点がスタンプ対象外施設です。"}点を押すと、行った記録を残せます。</p>${CI_ATTR}`:""}`;
-    const m=drawMap("map", base, got, !c&&kind!=="got"); if(m&&others) drawOthers(m,kind==="other"?0:11);
+    body.innerHTML=`<div class="maphead">${seg}<button type="button" class="btn btn-line" id="mapHere">${icoPin}<span></span></button></div><p class="small" id="mapLoc" role="status" style="margin:8px 0 0;color:var(--ng)" hidden></p><div id="map" class="lmap" role="region" aria-label="施設の地図"></div>${kind==="other"?"":`<p class="small muted" style="margin:8px 0 0">${kind==="got"&&!base.length?"まだ取得した施設はありません。":"水色のピンはスタンプ取得済みの施設です。"}${pend?`位置を確認中の${pend}施設は、一覧にだけ表示しています。`:""}</p>`}${others?`<p class="small muted" id="mapOther" style="margin:6px 0 0">${kind==="all"?"地図を拡大すると、スタンプ対象外施設も灰色の点で出ます。":"灰色の点がスタンプ対象外施設です。"}点を押すと、行った記録を残せます。</p>${CI_ATTR}`:""}`;
+    const near=!c&&kind!=="got", m=drawMap("map", base, got, near), s=SMAP=m?{m,near,facs:()=>kind==="other"?(PLACES?otherPlaces():[]):base.some(f=>!f.pending)?base:S.facilities,touched:false}:null;
+    if(s){ for(const ev of ["pointerdown","touchstart","keydown"]) $("#map").addEventListener(ev,()=>{ s.touched=true; $("#map").classList.remove("locating"); },{passive:true}); mapHere(); } else $("#mapHere").hidden=true;
+    if(m&&others) drawOthers(m,kind==="other"?0:11);
     return;
   }
   const list=searchFacilities(withDist(base).sort((a,b)=>S.pos?a.d-b.d:REGIONS.findIndex(r=>r.id===a.f.region)-REGIONS.findIndex(r=>r.id===b.f.region)),q);
@@ -2350,7 +2371,7 @@ function render(){
   if(S.view==="home") renderHome();
   if(S.view==="book") renderBook();
   if(S.view==="camp" && !$("#cmap")) renderCamp(); // 地図は表示中に描き直さない
-  if(S.view==="map" && !$("#map")) renderMap();
+  if(S.view==="map"){ if($("#map")) mapHere(); else renderMap(); }
   if(S.view==="my") renderMy();
   maybeWinNotice();
 }
@@ -2361,7 +2382,7 @@ function go(view, campId){
   const h="#"+view+(view==="camp"&&S.campId?"/"+S.campId:"");
   if(location.hash!==h) history.replaceState(null,"",location.pathname+location.search+h);
   clearMaps(); $("#view-camp").innerHTML=""; $("#view-map").innerHTML=""; closeLayer(); render(); window.scrollTo(0,0);
-  if(view==="home") autoLocate();   // ほかの画面から開いて、あとでトップに来たときも
+  if(view==="home"||view==="map") autoLocate();   // ほかの画面から開いて、あとでトップ・検索に来たときも
 }
 function route(){
   const [v,id]=location.hash.slice(1).split("/");
@@ -2375,7 +2396,7 @@ function route(){
 /* ============ イベント ============ */
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.tier){ e.preventDefault(); const [c,n]=e.target.dataset.tier.split("|"); openTier(c,+n); } });
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-checkin],[data-cirec],[data-gocheckin],[data-area],[data-locate],[data-share],[data-overlay],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-mapkind],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear");
+  const t=e.target.closest("[data-checkin],[data-cirec],[data-gocheckin],[data-area],[data-locate],[data-share],[data-overlay],[data-view],[data-push],[data-open],[data-stamp],[data-camp],[data-demoqr],[data-testqr],[data-region],[data-bookmode],[data-mapmode],[data-mapkind],[data-perk],[data-cardmore],[data-cal],[data-calday],[data-nextday],[data-login],[data-apply],[data-applydo],[data-unapply],[data-closelayer],[data-scan],[data-tier],#policyOk,#profEdit,#contactOpen,#contactSend,#loginOpen,#loginOpen2,#logoutAsk,#logoutDo,#logoutCancel,#locate,#demoGo,#demoToggle,#previewToggle,#resetAsk,#resetDo,#resetCancel,#qrCancel,#qClear,#mapHere");
   if(!t) return;
   if(t.dataset.view){ e.preventDefault(); return go(t.dataset.view); }
   if(t.dataset.push){ if(needsGPS(t.dataset.cid||null)){ t.disabled=true; t.textContent="現在地を確かめています…"; } return tryStamp(t.dataset.push, t.dataset.cid||null); }
@@ -2435,6 +2456,7 @@ document.addEventListener("click",e=>{
   if(t.id==="logoutDo"){ t.disabled=true; SERVER.logout().then(()=>{ closeLayer(); render(); toast("ログアウトしました"); }).catch(err=>{ console.warn(err); toast("ログアウトできませんでした"); render(); }); return; }
   if(t.id==="qClear"){ S.query=""; const i=$("#q"); i.value=""; renderMap(); i.focus(); return; }
   if(t.id==="locate"||t.dataset.locate){ if(S.pos&&S.pos.demo){ S.pos=null; S.locState="idle"; } getPosition().catch(()=>{}); return; }
+  if(t.id==="mapHere"){ if(S.pos&&(S.pos.demo||Date.now()-S.pos.time<=RULES.maxAgeMs)) mapHere(true); else getPosition().then(()=>mapHere(true)).catch(()=>{}); return; }
   if(t.id==="demoGo"){ demoTeleport($("#demoSel").value); toast("デモ位置に移動しました"); return; }
   if(t.id==="previewToggle"){ setPreview(!PREVIEW); clearMaps(); $("#view-camp").innerHTML=""; render(); toast(PREVIEW?"この端末だけ、開催中の表示にしました":"本来の表示に戻しました"); return; }
   if(t.id==="demoToggle"){ if(!S.demo&&!demoOK()) return; S.demo=!S.demo; if(!S.demo){ if(S.pos&&S.pos.demo){S.pos=null;S.locState="idle";} if(S.qr&&S.qr.demo) S.qr=null; } save(); render(); toast(S.demo?"デモをオンにしました。TOPで施設を選べます":"デモをオフにしました"); return; }

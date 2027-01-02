@@ -39,7 +39,7 @@
    iPhoneでは position:fixed のメニューがスクロール後に画面の途中へ残ることがあるため、fixed に戻さない */
 html,body{height:100%;overflow:hidden;background:#fff}
 body{height:100dvh;display:flex;flex-direction:column}
-#scroller{flex:1 1 0;min-height:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;background:var(--bg)}
+#scroller{flex:1 1 0;min-height:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;background:var(--bg);outline:none}
 body{margin:0;font-family:var(--font);color:var(--ink);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
 a{color:var(--navy)}
@@ -487,7 +487,7 @@ button.fcard-h{appearance:none;background:none;border-width:0 0 1.5px;font:inher
   </defs>
 </svg>
 
-<div id="scroller">
+<div id="scroller" tabindex="-1">
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#home" data-view="home" aria-label="サウナコレクションスタンプラリー トップへ">
@@ -2398,7 +2398,8 @@ function openFacility(fid, opt={}){
   $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeLayer(); });
   const dh=$("#demoHere"); if(dh) dh.onclick=e=>{ demoTeleport(e.currentTarget.dataset.fid); openFacility(fid); };
 }
-function closeLayer(){ $("#layer").innerHTML=""; S.stampOpen=null; }
+function closeLayer(){ const a=document.activeElement; if(a&&$("#layer").contains(a)) a.blur();   // 入力欄を消す前にキーボードを閉じる（focusout で位置を戻す）
+  $("#layer").innerHTML=""; S.stampOpen=null; }
 /* 当選・発送のお知らせ：アプリを開いたとき、まだ見ていない当選・発送済みの応募があれば1件ずつ知らせる（見たかどうかは端末に記録） */
 const WIN_SEEN_KEY="saucolle-win-seen";
 function winSeen(){ try{ return JSON.parse(localStorage.getItem(WIN_SEEN_KEY)||"[]"); }catch(e){ return []; } }
@@ -2432,7 +2433,7 @@ function render(){
   if(S.view==="my") renderMy();
   maybeWinNotice();
 }
-function toTop(){ $("#scroller").scrollTop=0; }
+function toTop(){ const s=$("#scroller"); s.scrollTop=0; s.focus({preventScroll:true}); window.scrollTo(0,0); }   // focus はパソコンの矢印キー・PageDown で動かすため
 // キーボードを閉じたあと、iPhoneがページ全体をずらしたままにすることがあるので元の位置に戻す
 document.addEventListener("focusout",()=>setTimeout(()=>{ const a=document.activeElement; if(!a||!a.matches("input,textarea,select")) window.scrollTo(0,0); },120));
 function go(view, campId){

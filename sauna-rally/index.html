@@ -65,11 +65,6 @@ main.wrap{margin-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom,
 
 /* rally hero */
 .rally{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
-.ring{width:96px;height:96px;position:relative}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-.ring .val b{font-size:28px;font-weight:900;color:var(--navy)}
-.ring .val span{font-size:11px;color:var(--muted);margin-top:4px}
 .rally-name{word-break:keep-all;overflow-wrap:anywhere;font-weight:900;font-size:17px;line-height:1.35;color:var(--navy)}
 .tiers{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .tier{font-size:11px;padding:3px 9px;border-radius:var(--r-pill);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
@@ -1662,16 +1657,12 @@ function policyNoticeHTML(){
   return `<div class="banner policy"><span><a href="privacy.html">プライバシーポリシー</a>を更新しました（来店の記録と位置情報の使い方）</span><button type="button" class="linkbtn" id="policyOk">閉じる</button></div>`;
 }
 function renderHome(){
-  const n=gotSet().size, total=S.facilities.length, C=2*Math.PI*42, pct=total?n/total:0, today=jstDate(Date.now());
   $("#view-home").innerHTML=`${heroHTML()}
   ${nearHTML()}
   ${policyNoticeHTML()}
   ${campListHTML()}
-  <div class="card"><div class="rally">
-    <div class="ring" aria-label="${n}/${total}施設"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#E4EBF3" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--sky)" stroke-width="9" stroke-linecap="round" ${n?"":"hidden"} stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}"/></svg>
-      <div class="val"><b class="num">${n}</b><span class="num">/ ${total} 施設</span></div></div>
-    <div style="min-width:0"><div class="eyebrow" style="color:var(--muted)">あなたのコレクション</div><div class="rally-name">${n?`${n}施設のサウナを制覇しました`:"まだスタンプはありません"}</div>
-      <div class="next">${n?"次のサウナでも、近くで現在地を取得して押しましょう。":"まずは近くのサウナを探して、1つ目のスタンプを押してみましょう。"}</div></div></div></div>
+  <div class="card"><h2>あなたのサウナの記録</h2>${myStatsHTML()}
+    ${allCheckins().length?"":`<p class="small muted" style="margin:10px 0 0">まずは近くのサウナを探して、1つ目のスタンプを押してみましょう。</p>`}</div>
   ${playHTML()}
   ${waysHTML()}
   ${areasHTML()}`;
@@ -1686,11 +1677,6 @@ function renderBook(){
   if(!["order","fixed","camp",...(cardIds.length?["card"]:[])].includes(S.bookMode)) S.bookMode="order";
   const seg=`<div class="seg${cardIds.length?" seg4":""}"><button class="${S.bookMode==="order"?"on":""}" data-bookmode="order">押した順</button>${cardIds.length?`<button class="${S.bookMode==="card"?"on":""}" data-bookmode="card">カード</button>`:""}<button class="${S.bookMode==="fixed"?"on":""}" data-bookmode="fixed">施設ごと</button><button class="${S.bookMode==="camp"?"on":""}" data-bookmode="camp">${cardIds.length?"キャンペーン":"キャンペーンごと"}</button></div>`;
   const slotHTML=(s,i,k,c)=>{ const f=S.F[s.fid]; if(!f) return ""; return `<button class="slot got" data-stamp="${f.id}|${c?c.id:""}|${s.t}">${c?stampSVG(f,{date:s.t,k:k+i,label:c.stampLabel,camp:c}):stampSVG(f,{date:s.t,k:k+i})}<span class="lbl">${i+1}. ${esc(f.short)}</span></button>`; };
-  // 押した順：キャンペーンのQRで押すと、その施設のふつうのスタンプ（初めての施設ならコレクション分）も自動で押された扱いにして、両方並べる
-  const first=new Set(collection()), ord=[];
-  for(const s of S.stamps.filter(s=>S.F[s.fid]).sort((a,b)=>a.t-b.t)){ const c=s.cid?campById(s.cid):null; if(c&&first.has(s)) ord.push({s,c:null}); ord.push({s,c}); }
-  // スタンプ数＝この帳面に並ぶスタンプの数（押した順の全部と、カードの2回目以降）
-  const total=ord.length+cardIds.reduce((n,id)=>n+Math.max(0,visitDays(id).length-1),0);
   let body;
   if(S.bookMode==="camp"){
     const camps=S.campaigns.filter(c=>campStamps(c.id).length);
@@ -1702,6 +1688,9 @@ function renderBook(){
     const last=id=>visitDays(id).slice(-1)[0]||"", fs=cardIds.map(id=>S.F[id]).sort((a,b)=>last(b.id).localeCompare(last(a.id)));
     body=`<p class="small muted" style="margin:10px 0 0">同じ施設に行くたびに、その日のスタンプが1個ずつ貯まります（1日1個）。</p>${fs.map((f,i)=>facCardHTML(f,{k:"bc"+i+"_",link:true})).join("")}`;
   } else if(S.bookMode==="order"){
+    // キャンペーンのQRで押すと、その施設のふつうのスタンプ（初めての施設ならコレクション分）も自動で押された扱いにして、両方並べる
+    const first=new Set(collection()), ord=[];
+    for(const s of S.stamps.slice().sort((a,b)=>a.t-b.t)){ const c=s.cid?campById(s.cid):null; if(c&&first.has(s)) ord.push({s,c:null}); ord.push({s,c}); }
     body=ord.length?`<div class="book">${ord.map((x,i)=>slotHTML(x.s,i,"o",x.c)).join("")}</div>`:`<div class="empty">まだスタンプがありません。</div>`;
   } else {
     const chips=[{id:"all",name:"すべて"},...REGIONS].map(r=>{
@@ -1720,7 +1709,7 @@ function renderBook(){
     }).join("");
   }
   const keep=!SERVER.isMember()&&S.stamps.some(s=>!s.demo)?`<div class="card">${loginHTML("<b>スタンプを残しませんか？</b> いまはこの端末だけに記録しています。LINEかGoogleでログインすると、機種変更やブラウザのデータ削除でも消えません。")}</div>`:"";
-  $("#view-book").innerHTML=keep+`<div class="card"><h2>スタンプ帳</h2><div class="mystats two" style="margin-bottom:12px"><div><b class="num">${total}</b><span>スタンプ数</span></div><div><b class="num">${got.size}</b><span>コレクション（全${list.length}）</span></div></div>${seg}${body}</div>`;
+  $("#view-book").innerHTML=keep+`<div class="card"><h2>スタンプ帳</h2><div class="mystats two" style="margin-bottom:12px"><div><b class="num">${myNumbers().stamps}</b><span>スタンプ数</span></div><div><b class="num">${got.size}</b><span>コレクション（全${list.length}）</span></div></div>${seg}${body}</div>`;
 }
 
 /* 景品の応募：全員プレゼント（gift）と抽選（lottery）。手渡し（handout）は受付で見せる */
@@ -2106,7 +2095,7 @@ async function mergeSame(){   // スタンプを待たせないよう、裏で�
   try{
     const m=await (SAME_P=SAME_P||fetch("saunas-same.json").then(r=>{ if(!r.ok) throw new Error("saunas-same.json "+r.status); return r.json(); })); let n=0;
     S.checkins=S.checkins.map(c=>{ const s=c.place&&m[c.place]; if(!Array.isArray(s)||c.place===s[0]&&c.name===s[1]) return c; n++; return {...c,place:s[0],name:s[1],pref:PREFS[s[2]-1]||c.pref,city:s[3]}; });
-    if(n&&S.booted){ if(S.view==="my") render(); else if(S.view==="map") renderMap(); }
+    if(n&&S.booted){ if(S.view==="my"||S.view==="home") render(); else if(S.view==="map") renderMap(); }
   }catch(e){ console.warn("same",e); SAME_P=null; }
 }
 function placeText(x){ return esc((x.pref||"")+(x.city||"")); }
@@ -2231,8 +2220,6 @@ function allCheckins(){
 function ownFacOf(c){ if(c.place&&S.F[c.place]) return S.F[c.place]; if(!c.city||!isOwnPlace(c)) return null; const n=ownName(c.name); return S.facilities.find(f=>f.pref===c.pref&&(ownName(f.name)===n||ownName(f.short)===n)&&(!f.city||f.city.startsWith(c.city)||c.city.startsWith(f.city)))||null; }
 /* スタンプを押した日の印：コレクション＝その施設の1回目、スタンプ＝スタンプカードの2回目以降とキャンペーン、空＝記録だけ（2027-01-02 より前に押せた2回目以降） */
 function stampMark(v){ return visitDays(v.fid)[0]===v.date||!visitDays(v.fid).length?"コレクション":v.cids.size||hasFacCard(v.fid)?"スタンプ":""; }
-function stampCheckinRowHTML(v,k){ const f=S.F[v.fid], m=stampMark(v), nth=recDays(f).indexOf(v.date)+1, [cid,ct]=[...v.cids].pop()||["",""];   // キャンペーンのQRで押した日は、そのキャンペーンのスタンプ（受付で見せる画面）を開く
-  return `<button class="row" data-stamp="${f.id}|${cid}${cid?"|"+ct:""}">${m?`<span class="mini">${stampSVG(f,{date:v.t,k})}</span>`:CI_ICON}<span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDay(v.date)} ${fmtTime(v.t)}${nth>1?`・この施設${nth}回目`:""}${[...v.cids.keys()].map(id=>campById(id)).filter(Boolean).map(c=>`・<span style="color:#8A5A08">${esc(c.name)}</span>`).join("")}</span></span>${m?`<span class="pill done">${m}</span>`:"<span></span>"}</button>`; }
 /* 記録の1行。スタンプを押した日も、絵や「コレクション」の印は付けない（スタンプはスタンプ帳、記録はここ、と分ける。2027-01-02 本人指示） */
 function recRowHTML(c){ if(!c.fid) return checkinRowHTML(c); const f=S.F[c.fid], nth=recDays(f).indexOf(c.date)+1;
   return `<button class="row" data-open="${f.id}">${CI_ICON}<span style="min-width:0"><span class="nm">${esc(f.short)}</span><br><span class="meta">${fmtDay(c.date)}${placeText(f)?"・"+placeText(f):""}${nth>1?`・この施設${nth}回目`:""}</span></span><span></span></button>`; }
@@ -2240,7 +2227,7 @@ function recRowHTML(c){ if(!c.fid) return checkinRowHTML(c); const f=S.F[c.fid],
 function myCheckinsHTML(){
   const list=allCheckins(), head=list.slice(0,10), rest=list.slice(10);
   return `<div class="card"><h2>サウナの記録<span class="small muted num" style="margin-left:auto;font-weight:500">${list.length}件</span></h2>
-    ${myStatsHTML()}
+    ${myStatsHTML()}${myCampsHTML()}
     <p class="small muted" style="margin:12px 0 8px">行った日の記録です。スタンプを押した日は自動で入ります。</p>
     ${SERVER.ciErr&&!S.demo?`<div class="verdict ng" style="margin:0 0 8px">記録を読み込めませんでした。電波のよい場所で、ページを開き直してください。</div>`:""}
     ${list.length?`<div class="rows">${head.map(recRowHTML).join("")}</div>${rest.length?`<details class="hist-more"><summary>もっと見る（ほか${rest.length}件）</summary><div class="rows">${rest.map(recRowHTML).join("")}</div></details>`:""}`:""}
@@ -2248,10 +2235,17 @@ function myCheckinsHTML(){
     ${ciOK()?`<button class="btn btn-line btn-block" data-gocheckin="1" style="margin-top:10px">施設を探して記録する</button>`:""}
     <button class="btn btn-line btn-block" data-view="book" style="margin-top:8px">スタンプ帳を見る</button></div>`;
 }
-/* 「サウナの記録」カードの上の数字。記録の全体（対象外施設も。同じ施設は1つ）。表示だけで、景品の判定には使わない。スタンプ数はスタンプ帳に出す（2027-01-02 本人指示） */
-function myStatsHTML(){
-  const facs=new Map(allCheckins().map(c=>{ const f=c.fid?S.F[c.fid]:ownFacOf(c)||c; return [f.id&&S.F[f.id]?f.id:placeKey(c),f.pref]; })), prefs=new Set([...facs.values()].filter(Boolean));
-  return `<div class="mystats two"><div><b class="num">${facs.size}</b><span>施設数</span></div><div><b class="num">${prefs.size}</b><span>都道府県数</span></div></div>`;
+/* 自分の数字：施設数・都道府県数は記録の全体（対象外施設も。同じ施設は1つ）、スタンプ数は押したスタンプの数（コレクション・スタンプカード・キャンペーン。記録だけの日は数えない）。
+   TOP・マイページ・スタンプ帳で同じ数を出す。表示だけで、景品の判定には使わない（2027-01-02 本人指示） */
+function myNumbers(){
+  const facs=new Map(allCheckins().map(c=>{ const f=c.fid?S.F[c.fid]:ownFacOf(c)||c; return [f.id&&S.F[f.id]?f.id:placeKey(c),f.pref]; }));
+  return {facs:facs.size,prefs:new Set([...facs.values()].filter(Boolean)).size,stamps:S.visits.filter(v=>S.F[v.fid]&&(v.cid||hasFacCard(v.fid)||visitDays(v.fid)[0]===v.date)).length};
+}
+function myStatsHTML(){ const n=myNumbers(); return `<div class="mystats"><div><b class="num">${n.facs}</b><span>施設数</span></div><div><b class="num">${n.stamps}</b><span>スタンプ数</span></div><div><b class="num">${n.prefs}</b><span>都道府県数</span></div></div>`; }
+/* マイページ：参加中・開催予定のキャンペーン */
+function myCampsHTML(){
+  const camps=S.campaigns.filter(c=>campStamps(c.id).length||phase(c,Date.now())!=="after");
+  return camps.length?`<div class="rows" style="margin-top:10px">${camps.map(c=>`<button class="row" data-camp="${c.id}" style="grid-template-columns:1fr auto"><span style="min-width:0"><span class="nm">${esc(c.name)}</span><br><span class="meta">${fmtJP(c.start)}〜${fmtJP(c.end)}</span></span><span class="pill">${campStamps(c.id).length}個</span></button>`).join("")}</div>`:"";
 }
 /* マイページ：サウナコレクションカレンダー（記録のある日。月ごと・日を押すとその日の施設） */
 function calendarHTML(){
@@ -2265,7 +2259,7 @@ function calendarHTML(){
   for(let d=1;d<=last;d++){ const k=`${m}-${String(d).padStart(2,"0")}`, g=by[k]||ci[k], n=(by[k]||[]).length+(ci[k]||[]).length, cl=`d${by[k]?" on":g?" on ci":""}${k===today?" today":""}${g&&k===S.calD?" sel":""}`;
     cells+=g?`<button class="${cl}" data-calday="${k}" aria-label="${mo}月${d}日 ${n}施設">${d}<small>${n>1?n+"施設":by[k]?"●":"○"}</small></button>`:`<span class="${cl}">${d}</span>`; }
   const calH=t=>`<div class="small muted" style="font-weight:700;margin-top:10px">${t}</div>`;
-  const sel=S.calD&&(by[S.calD]||ci[S.calD])?`<div class="rows" style="margin-top:10px">${by[S.calD]?calH("スタンプを押した施設"):""}${(by[S.calD]||[]).map((v,i)=>stampCheckinRowHTML(v,"cl"+i)).join("")}${ci[S.calD]?calH("記録だけの施設"):""}${(ci[S.calD]||[]).map((c,i)=>c.fid?stampCheckinRowHTML(c,"cr"+i):checkinRowHTML(c)).join("")}</div>`:"";
+  const sel=S.calD&&(by[S.calD]||ci[S.calD])?`<div class="rows" style="margin-top:10px">${by[S.calD]?calH("スタンプを押した施設"):""}${(by[S.calD]||[]).map(recRowHTML).join("")}${ci[S.calD]?calH("記録だけの施設"):""}${(ci[S.calD]||[]).map(recRowHTML).join("")}</div>`:"";
   return `<div class="card"><h2>サウナコレクションカレンダー</h2><div class="cal-h"><button data-cal="-1" aria-label="前の月" ${m<=oldest?"disabled":""}>‹</button><b class="num">${y}年${mo}月</b><button data-cal="1" aria-label="次の月" ${m>=cur?"disabled":""}>›</button></div>
     <div class="cal">${cells}</div><p class="small muted" style="margin:10px 0 0">${days?`この月は${days}日、サウナに行きました。${sel?"":"日付を押すと、行った施設が出ます。"}`:"この月の記録はまだありません。"}${days?"<br>●はスタンプも押した日、○は記録だけの日です。":""}</p>${sel}</div>`;
 }

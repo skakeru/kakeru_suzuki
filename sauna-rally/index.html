@@ -248,7 +248,7 @@ select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px
 .get .gbtns{display:grid;gap:10px;width:100%;max-width:300px}
 .get .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.get .g2 .btn{padding-left:6px;padding-right:6px;white-space:nowrap}
 .ovl{z-index:65;gap:14px;justify-content:flex-start;background:rgba(13,43,107,.97);overflow:auto}
-.ovl-pv{width:min(300px,100%,34vh);aspect-ratio:1000/1030;display:flex;align-items:center;justify-content:center;flex:none;border-radius:18px;padding:10px;box-sizing:content-box;background:repeating-conic-gradient(#8493ab 0 25%,#77869f 0 50%) 0 0/24px 24px}.ovl-pv img{width:100%;height:100%;display:block}
+.ovl-pv{width:min(320px,100%,calc(34vh + 20px));min-height:160px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:18px;padding:10px;box-sizing:border-box;background:repeating-conic-gradient(#8493ab 0 25%,#77869f 0 50%) 0 0/24px 24px}.ovl-pv img{width:100%;height:auto;display:block}   /* 枠に aspect-ratio を付けて高さ100%にすると、iPhoneでは余白の分だけ縦に伸びる */
 .ovl>:first-child{margin-top:auto}.ovl>:last-child{margin-bottom:auto}.ovl>*{flex:none}
 .get .btn-wline{border:1.5px solid rgba(255,255,255,.55)}
 .ovl-how{font-size:13px;line-height:1.7;max-width:320px}

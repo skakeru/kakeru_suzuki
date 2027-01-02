@@ -102,6 +102,8 @@ def main(work):
         os.rename(raw, raw + ".ng")
         sys.exit("Overpass の結果が途中で切れています。少し待ってやり直してください：%s（%d件）" % (src.get("remark"), len(src["elements"])))
     places = clean(src["elements"])
+    ids = {p["id"] for p in places}
+    places += [{"id": c[0], "n": c[1], "lat": float(c[2]), "lng": float(c[3])} for c in lines("saunas-osm-add.txt") if c[0] not in ids]
     geo = reverse(places, os.path.join(work, "geo.json"))
     muni = {int(m[0]): m[1].split(",") for m in re.findall(r'MUNI_ARRAY\["(\d+)"\] = \'([^\']*)\'', get("https://maps.gsi.go.jp/js/muni.js"))}
     own = [f for f in json.load(open(os.path.join(HERE, "..", "facilities.json"))) if f.get("lat")]

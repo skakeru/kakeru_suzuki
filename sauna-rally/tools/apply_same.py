@@ -1,13 +1,13 @@
 """同じ施設の重なりを1つにまとめる（saunas-same.txt を一覧に反映する）。使い方は README.md の「重なりをまとめる」。
 
-python3 apply_same.py          まとめ先でない行を2つの一覧から消し、まとめ先の名前を直し、saunas-same.json を書き出す（何度流しても同じ結果）
+python3 apply_same.py          まとめ先でない行を3つの一覧から消し、まとめ先の名前を直し、saunas-same.json を書き出す（何度流しても同じ結果）
 python3 apply_same.py --check  まだ表にない、重なりかもしれない組を出す（自動では消さない。1組ずつ見て saunas-same.txt に足す）
 """
 import collections, json, os, re, sys, unicodedata
 from build_saunas_osm import HERE, dist, lines, same_rows
 
 ROOT = os.path.join(HERE, "..")
-FILES = ["saunas-overture.json", "saunas-osm.json"]
+FILES = ["saunas-more.json", "saunas-overture.json", "saunas-osm.json"]
 GENERAL = re.compile("天然温泉|日帰り|すーぱー銭ゆ|温泉|銭ゆ|公衆浴場|共同浴場|浴場|さうな|旅館|ほてる|sauna|onsen|spa|本店|店$|せんたー|健康らんど|の?ゆ$")
 
 

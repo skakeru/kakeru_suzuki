@@ -1,4 +1,4 @@
-サウナコレクションスタンプラリー：チェックインの施設候補に使っているデータ
+サウナコレクションスタンプラリー：スタンプ対象外施設の候補に使っているデータ
 Data used for the check-in facility suggestions
 
 ■ saunas-osm.json
@@ -16,6 +16,10 @@ Overture Maps Foundation, overturemaps.org （places）
   https://opensource.foursquare.com/places-notice-txt/
 変更点 / Changes: 日本のサウナ・温泉・公衆浴場にあたるものだけを取り出し、重なりを除き、都道府県・市区町村を付けています。
 Extracted saunas, hot springs and public baths in Japan, removed duplicates, and added prefecture and city names.
+
+■ saunas-same.json
+上の2つの一覧で同じ施設だったものの対応表。ODbL 1.0（OpenStreetMap の番号と名前を含むため）。一部の施設名は Overture Maps の表記を使い、saunas-osm.json にも入れています。
+Mapping of duplicates between the two lists above, under ODbL 1.0. Some names in saunas-osm.json come from Overture Maps.
 
 都道府県・市区町村：国土地理院 逆ジオコーダを使用
 

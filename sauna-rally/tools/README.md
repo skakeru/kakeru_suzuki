@@ -9,12 +9,22 @@
 
 2026-12-05：345施設で作成。切り抜けず文字スタンプのまま：カバーに吹き出しが無い16件、APIに投稿が無い5件、ロゴではない投稿2件（f339・f346）。
 
-# コレクションの候補一覧の作り方
+# スタンプ対象外施設の候補一覧の作り方
 
-コレクション（スタンプ対象外施設）で、検索の候補に出す一覧。OSM を先に、Overture をあとに作る（Overture は OSM と重なる施設を除くため）。
+スタンプ対象外施設として、検索の候補に出す一覧。OSM を先に、Overture をあとに作る（Overture は OSM と重なる施設を除くため）。
 
 1. `python3 tools/build_saunas_osm.py /tmp/osm` → `saunas-osm.json`。OpenStreetMap の公衆浴場（`amenity=public_bath`）。Overpass は混むと 429・504 を返すので、少し待ってやり直す
 2. `pip install duckdb` のあと `python3 tools/build_saunas_overture.py /tmp/ov 2026-12-16.0` → `saunas-overture.json`。リリース名は毎月変わり、古いものは約2か月で消える（https://docs.overturemaps.org/release/latest/ ）
 3. 作り直したときに出る「近い：」の行を見て、スタンプのある施設と同じもの（英語名・以前の名前・中の部屋）は番号を `tools/saunas-exclude.txt` に足し、もう一度流す
-4. どちらも国土地理院の逆ジオコーダで都道府県・市区町村を付けるので、それぞれ10分ほどかかる。止まっても作業フォルダを残せば続きから動く。データを更新するときは `bath.json`・`places.json` を消してから流す
-5. 出典とライセンスは `data-licenses.txt`（OSM は ODbL、Overture は CDLA-Permissive-2.0 と Apache-2.0）
+4. `python3 tools/apply_same.py` で、同じ施設の重なりをまとめる（下の「重なりをまとめる」）。1〜3 のどれかを流したら、毎回最後に流す
+5. どちらも国土地理院の逆ジオコーダで都道府県・市区町村を付けるので、それぞれ10分ほどかかる。止まっても作業フォルダを残せば続きから動く。データを更新するときは `bath.json`・`places.json` を消してから流す
+6. 出典とライセンスは `data-licenses.txt`（OSM は ODbL、Overture は CDLA-Permissive-2.0 と Apache-2.0）
+
+## 重なりをまとめる
+
+同じ施設が別の名前で2つ以上入っていることがある（例：「美しの湯」と「高井戸天然温泉 美しの湯」）。`tools/saunas-same.txt` に、消す番号とまとめ先を書いておく。
+
+- `python3 tools/apply_same.py --check` で、まだ表にない「重なりかもしれない組」を距離つきで出す。自動では消さない。1組ずつ見て、同じ施設だけ表に足す
+- 隣り合う別の施設（外湯どうし、第一と第二、宿と温泉地の名前、隣の区の「松の湯」など）はまとめない。Overture の位置は数kmずれることがあるので、特徴のある名前なら離れていても同じ施設のことがある
+- まとめ先は、スタンプのある施設 → OSM（位置が正確）→ Overture の順に選ぶ。名前は分かりやすい方にする（位置は OSM、名前は Overture でもよい）
+- `python3 tools/apply_same.py` で2つの一覧に反映し、`saunas-same.json` を書き出す。前の番号で残した記録を、画面がまとめ先の施設として出すために使う。**一度書いた行は消さない**（消すと、前の番号の記録がまとまらなくなる）

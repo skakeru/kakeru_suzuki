@@ -75,9 +75,19 @@ def similar(a, b):
     return min(len(a), len(b)) >= 2 and (a in b or b in a)
 
 
+def lines(name):
+    return [l.rstrip("\n").split("\t") for l in open(os.path.join(HERE, name), encoding="utf-8") if l.strip() and not l.startswith("#")]
+
+
+def same_rows():
+    """saunas-same.txt：{番号: (まとめ先の番号, まとめ先の名前)}"""
+    return {c[0]: (c[4], c[5]) for c in lines("saunas-same.txt")}
+
+
 def excluded():
-    """saunas-exclude.txt にある番号（スタンプのある施設の書き方違いなど）"""
-    return {l.split("\t")[0] for l in open(os.path.join(HERE, "saunas-exclude.txt"), encoding="utf-8") if l.strip() and not l.startswith("#")}
+    """一覧に入れない番号：saunas-exclude.txt（スタンプのある施設の書き方違いなど）。
+    saunas-same.txt の分はここでは外さない（OSM から先に消すと、それと重なる Overture の行が別の番号で戻ってくる）。最後に apply_same.py が消す"""
+    return {c[0] for c in lines("saunas-exclude.txt")}
 
 
 def main(work):

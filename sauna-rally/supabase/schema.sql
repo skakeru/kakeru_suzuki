@@ -3596,7 +3596,7 @@ $$;
 revoke all on function public.admin_facility_request_done(text) from public, anon;
 grant execute on function public.admin_facility_request_done(text) to authenticated;
 
--- ============ チェックイン（サウコレ！のロゴのスタンプ・2027-01-01） ============
+-- ============ チェックイン（スタンプ対象外施設に行った日の記録・2027-01-01） ============
 -- まだ紹介していない施設に行った日の記録。位置は確かめず、後からでも入れられる本人の申告。
 -- スタンプ・来店（stamps・visits）とは別の表に置き、施設の数・景品・1日5個の上限には一切数えない。
 -- 書き込みは add_checkin()・delete_checkin() だけ

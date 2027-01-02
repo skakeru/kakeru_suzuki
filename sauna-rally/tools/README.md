@@ -9,9 +9,9 @@
 
 2026-12-05：345施設で作成。切り抜けず文字スタンプのまま：カバーに吹き出しが無い16件、APIに投稿が無い5件、ロゴではない投稿2件（f339・f346）。
 
-# チェックインの候補一覧の作り方
+# コレクションの候補一覧の作り方
 
-チェックイン（まだ紹介していない施設で押すサウコレ！のロゴのスタンプ）で、検索の候補に出す一覧。OSM を先に、Overture をあとに作る（Overture は OSM と重なる施設を除くため）。
+コレクション（スタンプ対象外施設）で、検索の候補に出す一覧。OSM を先に、Overture をあとに作る（Overture は OSM と重なる施設を除くため）。
 
 1. `python3 tools/build_saunas_osm.py /tmp/osm` → `saunas-osm.json`。OpenStreetMap の公衆浴場（`amenity=public_bath`）。Overpass は混むと 429・504 を返すので、少し待ってやり直す
 2. `pip install duckdb` のあと `python3 tools/build_saunas_overture.py /tmp/ov 2026-12-16.0` → `saunas-overture.json`。リリース名は毎月変わり、古いものは約2か月で消える（https://docs.overturemaps.org/release/latest/ ）

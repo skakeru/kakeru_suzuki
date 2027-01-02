@@ -29,9 +29,9 @@ def main():
     if bad:
         sys.exit("市区町村が分からない、または番号・名前が重なっています：%s" % bad)
     out = {"source": "各施設の公式サイト、自治体の公衆浴場の営業許可一覧、Overture Maps Foundation（くわしくは data-licenses.txt）",
-           "license": "data-licenses.txt", "columns": ["id", "name", "prefecture(1-47)", "city", "lat", "lng"]}
+           "license": "data-licenses.txt", "columns": ["id", "name", "prefecture(1-47)", "city", "lat", "lng", "1=サウナ・2=サウナで位置は町名まで・0=サウナがあるか未確認の銭湯"]}
     with open(os.path.join(HERE, "..", "saunas-more.json"), "w", encoding="utf-8") as f:
-        f.write(json.dumps(out, ensure_ascii=False)[:-1] + ', "rows": [\n' + ",\n".join(json.dumps([c[0], c[1], int(c[2]), c[3], round(float(c[4]), 4), round(float(c[5]), 4)], ensure_ascii=False, separators=(",", ":")) for c in rows) + "\n]}\n")
+        f.write(json.dumps(out, ensure_ascii=False)[:-1] + ', "rows": [\n' + ",\n".join(json.dumps([c[0], c[1], int(c[2]), c[3], round(float(c[4]), 4), round(float(c[5]), 4), 2 if c[8] == "町名まで" else 0 if c[6] == "Overture" and not re.search("サウナ|sauna", c[1], re.I) else 1], ensure_ascii=False, separators=(",", ":")) for c in rows) + "\n]}\n")
     print(len(rows), "件")
 
 

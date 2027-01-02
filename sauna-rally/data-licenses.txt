@@ -23,7 +23,7 @@ Extracted saunas, hot springs and public baths in Japan, removed duplicates, and
   このアプリは、次の自治体の「公衆浴場の営業許可施設一覧」を改変して利用しています：札幌市・宇都宮市・世田谷区・港区・目黒区・横浜市・富山県・長野県・静岡県・浜松市・静岡市・豊田市・福山市・愛媛県・福岡市・大分市・大分県
   変更点：サウナの施設だけを取り出し、名前の表記を整え、位置・都道府県・市区町村を付けています。
 - 一部の施設の名前と位置：Overture Maps Foundation（上の saunas-overture.json と同じライセンス）
-- そのほかの位置：国土地理院 住所検索（町名までしか分からず、実際の場所とずれることがあります）
+- そのほかの位置：国土地理院 住所検索（実際の場所とずれることがあります）
 
 ■ saunas-same.json
 上の一覧で同じ施設だったものの対応表。ODbL 1.0（OpenStreetMap の番号と名前を含むため）。一部の施設名は Overture Maps の表記を使い、saunas-osm.json にも入れています。
